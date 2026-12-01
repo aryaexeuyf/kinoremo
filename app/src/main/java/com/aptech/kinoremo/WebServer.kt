@@ -1,4 +1,4 @@
-package com.vvtool.vitremote
+package com.aptech.kinoremo
 
 import android.util.Base64
 import java.io.ByteArrayOutputStream
