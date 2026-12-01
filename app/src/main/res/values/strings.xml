@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">KinoRemo</string>
     <string name="service_label">KinoRemo remote control</string>
-    <string name="service_desc">Lets you view and control this phone from a web browser (local network or cloud dashboard). Navigation keys, volume, screenshots, tap and swipe, and text input. Requires Accessibility permission and a Phone Code. by APTECH Dev</string>
+    <string name="service_desc">Allows viewing and controlling this phone from a browser (LAN or KinoRemo web dashboard). Requires Accessibility permission. by APTECH Dev</string>
     <string name="watermark">by APTECH Dev</string>
+    <string name="phone_code">Phone Code</string>
+    <string name="status_ready">Ready</string>
+    <string name="status_offline">Offline</string>
 </resources>
