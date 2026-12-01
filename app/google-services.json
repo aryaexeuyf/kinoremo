@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1003210547375",
+    "project_id": "xmiror-phone",
+    "storage_bucket": "xmiror-phone.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1003210547375:android:placeholder",
+        "android_client_info": {
+          "package_name": "com.aptech.kinoremo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

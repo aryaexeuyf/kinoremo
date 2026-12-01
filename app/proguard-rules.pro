@@ -1,0 +1,3 @@
+-keep class com.aptech.kinoremo.** { *; }
+-keep class com.google.firebase.** { *; }
+-dontwarn com.google.firebase.**
