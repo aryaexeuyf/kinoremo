@@ -1,4 +1,4 @@
-package com.vvtool.vitremote
+package com.aptech.kinoremo
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
