@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KinoRemo — Cinematic Phone Control</title>
+  <meta name="description" content="KinoRemo multi-device Android remote control dashboard by APTECH Dev" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --bg2: #12151c;
+      --bg3: #1a1f2b;
+      --border: #2a3142;
+      --text: #e8ecf4;
+      --text2: #8b95a8;
+      --accent: #7c5cff;
+      --accent2: #a78bfa;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --radius: 14px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.45);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+    .app {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 16px 80px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 42px; height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #7c5cff, #4f46e5);
+      display: grid; place-items: center;
+      font-weight: 700; font-size: 18px;
+      box-shadow: 0 4px 20px rgba(124,92,255,0.4);
+    }
+    .brand h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand span {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--text2);
+      font-weight: 500;
+    }
+    .add-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    input[type="text"] {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      font-family: 'JetBrains Mono', monospace;
+      letter-spacing: 0.08em;
+      width: 160px;
+      outline: none;
+      transition: border-color .2s;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    button {
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 14px;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      cursor: pointer;
+      transition: all .2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #7c5cff, #6366f1);
+      color: white;
+      box-shadow: 0 4px 16px rgba(124,92,255,0.35);
+    }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-ghost {
+      background: var(--bg3);
+      color: var(--text2);
+      border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--text2); }
+    .btn-danger {
+      background: rgba(239,68,68,0.15);
+      color: var(--danger);
+      border: 1px solid rgba(239,68,68,0.3);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      transition: border-color .25s;
+    }
+    .card.online { border-color: rgba(34,197,94,0.45); }
+    .card-header {
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.02);
+    }
+    .device-name {
+      font-weight: 600;
+      font-size: 15px;
+    }
+    .code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--accent2);
+      letter-spacing: 0.06em;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--text2);
+    }
+    .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .screen-wrap {
+      position: relative;
+      background: #000;
+      aspect-ratio: 9/19.5;
+      max-height: 420px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .screen-wrap img, .screen-wrap canvas, .screen-wrap video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .placeholder {
+      color: var(--text2);
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+    }
+    .controls {
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-top: 1px solid var(--border);
+    }
+    .controls button {
+      flex: 1;
+      min-width: 60px;
+      padding: 10px 8px;
+      font-size: 12px;
+      background: var(--bg3);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .controls button:hover { border-color: var(--accent); color: var(--accent2); }
+    .info-panel {
+      padding: 12px 16px;
+      font-size: 12px;
+      color: var(--text2);
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+    .info-panel.open { display: block; }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+    }
+    .info-row span:last-child { color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+    footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(11,13,18,0.92);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text2);
+      z-index: 50;
+    }
+    .wm { font-weight: 600; color: var(--accent2); letter-spacing: 0.03em; }
+    .empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text2);
+    }
+    .empty h2 { font-size: 1.25rem; margin-bottom: 8px; color: var(--text); }
+    @media (max-width: 600px) {
+      .add-form { width: 100%; }
+      input[type="text"] { flex: 1; width: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo">K</div>
+        <div>
+          <h1>KinoRemo</h1>
+          <span>Cinematic Phone Control</span>
+        </div>
+      </div>
+      <div class="add-form">
+        <input type="text" id="codeInput" placeholder="Phone Code" maxlength="6" autocomplete="off" />
+        <button class="btn-primary" id="addBtn">Add Device</button>
+      </div>
+    </header>
+
+    <div class="grid" id="deviceGrid">
+      <div class="empty" id="emptyState">
+        <h2>No devices yet</h2>
+        <p>Enter the 6-digit Phone Code shown in the KinoRemo app</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <div>KinoRemo Multi-Device Dashboard</div>
+    <div class="wm">by APTECH Dev</div>
+  </footer>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getDatabase, ref, onValue, set, update, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",
+      authDomain: "xmiror-phone.firebaseapp.com",
+      projectId: "xmiror-phone",
+      storageBucket: "xmiror-phone.firebasestorage.app",
+      messagingSenderId: "1003210547375",
+      appId: "1:1003210547375:web:c7e89faf1452665212f45a",
+      databaseURL: "https://xmiror-phone-default-rtdb.firebaseio.com" // pastikan URL RTDB benar di Firebase console
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // ===== Local storage persistence =====
+    const STORAGE_KEY = "kinoremo_devices_v1";
+    function loadDevices() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch { return []; }
+    }
+    function saveDevices(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    let devices = loadDevices(); // array of { code, name?, addedAt }
+
+    // ===== Presence / viewer tracking =====
+    // When web is open we write a viewer heartbeat so phone can auto-start stream
+    const viewerId = "web_" + Math.random().toString(36).slice(2, 10);
+
+    function setViewerActive(code, active) {
+      const vRef = ref(db, `viewers/${code}/${viewerId}`);
+      if (active) {
+        set(vRef, { ts: serverTimestamp(), ua: navigator.userAgent.slice(0, 80) });
+        onDisconnect(vRef).remove();
+      } else {
+        remove(vRef);
+      }
+    }
+
+    // Auto cut when tab hidden / closed
+    document.addEventListener("visibilitychange", () => {
+      devices.forEach(d => setViewerActive(d.code, document.visibilityState === "visible"));
+    });
+    window.addEventListener("beforeunload", () => {
+      devices.forEach(d => setViewerActive(d.code, false));
+    });
+
+    // ===== UI helpers =====
+    const grid = document.getElementById("deviceGrid");
+    const emptyState = document.getElementById("emptyState");
+    const codeInput = document.getElementById("codeInput");
+    const addBtn = document.getElementById("addBtn");
+
+    function render() {
+      // clear cards except empty
+      [...grid.querySelectorAll(".card")].forEach(c => c.remove());
+      emptyState.style.display = devices.length ? "none" : "block";
+
+      devices.forEach(d => {
+        const card = document.createElement("div");
+        card.className = "card";
+        card.dataset.code = d.code;
+        card.innerHTML = `
+          <div class="card-header">
+            <div>
+              <div class="device-name">${d.name || "Phone " + d.code}</div>
+              <div class="code">${d.code}</div>
+            </div>
+            <div class="status"><span class="dot" id="dot-${d.code}"></span> <span id="st-${d.code}">waiting</span></div>
+          </div>
+          <div class="screen-wrap" id="screen-${d.code}">
+            <div class="placeholder">Waiting for device…</div>
+          </div>
+          <div class="controls">
+            <button data-act="back">◀ Back</button>
+            <button data-act="home">Home</button>
+            <button data-act="recents">Recents</button>
+            <button data-act="power">Power</button>
+            <button data-act="info">Info</button>
+            <button class="btn-danger" data-act="remove">Remove</button>
+          </div>
+          <div class="info-panel" id="info-${d.code}"></div>
+        `;
+        grid.appendChild(card);
+
+        // control buttons
+        card.querySelectorAll("[data-act]").forEach(btn => {
+          btn.addEventListener("click", () => handleAction(d.code, btn.dataset.act, card));
+        });
+
+        // start listening
+        listenDevice(d.code, card);
+        setViewerActive(d.code, true);
+      });
+    }
+
+    function handleAction(code, act, card) {
+      if (act === "remove") {
+        devices = devices.filter(x => x.code !== code);
+        saveDevices(devices);
+        setViewerActive(code, false);
+        render();
+        return;
+      }
+      if (act === "info") {
+        const panel = card.querySelector(`#info-${code}`);
+        panel.classList.toggle("open");
+        return;
+      }
+      // send command to Firebase
+      const cmdRef = ref(db, `commands/${code}`);
+      set(cmdRef, {
+        action: act,
+        ts: Date.now(),
+        from: viewerId
+      });
+    }
+
+    function listenDevice(code, card) {
+      const devRef = ref(db, `devices/${code}`);
+      onValue(devRef, (snap) => {
+        const data = snap.val();
+        const dot = card.querySelector(`#dot-${code}`);
+        const st = card.querySelector(`#st-${code}`);
+        const screen = card.querySelector(`#screen-${code}`);
+        const info = card.querySelector(`#info-${code}`);
+
+        if (!data) {
+          card.classList.remove("online");
+          dot.classList.remove("online");
+          st.textContent = "offline";
+          screen.innerHTML = `<div class="placeholder">Device offline or code wrong</div>`;
+          return;
+        }
+
+        card.classList.add("online");
+        dot.classList.add("online");
+        st.textContent = data.status || "online";
+
+        // device info
+        if (data.info) {
+          const i = data.info;
+          info.innerHTML = `
+            <div class="info-row"><span>Model</span><span>${i.model || "—"}</span></div>
+            <div class="info-row"><span>Android</span><span>${i.android || "—"}</span></div>
+            <div class="info-row"><span>Battery</span><span>${i.battery || "—"}</span></div>
+            <div class="info-row"><span>IP</span><span>${i.ip || "—"}</span></div>
+            <div class="info-row"><span>Last seen</span><span>${i.lastSeen ? new Date(i.lastSeen).toLocaleTimeString() : "—"}</span></div>
+          `;
+        }
+
+        // low-res preview frame if provided (base64 jpeg)
+        if (data.preview) {
+          screen.innerHTML = `<img src="data:image/jpeg;base64,${data.preview}" alt="preview" style="width:100%;height:100%;object-fit:contain" />`;
+        } else if (data.localUrl) {
+          screen.innerHTML = `<div class="placeholder">Local stream available<br><a href="${data.localUrl}" target="_blank" style="color:var(--accent2)">Open local view</a></div>`;
+        } else {
+          screen.innerHTML = `<div class="placeholder">Connected • waiting stream</div>`;
+        }
+      });
+    }
+
+    // Add device
+    addBtn.addEventListener("click", () => {
+      const code = codeInput.value.trim().replace(/\D/g, "").slice(0, 6);
+      if (code.length !== 6) {
+        codeInput.focus();
+        return;
+      }
+      if (devices.some(d => d.code === code)) {
+        alert("Device already added");
+        return;
+      }
+      devices.push({ code, addedAt: Date.now() });
+      saveDevices(devices);
+      codeInput.value = "";
+      render();
+    });
+    codeInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") addBtn.click();
+    });
+
+    // initial render
+    render();
+
+    // keep heartbeats alive every 25s while visible
+    setInterval(() => {
+      if (document.visibilityState === "visible") {
+        devices.forEach(d => setViewerActive(d.code, true));
+      }
+    }, 25000);
+  </script>
+</body>
+</html>
