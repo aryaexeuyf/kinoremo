@@ -5,41 +5,15 @@
 - Tagline: Cinematic Phone Control
 - Watermark: **by APTECH Dev** (app + web)
 
-## Architecture Decision (Critical)
+## Firebase (Updated)
 
-**Pure Firebase Realtime Database video streaming is NOT viable** for production quality.
+**Realtime Database URL:**  
+`https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app`
 
-Reasons:
-- RTDB has strict size & write-rate limits
-- Base64 H.264 frames = high latency + high cost + bandwidth explosion
-- Multi-user will hit quotas quickly
+Already set in `docs/index.html`.
 
-**Chosen hybrid approach:**
-1. Keep original excellent local H.264 + WebSocket server (LAN / USB)
-2. Firebase RTDB used for:
-   - Device presence (`/devices/{code}`)
-   - Device info / battery / model
-   - Control commands (`/commands/{code}`)
-   - Viewer heartbeat (`/viewers/{code}/{viewerId}`) → phone auto-starts / stops stream
-   - Optional low-res JPEG preview (throttled)
-3. Future: WebRTC signaling over Firebase for true global low-latency
+### Recommended Rules (start open for testing, then tighten)
 
-## Firebase Setup Required by Owner
-
-1. Go to Firebase Console → Project `xmiror-phone`
-2. Create **Realtime Database** (not Firestore)
-3. Set rules (temporary open for testing, then lock):
-
-```json
-{
-  "rules": {
-    ".read": true,
-    ".write": true
-  }
-}
-```
-
-Later tighten to:
 ```json
 {
   "rules": {
@@ -65,16 +39,33 @@ Later tighten to:
 }
 ```
 
-4. Copy the **databaseURL** (looks like `https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app`) and update `docs/index.html` if different from the placeholder.
+## Web Features (Live)
 
-## Next Steps
+- Multi-device dashboard
+- LocalStorage persistence
+- Auto viewer heartbeat → phone can detect when web is open
+- Auto cut on tab close / visibility hidden
+- PWA ready (manifest + service worker + installable)
+- Tap on screen area sends tap command
+- Device info panel
+- Watermark by APTECH Dev
 
-- [x] Web multi-device dashboard + localStorage + auto on/off
-- [ ] Full Android source rebrand (package com.aptech.kinoremo)
-- [ ] Modern Material 3 UI + watermark in app
-- [ ] Icon set
-- [ ] Firebase presence + command listener in RemoteService
-- [ ] GitHub Actions full APK build + release
+## GitHub Pages
 
-## Original Source
-Based on vitRemote by vitvu (MIT License). Copyright notice retained.
+Already configured by owner.  
+URL should be: `https://aryaexeuyf.github.io/kinoremo/`
+
+## Next: Android App
+
+- Full source rebrand from vitRemote (MIT)
+- Package: `com.aptech.kinoremo`
+- Firebase presence writer + command listener
+- Modern UI + watermark
+- Icon set
+- GitHub Actions APK release
+
+## Critical Note on Streaming
+
+High quality continuous H.264 over pure Firebase RTDB is not practical.  
+Current design uses RTDB for presence + commands + optional low-res preview.  
+Local LAN streaming remains the high-performance path.
