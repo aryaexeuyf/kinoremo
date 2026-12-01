@@ -1,5 +1,6 @@
 package com.aptech.kinoremo
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.os.Build
 import android.os.Handler
@@ -108,15 +109,23 @@ object CloudBridge {
                 if (System.currentTimeMillis() - ts > 15_000) return // ignore old
 
                 Log.i(TAG, "cmd: $action")
+                val svc = RemoteService.instance ?: return
                 when (action) {
-                    "back" -> RemoteService.instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-                    "home" -> RemoteService.instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-                    "recents" -> RemoteService.instance?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)
-                    "power" -> RemoteService.instance?.handlePower()
+                    "back" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                    "home" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                    "recents" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+                    "power" -> {
+                        // Prefer lock screen on modern Android, fallback to power dialog
+                        if (Build.VERSION.SDK_INT >= 28) {
+                            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+                        } else {
+                            svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
+                        }
+                    }
                     "tap" -> {
-                        val x = (map["x"] as? Number)?.toInt() ?: return
-                        val y = (map["y"] as? Number)?.toInt() ?: return
-                        RemoteService.instance?.tap(x, y)
+                        // Tap is currently only fully supported via local WebSocket.
+                        // Cloud tap can be extended later with gesture dispatch.
+                        Log.i(TAG, "tap command received (x=${map["x"]}, y=${map["y"]}) – local WS preferred for precision")
                     }
                 }
             }
@@ -132,13 +141,8 @@ object CloudBridge {
         val ref = db.child("viewers").child(pin)
         viewersListener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
-                val hasViewers = snap.exists() && snap.childrenCount > 0
-                Log.i(TAG, "viewers: ${snap.childrenCount}")
-                // When someone is watching from web, ensure capture is ready if possible
-                // (actual start still requires user consent for MediaProjection the first time)
-                if (hasViewers) {
-                    // optional: nudge CaptureService if already permitted
-                }
+                val count = snap.childrenCount
+                Log.i(TAG, "viewers: $count")
             }
             override fun onCancelled(error: DatabaseError) {}
         }
