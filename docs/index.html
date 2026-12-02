@@ -71,7 +71,7 @@ let devices=autoRestore?(Array.isArray(savedDevices)?savedDevices:[]):[];
 let clips=safeLoad(CLIP_KEY,[]);
 let lockedCode=localStorage.getItem("kinoremo_lock")||null;
 let quality=localStorage.getItem("kinoremo_q")||"mid";
-const subscriptions=new Map(), viewerRegistered=new Set(), recordings=new Map(), playbacks=new Map(), fpsWindows=new Map();
+const subscriptions=new Map(), viewerRegistered=new Set(), recordings=new Map(), recordingDrafts=new Map(), playbacks=new Map(), fpsWindows=new Map();
 let toastTimer=0;
 
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),1900)}
@@ -132,7 +132,7 @@ function bindScreen(screen,code){
  });
  screen.addEventListener("pointermove",e=>{
   if(!down||isPlaying(code))return;
-  const now=performance.now();if(now-lastMoveAt<34)return;lastMoveAt=now;
+  const now=performance.now();if(now-lastMoveAt<50)return;lastMoveAt=now;
   const [x,y]=pointInScreen(screen,e);lastPoint=[x,y];
   const p={action:"tm",x,y};command(code,p);addRecordedEvent(code,p);
  });
@@ -171,6 +171,7 @@ function updateRecordStatus(code){
 function startRecording(code){
  if(isPlaying(code))return toast("Stop playback first");
  if(recordings.has(code))return toast("Recording is already running");
+ recordingDrafts.delete(code);
  command(code,{action:"home"},true);
  recordings.set(code,{started:performance.now(),events:[]});
  const timer=setTimeout(()=>{stopRecording(code);toast("Recording stopped at 30 minutes")},MAX_RECORD_MS);
@@ -179,22 +180,22 @@ function startRecording(code){
 }
 function stopRecording(code){
  const s=recordings.get(code);if(!s)return;
- clearTimeout(s.timer);recordings.delete(code);
+ clearTimeout(s.timer);recordings.delete(code);recordingDrafts.set(code,s);
  const card=document.querySelector('.phone-card[data-code="'+code+'"]');
  if(card){const el=card.querySelector(".record-status");if(el){el.textContent="Unsaved recording · "+s.events.length+" events";el.classList.remove("active")}}
 }
 function saveRecording(code){
- const s=recordings.get(code);if(s)stopRecording(code);
- const done=s||null;if(!done)return toast("Ora ono recording anyar sing kudu disimpen");
+ const active=recordings.get(code);if(active)stopRecording(code);
+ const done=active||recordingDrafts.get(code);if(!done)return toast("Ora ono recording anyar sing kudu disimpen");
  if(!done.events.length)return toast("Recording kosong");
  const data={version:1,duration:Math.min(MAX_RECORD_MS,Math.round(performance.now()-done.started)),events:done.events};
- try{localStorage.setItem(gestureKey(code),JSON.stringify(data));toast("Recording disimpen lokal kanggo "+code);renderRecordStatus(code)}
+ try{localStorage.setItem(gestureKey(code),JSON.stringify(data));recordingDrafts.delete(code);toast("Recording disimpen lokal kanggo "+code);renderRecordStatus(code)}
  catch(e){toast("Storage browser penuh · rekaman ora kesimpen")}
 }
 function renderRecordStatus(code){
  const card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
- const status=card.querySelector(".record-status");const data=getSavedRecording(code);
- if(status&&!recordings.has(code)&&!isPlaying(code)){status.textContent=data?"Saved · "+data.events.length+" events · local browser":"No saved recording";status.classList.remove("active")}
+ const status=card.querySelector(".record-status");const data=getSavedRecording(code),draft=recordingDrafts.get(code);
+ if(status&&!recordings.has(code)&&!isPlaying(code)){status.textContent=draft?"Unsaved · "+draft.events.length+" events":(data?"Saved · "+data.events.length+" events · local browser":"No saved recording");status.classList.remove("active")}
 }
 function stopPlayback(code){
  const p=playbacks.get(code);if(!p)return;
@@ -207,24 +208,25 @@ function playRecording(code){
  const data=getSavedRecording(code);if(!data||!data.events.length)return toast("Durung ana recording kanggo HP iki");
  if(recordings.has(code))stopRecording(code);
  if(isPlaying(code))return stopPlayback(code);
- const p={events:data.events,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[],token:Date.now()+Math.random()};
+ const p={events:data.events,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
  playbacks.set(code,p);updatePlaybackUi(code);
+ const schedule=(fn,delay)=>{const id=setTimeout(fn,Math.max(0,delay));p.timers.push(id)};
  const runCycle=()=>{
   if(!isPlaying(code)||playbacks.get(code)!==p)return;
   command(code,{action:"home"},true);
-  const ready=setTimeout(()=>{
+  schedule(()=>{
    if(!isPlaying(code)||playbacks.get(code)!==p)return;
-   data.events.forEach(ev=>{
-    const id=setTimeout(()=>{if(isPlaying(code)&&playbacks.get(code)===p)command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6]},true)},Math.max(0,ev[0]));
-    p.timers.push(id);
-   });
-   const finish=setTimeout(()=>{
+   let index=0,previousAt=0;
+   const next=()=>{
     if(!isPlaying(code)||playbacks.get(code)!==p)return;
-    if(p.loop){p.timers=[];runCycle()}else{playbacks.delete(code);updatePlaybackUi(code);toast("Playback selesai")}
-   },(data.events[data.events.length-1][0]||0)+400);
-   p.timers.push(finish);
+    if(index>=data.events.length){
+     schedule(()=>{if(p.loop){p.timers=[];runCycle()}else{playbacks.delete(code);updatePlaybackUi(code);toast("Playback selesai")}},400);return;
+    }
+    const ev=data.events[index++],delay=Math.max(0,ev[0]-previousAt);previousAt=ev[0];
+    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6]},true);next()},delay);
+   };
+   next();
   },650);
-  p.timers.push(ready);
  };
  runCycle();toast(p.loop?"Playback + loop aktif":"Playback started · controls locked");
 }
@@ -355,7 +357,7 @@ window.addEventListener("online",updateConnection);window.addEventListener("offl
 renderClips();render();
 setInterval(()=>{if(document.visibilityState==="visible")devices.forEach(d=>setViewer(d.code,true));},15000);
 setInterval(()=>{for(const code of recordings.keys())updateRecordStatus(code)},1000);
-onValue(ref(db,".info/connected"),s=>{$("connectionDot").classList.toggle("online",!!s.val());$("connectionText").textContent=s.val()?"Firebase connected":"Connecting to Firebase"});
+onValue(ref(db,".info/connected"),s=>{const connected=!!s.val();if(connected){viewerRegistered.clear();devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible"))}$("connectionDot").classList.toggle("online",connected);$("connectionText").textContent=connected?"Firebase connected":"Connecting to Firebase"});
 if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
 </body>
