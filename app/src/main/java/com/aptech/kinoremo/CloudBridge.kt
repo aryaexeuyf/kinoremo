@@ -628,7 +628,7 @@ object CloudBridge {
         return px to py
     }
 
-    private fun gestureTap(svc: AccessibilityService, x: Int, y: Int, ms: Int, commandId: String?) {
+    private fun gestureTap(svc: AccessibilityService, x: Int, y: Int, ms: Int, commandId: String? = null) {
         try {
             val (px, py) = toPx(x, y)
             val path = Path().apply { moveTo(px, py); lineTo(px + 1f, py + 1f) }
@@ -660,7 +660,7 @@ object CloudBridge {
         }
     }
 
-    private fun gestureSwipe(svc: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, dur: Int, commandId: String?) {
+    private fun gestureSwipe(svc: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, dur: Int, commandId: String? = null) {
         try {
             val (a, b) = toPx(x1, y1)
             val (c, d) = toPx(x2, y2)
