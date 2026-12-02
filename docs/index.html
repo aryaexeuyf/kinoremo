@@ -3,291 +3,128 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>KinoRemo — Cinematic Phone Control</title>
-  <meta name="description" content="KinoRemo multi-device Android remote control dashboard by APTECH Dev" />
+  <title>KinoRemo — Cloud Phone Control</title>
+  <meta name="description" content="KinoRemo multi-device cloud remote control by APTECH Dev" />
   <meta name="theme-color" content="#0b0d12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="KinoRemo" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0b0d12;
-      --bg2: #12151c;
-      --bg3: #1a1f2b;
-      --border: #2a3142;
-      --text: #e8ecf4;
-      --text2: #8b95a8;
-      --accent: #7c5cff;
-      --accent2: #a78bfa;
-      --success: #22c55e;
-      --danger: #ef4444;
-      --warning: #f59e0b;
-      --radius: 14px;
+      --bg: #0b0d12; --bg2: #12151c; --bg3: #1a1f2b; --border: #2a3142;
+      --text: #e8ecf4; --text2: #8b95a8; --accent: #7c5cff; --accent2: #a78bfa;
+      --success: #22c55e; --danger: #ef4444; --radius: 14px;
       --shadow: 0 8px 32px rgba(0,0,0,0.45);
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; }
     body {
-      font-family: 'Inter', system-ui, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      line-height: 1.5;
-      overflow-x: hidden;
-      -webkit-tap-highlight-color: transparent;
+      font-family: Inter, system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; -webkit-tap-highlight-color: transparent;
     }
-    .app {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 16px 14px 90px;
-    }
+    .app { max-width: 1400px; margin: 0 auto; padding: 16px 14px 90px; }
     header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      margin-bottom: 22px;
-      flex-wrap: wrap;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; margin-bottom: 22px; flex-wrap: wrap;
     }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
+    .brand { display: flex; align-items: center; gap: 12px; }
     .logo {
-      width: 42px; height: 42px;
-      border-radius: 12px;
+      width: 42px; height: 42px; border-radius: 12px;
       background: linear-gradient(135deg, #7c5cff, #4f46e5);
-      display: grid; place-items: center;
-      font-weight: 700; font-size: 18px; color: white;
+      display: grid; place-items: center; font-weight: 700; color: #fff;
       box-shadow: 0 4px 20px rgba(124,92,255,0.4);
-      flex-shrink: 0;
     }
-    .brand h1 {
-      font-size: 1.3rem;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-    .brand span {
-      display: block;
-      font-size: 0.72rem;
-      color: var(--text2);
-      font-weight: 500;
-    }
-    .add-form {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
+    .brand h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { display: block; font-size: 0.72rem; color: var(--text2); }
+    .add-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     input[type="text"] {
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 11px 14px;
-      border-radius: 10px;
-      font-size: 15px;
-      font-family: 'JetBrains Mono', monospace;
-      letter-spacing: 0.1em;
-      width: 140px;
-      outline: none;
-      transition: border-color .2s;
+      background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+      padding: 11px 14px; border-radius: 10px; font-size: 15px;
+      font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em; width: 140px; outline: none;
     }
     input[type="text"]:focus { border-color: var(--accent); }
     button {
-      font-family: inherit;
-      font-weight: 600;
-      font-size: 13px;
-      border: none;
-      border-radius: 10px;
-      padding: 11px 16px;
-      cursor: pointer;
-      transition: all .18s;
+      font-family: inherit; font-weight: 600; font-size: 13px; border: none;
+      border-radius: 10px; padding: 11px 16px; cursor: pointer;
     }
     .btn-primary {
-      background: linear-gradient(135deg, #7c5cff, #6366f1);
-      color: white;
+      background: linear-gradient(135deg, #7c5cff, #6366f1); color: #fff;
       box-shadow: 0 4px 16px rgba(124,92,255,0.35);
     }
-    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
-    .btn-primary:active { transform: translateY(0); }
-    .btn-ghost {
-      background: var(--bg3);
-      color: var(--text2);
-      border: 1px solid var(--border);
-    }
-    .btn-ghost:hover { color: var(--text); border-color: var(--text2); }
     .btn-danger {
-      background: rgba(239,68,68,0.12);
-      color: var(--danger);
+      background: rgba(239,68,68,0.12); color: var(--danger);
       border: 1px solid rgba(239,68,68,0.28);
     }
-    .btn-danger:hover { background: rgba(239,68,68,0.22); }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 16px;
     }
     .card {
-      background: var(--bg2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: var(--shadow);
-      display: flex;
-      flex-direction: column;
-      transition: border-color .25s, box-shadow .25s;
+      background: var(--bg2); border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
+      display: flex; flex-direction: column;
     }
-    .card.online { border-color: rgba(34,197,94,0.4); box-shadow: 0 0 0 1px rgba(34,197,94,0.15), var(--shadow); }
+    .card.online { border-color: rgba(34,197,94,0.45); }
     .card-header {
-      padding: 12px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
       border-bottom: 1px solid var(--border);
-      background: rgba(255,255,255,0.015);
     }
     .device-name { font-weight: 600; font-size: 14px; }
-    .code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      color: var(--accent2);
-      letter-spacing: 0.08em;
-      margin-top: 1px;
-    }
-    .status {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--text2);
-    }
-    .dot {
-      width: 7px; height: 7px;
-      border-radius: 50%;
-      background: var(--text2);
-      transition: all .3s;
-    }
-    .dot.online {
-      background: var(--success);
-      box-shadow: 0 0 8px var(--success);
-    }
+    .code { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent2); }
+    .status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); }
+    .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
     .screen-wrap {
-      position: relative;
-      background: #050608;
-      aspect-ratio: 9/18;
-      max-height: 380px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      user-select: none;
-      touch-action: none;
+      position: relative; background: #050608; aspect-ratio: 9/18; max-height: 420px;
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+      user-select: none; touch-action: none; cursor: crosshair;
     }
-    .screen-wrap img, .screen-wrap canvas {
-      max-width: 100%;
-      max-height: 100%;
-      object-fit: contain;
-      pointer-events: none;
+    .screen-wrap img {
+      max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none;
     }
     .placeholder {
-      color: var(--text2);
-      font-size: 12px;
-      text-align: center;
-      padding: 18px;
-      line-height: 1.6;
+      color: var(--text2); font-size: 12px; text-align: center; padding: 18px; line-height: 1.6;
     }
-    .placeholder a { color: var(--accent2); text-decoration: none; }
     .controls {
-      padding: 10px 12px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
+      padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px;
       border-top: 1px solid var(--border);
     }
     .controls button {
-      flex: 1 1 auto;
-      min-width: 58px;
-      padding: 9px 6px;
-      font-size: 11px;
-      background: var(--bg3);
-      color: var(--text);
-      border: 1px solid var(--border);
+      flex: 1 1 auto; min-width: 58px; padding: 9px 6px; font-size: 11px;
+      background: var(--bg3); color: var(--text); border: 1px solid var(--border);
     }
     .controls button:hover { border-color: var(--accent); color: var(--accent2); }
-    .controls button:active { transform: scale(0.97); }
     .info-panel {
-      padding: 10px 14px 12px;
-      font-size: 11px;
-      color: var(--text2);
-      border-top: 1px solid var(--border);
-      display: none;
-      background: rgba(0,0,0,0.15);
+      padding: 10px 14px 12px; font-size: 11px; color: var(--text2);
+      border-top: 1px solid var(--border); display: none; background: rgba(0,0,0,0.15);
     }
     .info-panel.open { display: block; }
-    .info-row {
-      display: flex;
-      justify-content: space-between;
-      padding: 2px 0;
-      gap: 10px;
-    }
+    .info-row { display: flex; justify-content: space-between; padding: 2px 0; gap: 10px; }
     .info-row span:last-child {
-      color: var(--text);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      text-align: right;
+      color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; text-align: right;
     }
     footer {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: rgba(11,13,18,0.94);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border);
-      padding: 9px 14px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 11px;
-      color: var(--text2);
-      z-index: 50;
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(11,13,18,0.94); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border); padding: 9px 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--text2); z-index: 50;
     }
-    .wm { font-weight: 600; color: var(--accent2); letter-spacing: 0.03em; }
-    .empty {
-      grid-column: 1 / -1;
-      text-align: center;
-      padding: 70px 20px;
-      color: var(--text2);
-    }
+    .wm { font-weight: 600; color: var(--accent2); }
+    .empty { grid-column: 1 / -1; text-align: center; padding: 70px 20px; color: var(--text2); }
     .empty h2 { font-size: 1.15rem; margin-bottom: 6px; color: var(--text); }
     .toast {
-      position: fixed;
-      top: 18px; left: 50%;
-      transform: translateX(-50%) translateY(-20px);
-      background: var(--bg3);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 18px;
-      border-radius: 10px;
-      font-size: 13px;
-      opacity: 0;
-      pointer-events: none;
-      transition: all .25s;
-      z-index: 100;
-      box-shadow: var(--shadow);
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-20px);
+      background: var(--bg3); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 18px; border-radius: 10px; font-size: 13px; opacity: 0;
+      pointer-events: none; transition: all .25s; z-index: 100;
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    @media (max-width: 560px) {
-      .add-form { width: 100%; }
-      input[type="text"] { flex: 1; width: auto; min-width: 0; }
-      .app { padding-left: 10px; padding-right: 10px; }
+    .hint {
+      font-size: 11px; color: var(--text2); margin-top: 8px; line-height: 1.4;
     }
   </style>
 </head>
@@ -298,7 +135,7 @@
         <div class="logo">K</div>
         <div>
           <h1>KinoRemo</h1>
-          <span>Cinematic Phone Control</span>
+          <span>Cloud Phone Control</span>
         </div>
       </div>
       <div class="add-form">
@@ -307,7 +144,9 @@
       </div>
     </header>
 
-    <div class="grid" id="deviceGrid">
+    <p class="hint">Masukkan Phone Code dari app. Layar &amp; kontrol jalan lewat Firebase (tidak perlu buka local URL). Preview ~1 fps. by APTECH Dev</p>
+
+    <div class="grid" id="deviceGrid" style="margin-top:16px">
       <div class="empty" id="emptyState">
         <h2>No devices yet</h2>
         <p>Enter the 6-digit Phone Code from the KinoRemo app</p>
@@ -316,15 +155,14 @@
   </div>
 
   <div class="toast" id="toast"></div>
-
   <footer>
-    <div>KinoRemo Multi-Device</div>
+    <div>KinoRemo Cloud · multi-device</div>
     <div class="wm">by APTECH Dev</div>
   </footer>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-    import { getDatabase, ref, onValue, set, update, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+    import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",
@@ -339,7 +177,6 @@
     const app = initializeApp(firebaseConfig);
     const db = getDatabase(app);
 
-    // ===== Local storage =====
     const STORAGE_KEY = "kinoremo_devices_v1";
     function loadDevices() {
       try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
@@ -370,7 +207,6 @@
       devices.forEach(d => setViewerActive(d.code, false));
     });
 
-    // ===== UI =====
     const grid = document.getElementById("deviceGrid");
     const emptyState = document.getElementById("emptyState");
     const codeInput = document.getElementById("codeInput");
@@ -380,7 +216,15 @@
     function toast(msg) {
       toastEl.textContent = msg;
       toastEl.classList.add("show");
-      setTimeout(() => toastEl.classList.remove("show"), 2200);
+      setTimeout(() => toastEl.classList.remove("show"), 2000);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function sendCommand(code, payload) {
+      set(ref(db, `commands/${code}`), { ...payload, ts: Date.now(), from: viewerId });
     }
 
     function render() {
@@ -400,7 +244,7 @@
             <div class="status"><span class="dot" id="dot-${d.code}"></span> <span id="st-${d.code}">waiting</span></div>
           </div>
           <div class="screen-wrap" id="screen-${d.code}">
-            <div class="placeholder">Waiting for device…</div>
+            <div class="placeholder">Waiting for cloud preview…</div>
           </div>
           <div class="controls">
             <button data-act="back">◀ Back</button>
@@ -418,7 +262,6 @@
           btn.addEventListener("click", () => handleAction(d.code, btn.dataset.act, card));
         });
 
-        // simple touch/click on screen → tap command (normalized 0-10000)
         const screen = card.querySelector(`#screen-${d.code}`);
         screen.addEventListener("pointerdown", (e) => {
           if (!card.classList.contains("online")) return;
@@ -426,20 +269,12 @@
           const x = Math.round(((e.clientX - rect.left) / rect.width) * 10000);
           const y = Math.round(((e.clientY - rect.top) / rect.height) * 10000);
           sendCommand(d.code, { action: "tap", x, y });
+          toast("Tap sent");
         });
 
         listenDevice(d.code, card);
         setViewerActive(d.code, document.visibilityState === "visible");
       });
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
-
-    function sendCommand(code, payload) {
-      const cmdRef = ref(db, `commands/${code}`);
-      set(cmdRef, { ...payload, ts: Date.now(), from: viewerId });
     }
 
     function handleAction(code, act, card) {
@@ -448,7 +283,7 @@
         saveDevices(devices);
         setViewerActive(code, false);
         render();
-        toast("Device removed");
+        toast("Removed");
         return;
       }
       if (act === "info") {
@@ -456,12 +291,11 @@
         return;
       }
       sendCommand(code, { action: act });
-      toast(act.charAt(0).toUpperCase() + act.slice(1) + " sent");
+      toast(act + " sent");
     }
 
     function listenDevice(code, card) {
-      const devRef = ref(db, `devices/${code}`);
-      onValue(devRef, (snap) => {
+      onValue(ref(db, `devices/${code}`), (snap) => {
         const data = snap.val();
         const dot = card.querySelector(`#dot-${code}`);
         const st = card.querySelector(`#st-${code}`);
@@ -472,7 +306,7 @@
           card.classList.remove("online");
           dot.classList.remove("online");
           st.textContent = "offline";
-          screen.innerHTML = `<div class="placeholder">Device offline<br>or code not registered</div>`;
+          screen.innerHTML = `<div class="placeholder">Device offline<br>Pastikan app ON + Accessibility + Cloud ON</div>`;
           return;
         }
 
@@ -485,33 +319,29 @@
           info.innerHTML = `
             <div class="info-row"><span>Model</span><span>${escapeHtml(i.model || "—")}</span></div>
             <div class="info-row"><span>Android</span><span>${escapeHtml(i.android || "—")}</span></div>
-            <div class="info-row"><span>Battery</span><span>${escapeHtml(i.battery || "—")}</span></div>
             <div class="info-row"><span>IP</span><span>${escapeHtml(i.ip || "—")}</span></div>
             <div class="info-row"><span>Last seen</span><span>${i.lastSeen ? new Date(i.lastSeen).toLocaleTimeString() : "—"}</span></div>
           `;
         }
 
+        // Cloud preview only — no local URL required
         if (data.preview) {
-          screen.innerHTML = `<img src="data:image/jpeg;base64,${data.preview}" alt="preview" draggable="false" />`;
-        } else if (data.localUrl) {
-          screen.innerHTML = `<div class="placeholder">Local stream ready<br><a href="${escapeHtml(data.localUrl)}" target="_blank" rel="noopener">Open local view</a></div>`;
+          const img = screen.querySelector("img");
+          if (img) {
+            img.src = "data:image/jpeg;base64," + data.preview;
+          } else {
+            screen.innerHTML = `<img src="data:image/jpeg;base64,${data.preview}" alt="preview" draggable="false" />`;
+          }
         } else {
-          screen.innerHTML = `<div class="placeholder">Connected<br>waiting for stream / preview</div>`;
+          screen.innerHTML = `<div class="placeholder">Online<br>Menunggu preview cloud…<br><small>Butuh Android 11+ &amp; Accessibility ON</small></div>`;
         }
       });
     }
 
     addBtn.addEventListener("click", () => {
       const code = codeInput.value.trim().replace(/\D/g, "").slice(0, 6);
-      if (code.length !== 6) {
-        codeInput.focus();
-        toast("Enter 6-digit code");
-        return;
-      }
-      if (devices.some(d => d.code === code)) {
-        toast("Already added");
-        return;
-      }
+      if (code.length !== 6) { toast("Kode 6 digit"); return; }
+      if (devices.some(d => d.code === code)) { toast("Sudah ada"); return; }
       devices.push({ code, addedAt: Date.now() });
       saveDevices(devices);
       codeInput.value = "";
@@ -522,14 +352,12 @@
 
     render();
 
-    // heartbeat
     setInterval(() => {
       if (document.visibilityState === "visible") {
         devices.forEach(d => setViewerActive(d.code, true));
       }
-    }, 25000);
+    }, 20000);
 
-    // PWA register
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
