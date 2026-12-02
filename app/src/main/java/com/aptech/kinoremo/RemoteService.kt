@@ -27,7 +27,6 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
             private set
         @Volatile var lastError: String? = null
 
-        /** First byte is the type: 1 = live frame, 2 = full screenshot. Rest is JPEG. */
         fun jpeg(b: Bitmap, q: Int, type: Int): ByteArray {
             val bo = ByteArrayOutputStream(64 * 1024)
             bo.write(type)
@@ -39,17 +38,15 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
     private var server: WebServer? = null
     private lateinit var prefs: Prefs
     private val main = Handler(Looper.getMainLooper())
-    private val capThread = HandlerThread("vit-cap").apply { start() }
+    private val capThread = HandlerThread("kino-cap").apply { start() }
     private val cap = Handler(capThread.looper)
 
-    // Typing state: the node's text can lag behind fast keystrokes, so build on what we last set
     private var typedText: String? = null
     private var typedAt = 0L
     @Volatile private var lastLive: ByteArray? = null
     private var lastConsentAsk = 0L
     private val startedAt = SystemClock.elapsedRealtime()
 
-    // Accessibility screenshot loop state (only touched on the cap thread)
     private var capturing = false
     private val fullWaiters = ArrayList<WebServer.Client>()
 
@@ -59,7 +56,13 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
     override fun onServiceConnected() {
         instance = this
         prefs = Prefs(this)
+        // Local server stays off in cloud-only mode
         applyConfig()
+        // Critical: start cloud bridge when accessibility is live
+        try {
+            CloudBridge.init(this)
+            CloudBridge.onServiceReady()
+        } catch (_: Exception) {}
     }
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
@@ -70,12 +73,10 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         stopServer()
         capThread.quitSafely()
         main.removeCallbacksAndMessages(null)
-        // On rebind the new instance may be assigned before the old one is destroyed
         if (instance === this) instance = null
         super.onDestroy()
     }
 
-    /** Start/stop/restart the server according to the current settings. */
     fun applyConfig(attempt: Int = 0) {
         main.removeCallbacksAndMessages(null)
         stopServer()
@@ -87,7 +88,6 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         } catch (e: Exception) {
             server = null
             lastError = "Cannot open port ${prefs.port}: ${e.message}"
-            // The old instance may still hold the port for a moment => retry
             if (attempt < 5) main.postDelayed({ applyConfig(attempt + 1) }, 1000)
         }
     }
@@ -97,11 +97,7 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         server = null
     }
 
-    // ================= WebSocket =================
-
-    override fun onOpen(c: WebServer.Client) {
-        c.send(info())
-    }
+    override fun onOpen(c: WebServer.Client) { c.send(info()) }
 
     override fun onClose(c: WebServer.Client) {
         cap.post { fullWaiters.remove(c) }
@@ -112,7 +108,7 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         if (msg.isEmpty()) return
         val arg = if (msg.length > 2) msg.substring(2) else ""
         try {
-            if (msg[0] in "atlse") typedText = null // focus/content may change
+            if (msg[0] in "atlse") typedText = null
             when (msg[0]) {
                 'a' -> globalAct(c, arg)
                 't' -> { val p = nums(arg); gesture(p[0], p[1], p[0], p[1], 40) }
@@ -129,7 +125,6 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
                 'm' -> { val p = nums(arg); touch(1, p[0], p[1]) }
                 'u' -> { val p = nums(arg); touch(2, p[0], p[1]) }
                 'V' -> {
-                    // V:width,kbps,fps  (width 0 = stop)
                     val p = arg.split(',').map { it.trim().toIntOrNull() ?: 0 }
                     val was = c.liveWidth
                     c.liveWidth = p.getOrElse(0) { 0 }.coerceIn(0, 1440)
@@ -141,7 +136,7 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
                         val cs = CaptureService.instance
                         val cfg = cs?.config
                         if (cfg != null) { c.queueVideo(cfg, false, true); cs.requestKeyFrame() }
-                        else lastLive?.let { c.sendBin(it) } // last JPEG frame for a static screen
+                        else lastLive?.let { c.sendBin(it) }
                     }
                     updateCapture()
                 }
@@ -153,7 +148,6 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
     }
 
     private fun nums(s: String) = s.split(',').map { it.trim().toInt() }
-
     private fun err(c: WebServer.Client, m: String) = c.send(DeviceInfo.toJson(mapOf("t" to "err", "m" to m)))
 
     fun notifyAll(type: String, m: String) {
@@ -163,8 +157,8 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
 
     private fun captureMode() = when {
         CaptureService.instance != null -> "H.264 video"
-        Build.VERSION.SDK_INT >= 30 -> "JPEG (enable Screen capture for video)"
-        else -> "Needs Screen capture permission"
+        Build.VERSION.SDK_INT >= 30 -> "JPEG"
+        else -> "Needs Android 11+"
     }
 
     private fun info(): String {
@@ -183,8 +177,6 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         )
     }
 
-    // ================= Actions =================
-
     private fun globalAct(c: WebServer.Client, a: String) {
         val id = when (a) {
             "back" -> GLOBAL_ACTION_BACK
@@ -197,10 +189,9 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
             "shot" -> if (Build.VERSION.SDK_INT >= 28) GLOBAL_ACTION_TAKE_SCREENSHOT else -1
             else -> -1
         }
-        if (id < 0 || !performGlobalAction(id)) err(c, "Not supported on this device: $a")
+        if (id < 0 || !performGlobalAction(id)) err(c, "Not supported: $a")
     }
 
-    /** Coordinates are on a 0..10000 scale of the screen width/height. */
     private fun gesture(x1: Int, y1: Int, x2: Int, y2: Int, ms: Int) {
         val sz = DeviceInfo.screenSize(this)
         fun fx(v: Int) = (v.coerceIn(0, 10000) * (sz.x - 1) / 10000f)
@@ -226,7 +217,7 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
 
     private fun type(c: WebServer.Client, edit: (String) -> String) {
         val n = focusedInput()
-        if (n == null || !n.isEditable) return err(c, "Tap a text field on the phone first")
+        if (n == null || !n.isEditable) return err(c, "Tap a text field first")
         val hint = Build.VERSION.SDK_INT >= 26 && n.isShowingHintText
         val now = SystemClock.uptimeMillis()
         val cur = typedText?.takeIf { now - typedAt < 1500 } ?: if (hint) "" else n.text?.toString() ?: ""
@@ -236,56 +227,37 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         }
         if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) {
             typedText = next; typedAt = now
-            if (Build.VERSION.SDK_INT >= 18) {
-                n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
-                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, next.length)
-                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, next.length)
-                })
-            }
-        } else err(c, "Could not type into this field")
+        } else err(c, "Could not type")
     }
 
-    /** Short press of the power key: screen on => lock, screen off => wake. */
     @Suppress("DEPRECATION")
     private fun powerKey() {
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (pm.isInteractive) {
-            val dpm = getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
-            when {
-                Build.VERSION.SDK_INT >= 28 -> performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
-                dpm.isAdminActive(android.content.ComponentName(this, AdminReceiver::class.java)) -> dpm.lockNow()
-                else -> {
-                    performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
-                    notifyAll("err", "Enable \"Screen lock\" in the vitRemote app to turn the screen off")
-                }
-            }
+            if (Build.VERSION.SDK_INT >= 28) performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+            else performGlobalAction(GLOBAL_ACTION_POWER_DIALOG)
         } else {
-            pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "vit:wake")
+            pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "kino:wake")
                 .acquire(1000)
         }
     }
 
     private fun imeEnter(c: WebServer.Client) {
-        val n = focusedInput() ?: return err(c, "Tap a text field on the phone first")
+        val n = focusedInput() ?: return err(c, "Tap a text field first")
         if (Build.VERSION.SDK_INT >= 30) {
             n.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
-        } else err(c, "Enter key requires Android 11+")
+        } else err(c, "Enter needs Android 11+")
     }
 
-    // ================= Screen capture =================
-
     private fun jpegLive() = CaptureService.instance == null && liveClients().isNotEmpty()
-
     private fun liveClients() = server?.clients?.filter { it.liveWidth > 0 } ?: emptyList()
 
-    /** Called when MediaProjection starts or stops. */
     fun onCaptureChanged() {
         lastLive = null
         updateCapture()
         server?.clients?.forEach { it.send(info()) }
     }
 
-    /** Pick the capture backend and the stream size from current viewers. */
     private fun updateCapture() {
         val best = liveClients().maxByOrNull { it.liveWidth }
         val cs = CaptureService.instance
@@ -294,7 +266,7 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
             best == null -> {}
             else -> {
                 if (!consentAsked) { consentAsked = true; askConsent() }
-                if (Build.VERSION.SDK_INT >= 30) cap.post { capture() } // JPEG until video is allowed
+                if (Build.VERSION.SDK_INT >= 30) cap.post { capture() }
             }
         }
     }
@@ -313,20 +285,14 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         if (need && now - lastKeyReq > 500) { lastKeyReq = now; CaptureService.instance?.requestKeyFrame() }
     }
 
-    /** Opens the system screen-capture dialog on the phone (once per 15 s at most). */
     private fun askConsent() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastConsentAsk < 15000) return
         lastConsentAsk = now
-        notifyAll("ok", "Tap \"Start now\" on the phone to enable video streaming")
         main.post {
             startActivity(Intent(this, ProjectionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
-
-    // ================= Real-time touch (Android 8+) =================
-    // The finger is streamed as continued gesture segments: each segment covers the points
-    // received while the previous one was running, so drags follow the mouse live.
 
     private var gActive = false
     private var gInFlight = false
@@ -386,17 +352,14 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
     fun broadcastLive(data: ByteArray) {
         lastLive = data
         val crc = CRC32().apply { update(data) }.value
-        // Unchanged frame => send nothing
         liveClients().forEach { if (it.lastFrameCrc != crc) { it.lastFrameCrc = crc; it.sendBin(data) } }
     }
 
-    /** Full-resolution screenshot (Android 11+). Older versions save the video frame in the browser. */
     private fun requestFull(c: WebServer.Client) {
         if (Build.VERSION.SDK_INT >= 30) cap.post { if (c !in fullWaiters) fullWaiters.add(c); capture() }
-        else err(c, "Full screenshots require Android 11+")
+        else err(c, "Need Android 11+")
     }
 
-    /** Accessibility screenshot loop (Android 11+, ~3 fps). Runs on the cap thread. */
     private fun capture() {
         if (capturing || Build.VERSION.SDK_INT < 30) return
         if (fullWaiters.isEmpty() && !jpegLive()) return
@@ -407,13 +370,11 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
                 capturing = false
                 if (jpegLive() || fullWaiters.isNotEmpty()) cap.postDelayed({ capture() }, 340)
             }
-
             override fun onFailure(code: Int) {
                 capturing = false
                 if (code == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
                     cap.postDelayed({ capture() }, 150)
                 } else {
-                    fullWaiters.forEach { err(it, "Screenshot failed (code $code), the app may block capture") }
                     fullWaiters.clear()
                     if (jpegLive()) cap.postDelayed({ capture() }, 1000)
                 }
@@ -427,7 +388,6 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         val bmp = hw?.copy(Bitmap.Config.ARGB_8888, false)
         hb.close(); hw?.recycle()
         if (bmp == null) return
-
         if (fullWaiters.isNotEmpty()) {
             val data = jpeg(bmp, 88, 2)
             fullWaiters.forEach { it.sendBin(data) }
@@ -436,8 +396,7 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         val w = if (jpegLive()) liveClients().maxOf { it.liveWidth } else 0
         if (w > 0) {
             val tw = minOf(w, bmp.width)
-            val scaled = if (tw == bmp.width) bmp
-            else Bitmap.createScaledBitmap(bmp, tw, bmp.height * tw / bmp.width, true)
+            val scaled = if (tw == bmp.width) bmp else Bitmap.createScaledBitmap(bmp, tw, bmp.height * tw / bmp.width, true)
             broadcastLive(jpeg(scaled, 55, 1))
             if (scaled !== bmp) scaled.recycle()
         }
