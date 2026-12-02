@@ -26,6 +26,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ValueEventListener
@@ -55,6 +56,10 @@ object CloudBridge {
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ChildEventListener? = null
+    private var rootCmdListener: ValueEventListener? = null
+    @Volatile private var rootListenerPrimed = false
+    @Volatile private var lastRootCommandKey: String? = null
+    private val processedCommandIds = LinkedHashSet<String>()
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
 
@@ -115,10 +120,15 @@ object CloudBridge {
         val pin = prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commands").child(pin).child("queue").removeEventListener(it) }
+            rootCmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
         } catch (_: Exception) {}
         cmdListener = null
+        rootCmdListener = null
+        rootListenerPrimed = false
+        lastRootCommandKey = null
+        synchronized(processedCommandIds) { processedCommandIds.clear() }
         viewersListener = null
         qualityListener = null
         try {
@@ -235,59 +245,144 @@ object CloudBridge {
     }
 
     /**
-     * Commands are queued as child records rather than overwriting one shared value.
-     * This prevents fast pointer movements and recorded gestures from collapsing into one event.
+     * Listen to both the ordered queue and the legacy root command value.
+     * A shared commandId deduplicates the same action received through both paths.
      */
     private fun listenCommands() {
         val pin = prefs?.pin ?: return
+        rootListenerPrimed = false
+        lastRootCommandKey = null
+
         cmdListener = object : ChildEventListener {
             override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
                 val map = snap.value as? Map<*, *>
                 val action = map?.get("action") as? String
                 val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (map == null || action == null || ts <= 0L || System.currentTimeMillis() - ts !in 0L..30_000L) {
+                if (map == null || action == null || !isFreshCommand(ts)) {
                     snap.ref.removeValue()
                     return
                 }
-
-                // Do not consume queued input while Accessibility is still connecting.
-                // The old listener lost commands immediately when the service was unavailable.
-                main.post { dispatchQueuedCommand(snap, action, map, ts) }
+                receiveCommand(action, map, ts, snap.ref)
             }
             override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
             override fun onChildRemoved(snap: DataSnapshot) {}
             override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) {
                 Log.w(TAG, "command queue cancelled: " + error.message)
+                publishCommandStatus("queue", "Firebase queue listener cancelled: " + error.message)
             }
         }
         db.child("commands").child(pin).child("queue").addChildEventListener(cmdListener!!)
+
+        // Compatibility path for legacy web pages and installed APK generations.
+        // Ignore the first snapshot so an old persisted command cannot replay on connect.
+        rootCmdListener = object : ValueEventListener {
+            override fun onDataChange(snap: DataSnapshot) {
+                val map = snap.value as? Map<*, *> ?: return
+                val action = map["action"] as? String ?: return
+                val ts = (map["ts"] as? Number)?.toLong() ?: return
+                val key = commandIdentity(action, map)
+                if (!rootListenerPrimed) {
+                    rootListenerPrimed = true
+                    lastRootCommandKey = key
+                    return
+                }
+                if (key == lastRootCommandKey) return
+                lastRootCommandKey = key
+                if (isFreshCommand(ts)) receiveCommand(action, map, ts, null)
+            }
+            override fun onCancelled(error: DatabaseError) {
+                Log.w(TAG, "legacy command listener cancelled: " + error.message)
+                publishCommandStatus("root", "Firebase legacy listener cancelled: " + error.message)
+            }
+        }
+        db.child("commands").child(pin).addValueEventListener(rootCmdListener!!)
+    }
+
+    private fun isFreshCommand(ts: Long): Boolean =
+        ts > 0L && System.currentTimeMillis() - ts in 0L..30_000L
+
+    private fun commandIdentity(action: String, map: Map<*, *>): String =
+        (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
+            ?: listOf(action, map["ts"], map["x"], map["y"], map["x2"], map["y2"], map["text"], map["long"])
+                .joinToString("|")
+
+    private fun claimCommand(identity: String): Boolean =
+        synchronized(processedCommandIds) {
+            if (!processedCommandIds.add(identity)) return@synchronized false
+            while (processedCommandIds.size > 512) {
+                val iterator = processedCommandIds.iterator()
+                if (iterator.hasNext()) { iterator.next(); iterator.remove() } else break
+            }
+            true
+        }
+
+    private fun receiveCommand(
+        action: String,
+        map: Map<*, *>,
+        ts: Long,
+        queueRef: DatabaseReference?
+    ) {
+        val identity = commandIdentity(action, map)
+        if (!claimCommand(identity)) {
+            queueRef?.removeValue()
+            return
+        }
+        main.post { dispatchQueuedCommand(queueRef, action, map, ts, identity) }
     }
 
     private fun dispatchQueuedCommand(
-        snap: DataSnapshot,
+        queueRef: DatabaseReference?,
         action: String,
         map: Map<*, *>,
-        queuedAt: Long
+        queuedAt: Long,
+        identity: String
     ) {
         if (!running.get()) {
-            snap.ref.removeValue()
+            queueRef?.removeValue()
             return
         }
         if (RemoteService.instance == null && System.currentTimeMillis() - queuedAt < 8_000L) {
-            main.postDelayed({ dispatchQueuedCommand(snap, action, map, queuedAt) }, 250L)
+            main.postDelayed({ dispatchQueuedCommand(queueRef, action, map, queuedAt, identity) }, 250L)
             return
         }
         if (RemoteService.instance != null) {
-            handleCommand(action, map)
+            try {
+                handleCommand(action, map)
+                publishCommandAck(action, identity, "Received")
+            } catch (error: Exception) {
+                Log.e(TAG, "command $action failed", error)
+                publishCommandAck(action, identity, "Failed: " + (error.message ?: "unknown"))
+            }
         } else {
-            Log.w(TAG, "dropping queued command: accessibility service unavailable")
+            Log.w(TAG, "dropping command: accessibility service unavailable")
+            publishCommandAck(action, identity, "Accessibility service unavailable")
         }
-        snap.ref.removeValue()
+        queueRef?.removeValue()
+    }
+
+    private fun publishCommandAck(action: String, identity: String, result: String) {
+        val pin = prefs?.pin ?: return
+        db.child("devices").child(pin).child("lastCommand").setValue(
+            mapOf(
+                "commandId" to identity,
+                "action" to action,
+                "result" to result,
+                "ts" to System.currentTimeMillis()
+            )
+        )
+    }
+
+    private fun publishCommandStatus(source: String, message: String) {
+        val pin = prefs?.pin ?: return
+        db.child("devices").child(pin).child("commandStatus").setValue(
+            mapOf("source" to source, "message" to message, "ts" to System.currentTimeMillis())
+        )
     }
 
     private fun handleCommand(action: String, map: Map<*, *>) {
         val svc = RemoteService.instance ?: return
+        Log.i(TAG, "command received: $action")
         when (action) {
             "back" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             "home" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
