@@ -323,6 +323,124 @@ object CloudBridge {
         }
     }
 
+    private fun publishActionResult(message: String) {
+        val pin = prefs?.pin ?: return
+        db.child("devices").child(pin).updateChildren(
+            mapOf("actionResult" to message, "actionAt" to System.currentTimeMillis())
+        )
+    }
+
+    private fun setPhoneClipboard(text: String) {
+        val ctx = appCtx ?: return
+        if (text.length > 100_000) return publishActionResult("Clipboard rejected: text is too large")
+        try {
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("KinoRemo", text))
+            publishActionResult("Text copied to phone clipboard")
+        } catch (e: Exception) {
+            publishActionResult("Clipboard failed: " + e.message)
+        }
+    }
+
+    private fun getPhoneClipboard() {
+        val ctx = appCtx ?: return
+        val pin = prefs?.pin ?: return
+        try {
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip
+            val text = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(ctx)?.toString()
+            } else null
+            when {
+                text == null -> publishActionResult("Phone clipboard empty or blocked by Android")
+                text.length > 100_000 -> publishActionResult("Phone clipboard too large to sync")
+                else -> {
+                    db.child("devices").child(pin).child("clipboard").setValue(
+                        mapOf("text" to text, "ts" to System.currentTimeMillis())
+                    )
+                    publishActionResult("Phone clipboard sent to web")
+                }
+            }
+        } catch (e: Exception) {
+            publishActionResult("Clipboard read blocked: " + e.message)
+        }
+    }
+
+    private fun publishAppList() {
+        val ctx = appCtx ?: return
+        val pin = prefs?.pin ?: return
+        try {
+            val pm = ctx.packageManager
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val canHide = dpm.isDeviceOwnerApp(ctx.packageName)
+            val apps = pm.getInstalledApplications(0)
+                .filter { it.packageName != ctx.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
+                .map { info ->
+                    mapOf(
+                        "package" to info.packageName,
+                        "label" to info.loadLabel(pm).toString(),
+                        "system" to (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0),
+                        "hidden" to (if (canHide) {
+                            try { dpm.isApplicationHidden(ComponentName(ctx, AdminReceiver::class.java), info.packageName) }
+                            catch (_: Exception) { false }
+                        } else false)
+                    )
+                }
+                .sortedBy { it["label"].toString().lowercase() }
+                .take(160)
+            db.child("devices").child(pin).updateChildren(
+                mapOf("apps" to apps, "canHideApps" to canHide)
+            )
+            publishActionResult("Loaded " + apps.size + " launchable apps")
+        } catch (e: Exception) {
+            publishActionResult("Cannot list apps: " + e.message)
+        }
+    }
+
+    private fun setAppHidden(packageName: String, hidden: Boolean) {
+        val ctx = appCtx ?: return
+        if (packageName.isBlank() || packageName == ctx.packageName) {
+            return publishActionResult("Invalid app package")
+        }
+        try {
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            if (!dpm.isDeviceOwnerApp(ctx.packageName)) {
+                return publishActionResult("Hide/unhide needs KinoRemo to be provisioned as Device Owner")
+            }
+            val changed = dpm.setApplicationHidden(
+                ComponentName(ctx, AdminReceiver::class.java), packageName, hidden
+            )
+            publishActionResult(
+                if (changed) {
+                    if (hidden) "App hidden: " + packageName else "App shown: " + packageName
+                } else "Android refused app visibility change"
+            )
+            publishAppList()
+        } catch (e: Exception) {
+            publishActionResult("App visibility change failed: " + e.message)
+        }
+    }
+
+    private fun requestAppUninstall(packageName: String) {
+        val ctx = appCtx ?: return
+        if (packageName.isBlank() || packageName == ctx.packageName) {
+            return publishActionResult("Cannot uninstall KinoRemo or invalid package")
+        }
+        try {
+            val info = ctx.packageManager.getApplicationInfo(packageName, 0)
+            if (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) {
+                return publishActionResult("System apps cannot be removed from this console")
+            }
+            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            ctx.startActivity(intent)
+            publishActionResult("Uninstall confirmation opened on phone")
+        } catch (e: Exception) {
+            publishActionResult("Cannot start uninstall: " + e.message)
+        }
+    }
+
     private fun volume(dir: Int) {
         val ctx = appCtx ?: return
         try {
@@ -536,6 +654,17 @@ object CloudBridge {
                             try { hb.close() } catch (_: Exception) {}
                             hw?.recycle()
                             val src = full ?: return
+                            val now = SystemClock.elapsedRealtime()
+                            fpsFrames++
+                            if (now - fpsWindowStart >= 1000) {
+                                previewFps = (fpsFrames * 1000f / (now - fpsWindowStart)).toInt()
+                                fpsFrames = 0
+                                fpsWindowStart = now
+                                val currentPin = prefs?.pin
+                                if (currentPin != null) {
+                                    db.child("devices").child(currentPin).child("fps").setValue(previewFps)
+                                }
+                            }
                             val tw = minOf(previewW, src.width).coerceAtLeast(120)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
                             scaled = if (tw >= src.width) src else Bitmap.createScaledBitmap(src, tw, th, true)
