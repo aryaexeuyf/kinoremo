@@ -64,6 +64,8 @@ const KEY="kinoremo_farm_v2", CLIP_KEY="kinoremo_clip_v1", AUTO_KEY="kinoremo_au
 const RECORD_PREFIX="kinoremo_gesture_v1_", MAX_RECORD_MS=30*60*1000, MAX_EVENTS=36000;
 const viewerId="web_"+Math.random().toString(36).slice(2,10);
 const $=id=>document.getElementById(id);
+const safeGet=key=>{try{return localStorage.getItem(key)}catch{return null}};
+const safeSet=(key,value)=>{try{localStorage.setItem(key,value);return true}catch(error){console.warn("KinoRemo storage:",error);return false}};
 const safeLoad=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}};
 function normalizeDevices(value){
  if(!Array.isArray(value))return [];
@@ -88,21 +90,21 @@ function loadSavedDevices(){
  return [];
 }
 const savedDevices=loadSavedDevices();
-let autoRestore=localStorage.getItem(AUTO_KEY)!=="false";
+let autoRestore=safeGet(AUTO_KEY)!=="false";
 let devices=autoRestore?savedDevices:[];
 let clips=safeLoad(CLIP_KEY,[]);
-let lockedCode=localStorage.getItem("kinoremo_lock")||null;
-let quality=localStorage.getItem("kinoremo_q")||"mid";
+let lockedCode=safeGet("kinoremo_lock")||null;
+let quality=safeGet("kinoremo_q")||"mid";
 const subscriptions=new Map(), viewerRegistered=new Set(), recordings=new Map(), recordingDrafts=new Map(), playbacks=new Map(), fpsWindows=new Map();
 let toastTimer=0;
 
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),1900)}
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function saveDevices(){
- try{localStorage.setItem(KEY,JSON.stringify(normalizeDevices(devices)));return true}
+ try{if(!safeSet(KEY,JSON.stringify(normalizeDevices(devices))))throw new Error("localStorage unavailable");return true}
  catch(error){toast("Browser ora oleh nyimpen device · storage diblokir");console.warn("KinoRemo device persistence:",error);return false}
 }
-function saveClips(){localStorage.setItem(CLIP_KEY,JSON.stringify(clips.slice(0,30)))}
+function saveClips(){safeSet(CLIP_KEY,JSON.stringify(clips.slice(0,30)))}
 function gestureKey(code){return RECORD_PREFIX+code}
 function getSavedRecording(code){const value=safeLoad(gestureKey(code),null);return value&&Array.isArray(value.events)?value:null}
 function isPlaying(code){return playbacks.has(code)}
@@ -132,7 +134,7 @@ function command(code,payload,system=false){
  return true;
 }
 function setQualityAll(mode){
- quality=mode;localStorage.setItem("kinoremo_q",mode);$("quality").value=mode;
+ quality=mode;safeSet("kinoremo_q",mode);$("quality").value=mode;
  $("qualityLabel").textContent=mode.toUpperCase();
  devices.forEach(d=>set(ref(db,"quality/"+d.code),{mode,ts:Date.now()}));
 }
@@ -355,7 +357,7 @@ function render(){
   card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{
    const action=b.dataset.action;
    if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code)lockedCode=null;render();return}
-   if(action==="focus"){lockedCode=lockedCode===d.code?null:d.code;localStorage.setItem("kinoremo_lock",lockedCode||"");render();return}
+   if(action==="focus"){lockedCode=lockedCode===d.code?null:d.code;safeSet("kinoremo_lock",lockedCode||"");render();return}
    if(action==="record")return startRecording(d.code);
    if(action==="save-record")return saveRecording(d.code);
    if(action==="play-record")return playRecording(d.code);
@@ -390,20 +392,20 @@ function addDevice(){
  const code=$("codeInput").value.replace(/\D/g,"").slice(0,6);
  if(code.length!==6)return toast("Phone Code kudu 6 digit");
  if(devices.some(d=>d.code===code))return toast("Device wis tau ditambah");
- devices.push({code,addedAt:Date.now()});saveDevices();$("codeInput").value="";render();toast("Device ditambah");
+ devices.push({code,addedAt:Date.now()});const persisted=saveDevices();$("codeInput").value="";render();toast(persisted?"Device ditambah lan disimpen":"Device ditambah kanggo sesi iki · browser ora bisa nyimpen");
 }
 $("addBtn").onclick=addDevice;$("addFocus").onclick=()=>{ $("sidebar").classList.add("open");$("codeInput").focus() };
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")addDevice()});
 $("quality").value=quality;$("qualityLabel").textContent=quality.toUpperCase();$("quality").onchange=e=>setQualityAll(e.target.value);
 $("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
  autoRestore=e.target.checked;
- try{localStorage.setItem(AUTO_KEY,String(autoRestore))}catch{}
+ safeSet(AUTO_KEY,String(autoRestore));
  if(autoRestore&&!devices.length){devices=loadSavedDevices();render()}
  toast(autoRestore?"Auto-restore ON":"Auto-restore OFF · daftar tetep disimpen");
 };
 $("focusMode").onchange=render;$("clearClip").onclick=()=>{clips=[];saveClips();renderClips()};$("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
-$("clipboardEnabled").checked=localStorage.getItem("kinoremo_clipboard_enabled")!=="false";
-$("clipboardEnabled").onchange=e=>localStorage.setItem("kinoremo_clipboard_enabled",String(e.target.checked));
+$("clipboardEnabled").checked=safeGet("kinoremo_clipboard_enabled")!=="false";
+$("clipboardEnabled").onchange=e=>safeSet("kinoremo_clipboard_enabled",String(e.target.checked));
 document.querySelectorAll("[data-global]").forEach(b=>b.onclick=()=>devices.forEach(d=>command(d.code,{action:b.dataset.global})));
 function updateConnection(){const online=navigator.onLine;$("connectionDot").classList.toggle("online",online);$("connectionText").textContent=online?"Cloud connection available":"Browser offline"}
 window.addEventListener("online",updateConnection);window.addEventListener("offline",updateConnection);updateConnection();
