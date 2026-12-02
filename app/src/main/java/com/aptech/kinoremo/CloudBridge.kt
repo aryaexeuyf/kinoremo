@@ -374,22 +374,49 @@ object CloudBridge {
         try {
             val pm = ctx.packageManager
             val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val admin = ComponentName(ctx, AdminReceiver::class.java)
             val canHide = dpm.isDeviceOwnerApp(ctx.packageName)
-            val apps = pm.getInstalledApplications(0)
+
+            // Keep a small local inventory so a package remains visible in this manager
+            // after it has been hidden and disappears from normal launcher queries.
+            val inventoryPrefs = ctx.getSharedPreferences("kino_app_inventory", Context.MODE_PRIVATE)
+            val remembered = org.json.JSONArray(inventoryPrefs.getString("launchable", "[]") ?: "[]")
+            val known = LinkedHashMap<String, String>()
+            for (i in 0 until remembered.length()) {
+                val item = remembered.optJSONObject(i) ?: continue
+                val packageName = item.optString("package")
+                val label = item.optString("label", packageName)
+                if (packageName.isNotBlank()) known[packageName] = label
+            }
+
+            pm.getInstalledApplications(0)
                 .filter { it.packageName != ctx.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
-                .map { info ->
-                    mapOf(
-                        "package" to info.packageName,
-                        "label" to info.loadLabel(pm).toString(),
-                        "system" to (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0),
-                        "hidden" to (if (canHide) {
-                            try { dpm.isApplicationHidden(ComponentName(ctx, AdminReceiver::class.java), info.packageName) }
-                            catch (_: Exception) { false }
-                        } else false)
-                    )
-                }
-                .sortedBy { it["label"].toString().lowercase() }
-                .take(160)
+                .forEach { known[it.packageName] = it.loadLabel(pm).toString() }
+
+            val apps = known.mapNotNull { (packageName, label) ->
+                if (packageName == ctx.packageName) return@mapNotNull null
+                val hidden = if (canHide) {
+                    try { dpm.isApplicationHidden(admin, packageName) } catch (_: Exception) { false }
+                } else false
+                val launchable = pm.getLaunchIntentForPackage(packageName) != null
+                if (!launchable && !hidden) return@mapNotNull null
+                mapOf(
+                    "package" to packageName,
+                    "label" to label,
+                    "hidden" to hidden
+                )
+            }.sortedBy { it["label"].toString().lowercase() }.take(160)
+
+            val saved = org.json.JSONArray()
+            apps.forEach { app ->
+                saved.put(
+                    org.json.JSONObject()
+                        .put("package", app["package"])
+                        .put("label", app["label"])
+                )
+            }
+            inventoryPrefs.edit().putString("launchable", saved.toString()).apply()
+
             db.child("devices").child(pin).updateChildren(
                 mapOf("apps" to apps, "canHideApps" to canHide)
             )
