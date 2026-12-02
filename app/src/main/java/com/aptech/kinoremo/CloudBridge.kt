@@ -168,6 +168,7 @@ object CloudBridge {
         val ctx = appCtx ?: return
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val svc = RemoteService.instance
+        val screen = DeviceInfo.screenSize(ctx)
         val data = hashMapOf<String, Any?>(
             "status" to when {
                 streaming.get() && svc != null -> "streaming"
@@ -186,6 +187,7 @@ object CloudBridge {
                 "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
                 "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
+                "screen" to "\${screen.x}x\${screen.y}",
                 "lastSeen" to System.currentTimeMillis()
             ),
             "ts" to ServerValue.TIMESTAMP
@@ -244,7 +246,7 @@ object CloudBridge {
                 if (map != null) {
                     val action = map["action"] as? String
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                    if (action != null && ts > 0 && System.currentTimeMillis() - ts in 0..30_000) {
+                    if (action != null && ts > 0 && System.currentTimeMillis() - ts in 0L..30_000L) {
                         main.post { handleCommand(action, map) }
                     }
                 }
