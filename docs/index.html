@@ -48,7 +48,7 @@
 <div class="toast" id="toast"></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, push, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getDatabase, ref, onValue, set, update, push, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
 const firebaseConfig = {
  apiKey:"AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",
@@ -65,9 +65,31 @@ const RECORD_PREFIX="kinoremo_gesture_v1_", MAX_RECORD_MS=30*60*1000, MAX_EVENTS
 const viewerId="web_"+Math.random().toString(36).slice(2,10);
 const $=id=>document.getElementById(id);
 const safeLoad=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}};
-const savedDevices=safeLoad(KEY,[]);
+function normalizeDevices(value){
+ if(!Array.isArray(value))return [];
+ const seen=new Set();
+ return value.map(item=>{
+  const code=String(item?.code??item??"").replace(/\D/g,"").slice(0,6);
+  if(!/^\d{6}$/.test(code)||seen.has(code))return null;
+  seen.add(code);return {code,addedAt:Number(item?.addedAt)||Date.now()};
+ }).filter(Boolean);
+}
+function loadSavedDevices(){
+ const current=safeLoad(KEY,null);
+ if(Array.isArray(current))return normalizeDevices(current);
+ for(const legacyKey of ["kinoremo_devices","kinoremo_farm_v1","kinoremo_devices_v1"]){
+  const legacy=safeLoad(legacyKey,null);
+  if(Array.isArray(legacy)){
+   const migrated=normalizeDevices(legacy);
+   try{localStorage.setItem(KEY,JSON.stringify(migrated))}catch{}
+   return migrated;
+  }
+ }
+ return [];
+}
+const savedDevices=loadSavedDevices();
 let autoRestore=localStorage.getItem(AUTO_KEY)!=="false";
-let devices=autoRestore?(Array.isArray(savedDevices)?savedDevices:[]):[];
+let devices=autoRestore?savedDevices:[];
 let clips=safeLoad(CLIP_KEY,[]);
 let lockedCode=localStorage.getItem("kinoremo_lock")||null;
 let quality=localStorage.getItem("kinoremo_q")||"mid";
@@ -76,7 +98,10 @@ let toastTimer=0;
 
 function toast(message){$("toast").textContent=message;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),1900)}
 function escapeHtml(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function saveDevices(){localStorage.setItem(KEY,JSON.stringify(devices))}
+function saveDevices(){
+ try{localStorage.setItem(KEY,JSON.stringify(normalizeDevices(devices)));return true}
+ catch(error){toast("Browser ora oleh nyimpen device · storage diblokir");console.warn("KinoRemo device persistence:",error);return false}
+}
 function saveClips(){localStorage.setItem(CLIP_KEY,JSON.stringify(clips.slice(0,30)))}
 function gestureKey(code){return RECORD_PREFIX+code}
 function getSavedRecording(code){const value=safeLoad(gestureKey(code),null);return value&&Array.isArray(value.events)?value:null}
@@ -94,7 +119,15 @@ function command(code,payload,system=false){
  let targets=[code];
  if($("broadcastLock").checked&&lockedCode)targets=devices.map(d=>d.code);
  [...new Set(targets)].forEach(target=>{
-  push(ref(db,"commands/"+target+"/queue"),{...payload,ts:Date.now(),from:viewerId});
+  const body={...payload,ts:Date.now(),from:viewerId};
+  // New APK consumes the ordered queue. Legacy APKs consume the root value.
+  // update() preserves the queue child; set() here would erase pending commands.
+  push(ref(db,"commands/"+target+"/queue"),body).catch(error=>{
+   console.error("KinoRemo command queue:",error);toast("Command queue gagal · "+error.message);
+  });
+  update(ref(db,"commands/"+target),body).catch(error=>{
+   console.error("KinoRemo legacy command:",error);
+  });
  });
  return true;
 }
@@ -118,30 +151,44 @@ function addRecordedEvent(code,payload){
  const elapsed=performance.now()-state.started;
  if(elapsed>MAX_RECORD_MS){stopRecording(code);toast("Batas rekam 30 menit tercapai");return}
  if(state.events.length>=MAX_EVENTS){stopRecording(code);toast("Batas jumlah gerakan tercapai");return}
- state.events.push([Math.round(elapsed),payload.action,payload.x??0,payload.y??0,payload.x2??0,payload.y2??0,payload.dur??0]);
+ state.events.push([Math.round(elapsed),payload.action,payload.x??0,payload.y??0,payload.x2??0,payload.y2??0,payload.dur??0,!!payload.long]);
  updateRecordStatus(code);
 }
 function bindScreen(screen,code){
- let down=false,startX=0,startY=0,lastMoveAt=0,lastPoint=[0,0];
+ let down=false,startX=0,startY=0,lastMoveAt=0,longTimer=null,longFired=false,moved=false;
+ const longPressMs=480;
  screen.addEventListener("contextmenu",e=>e.preventDefault());
  screen.addEventListener("pointerdown",e=>{
   if(isPlaying(code))return;
-  e.preventDefault();down=true;screen.setPointerCapture(e.pointerId);
-  const [x,y]=pointInScreen(screen,e);startX=x;startY=y;lastPoint=[x,y];lastMoveAt=0;
+  e.preventDefault();down=true;moved=false;longFired=false;
+  try{screen.setPointerCapture(e.pointerId)}catch(error){console.debug("Pointer capture unavailable",error)}
+  const [x,y]=pointInScreen(screen,e);startX=x;startY=y;lastMoveAt=0;
   const p={action:"td",x,y};command(code,p);addRecordedEvent(code,p);
+  clearTimeout(longTimer);
+  longTimer=setTimeout(()=>{
+   if(down&&!moved&&!isPlaying(code)){
+    longFired=true;
+    const longTap={action:"tap",x:startX,y:startY,long:true};
+    command(code,longTap);addRecordedEvent(code,longTap);
+   }
+  },longPressMs);
  });
  screen.addEventListener("pointermove",e=>{
   if(!down||isPlaying(code))return;
-  const now=performance.now();if(now-lastMoveAt<50)return;lastMoveAt=now;
-  const [x,y]=pointInScreen(screen,e);lastPoint=[x,y];
+  const [x,y]=pointInScreen(screen,e);
+  if(Math.hypot(x-startX,y-startY)>120){moved=true;clearTimeout(longTimer)}
+  const now=performance.now();if(now-lastMoveAt<35)return;lastMoveAt=now;
   const p={action:"tm",x,y};command(code,p);addRecordedEvent(code,p);
  });
  const finish=e=>{
-  if(!down)return;down=false;
-  const [x,y]=pointInScreen(screen,e);lastPoint=[x,y];
+  if(!down)return;
+  down=false;clearTimeout(longTimer);longTimer=null;
+  const [x,y]=pointInScreen(screen,e);
   const p={action:"tu",x,y};command(code,p);addRecordedEvent(code,p);
  };
- screen.addEventListener("pointerup",finish);screen.addEventListener("pointercancel",finish);
+ screen.addEventListener("pointerup",finish);
+ screen.addEventListener("pointercancel",finish);
+ screen.addEventListener("lostpointercapture",finish);
  screen.addEventListener("wheel",e=>{
   if(isPlaying(code))return;e.preventDefault();
   const [x,y]=pointInScreen(screen,e);const rect=screen.getBoundingClientRect();
@@ -223,7 +270,7 @@ function playRecording(code){
      schedule(()=>{if(p.loop){p.timers=[];runCycle()}else{playbacks.delete(code);updatePlaybackUi(code);toast("Playback selesai")}},400);return;
     }
     const ev=data.events[index++],delay=Math.max(0,ev[0]-previousAt);previousAt=ev[0];
-    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6]},true);next()},delay);
+    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7]},true);next()},delay);
    };
    next();
   },650);
@@ -348,7 +395,12 @@ function addDevice(){
 $("addBtn").onclick=addDevice;$("addFocus").onclick=()=>{ $("sidebar").classList.add("open");$("codeInput").focus() };
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")addDevice()});
 $("quality").value=quality;$("qualityLabel").textContent=quality.toUpperCase();$("quality").onchange=e=>setQualityAll(e.target.value);
-$("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{autoRestore=e.target.checked;localStorage.setItem(AUTO_KEY,String(autoRestore));if(autoRestore&&!devices.length){devices=Array.isArray(safeLoad(KEY,[]))?safeLoad(KEY,[]):[];render()}toast(autoRestore?"Auto-restore ON":"Auto-restore OFF · daftar tetep disimpen")};
+$("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
+ autoRestore=e.target.checked;
+ try{localStorage.setItem(AUTO_KEY,String(autoRestore))}catch{}
+ if(autoRestore&&!devices.length){devices=loadSavedDevices();render()}
+ toast(autoRestore?"Auto-restore ON":"Auto-restore OFF · daftar tetep disimpen");
+};
 $("focusMode").onchange=render;$("clearClip").onclick=()=>{clips=[];saveClips();renderClips()};$("menuBtn").onclick=()=>$("sidebar").classList.toggle("open");
 $("clipboardEnabled").checked=localStorage.getItem("kinoremo_clipboard_enabled")!=="false";
 $("clipboardEnabled").onchange=e=>localStorage.setItem("kinoremo_clipboard_enabled",String(e.target.checked));
