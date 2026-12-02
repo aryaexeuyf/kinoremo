@@ -2,130 +2,56 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>KinoRemo — Cloud Phone Control</title>
-  <meta name="description" content="KinoRemo multi-device cloud remote control by APTECH Dev" />
   <meta name="theme-color" content="#0b0d12" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #0b0d12; --bg2: #12151c; --bg3: #1a1f2b; --border: #2a3142;
-      --text: #e8ecf4; --text2: #8b95a8; --accent: #7c5cff; --accent2: #a78bfa;
-      --success: #22c55e; --danger: #ef4444; --radius: 14px;
-      --shadow: 0 8px 32px rgba(0,0,0,0.45);
+      --bg:#0b0d12;--bg2:#12151c;--bg3:#1a1f2b;--border:#2a3142;
+      --text:#e8ecf4;--text2:#8b95a8;--accent:#7c5cff;--accent2:#a78bfa;
+      --success:#22c55e;--danger:#ef4444;--radius:14px;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: Inter, system-ui, sans-serif;
-      background: var(--bg); color: var(--text);
-      min-height: 100vh; -webkit-tap-highlight-color: transparent;
-    }
-    .app { max-width: 1400px; margin: 0 auto; padding: 16px 14px 90px; }
-    header {
-      display: flex; align-items: center; justify-content: space-between;
-      gap: 14px; margin-bottom: 22px; flex-wrap: wrap;
-    }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 42px; height: 42px; border-radius: 12px;
-      background: linear-gradient(135deg, #7c5cff, #4f46e5);
-      display: grid; place-items: center; font-weight: 700; color: #fff;
-      box-shadow: 0 4px 20px rgba(124,92,255,0.4);
-    }
-    .brand h1 { font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
-    .brand span { display: block; font-size: 0.72rem; color: var(--text2); }
-    .add-form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    input[type="text"] {
-      background: var(--bg3); border: 1px solid var(--border); color: var(--text);
-      padding: 11px 14px; border-radius: 10px; font-size: 15px;
-      font-family: 'JetBrains Mono', monospace; letter-spacing: 0.1em; width: 140px; outline: none;
-    }
-    input[type="text"]:focus { border-color: var(--accent); }
-    button {
-      font-family: inherit; font-weight: 600; font-size: 13px; border: none;
-      border-radius: 10px; padding: 11px 16px; cursor: pointer;
-    }
-    .btn-primary {
-      background: linear-gradient(135deg, #7c5cff, #6366f1); color: #fff;
-      box-shadow: 0 4px 16px rgba(124,92,255,0.35);
-    }
-    .btn-danger {
-      background: rgba(239,68,68,0.12); color: var(--danger);
-      border: 1px solid rgba(239,68,68,0.28);
-    }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 16px;
-    }
-    .card {
-      background: var(--bg2); border: 1px solid var(--border);
-      border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow);
-      display: flex; flex-direction: column;
-    }
-    .card.online { border-color: rgba(34,197,94,0.45); }
-    .card-header {
-      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-    }
-    .device-name { font-weight: 600; font-size: 14px; }
-    .code { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--accent2); }
-    .status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); }
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text2); }
-    .dot.online { background: var(--success); box-shadow: 0 0 8px var(--success); }
-    .screen-wrap {
-      position: relative; background: #050608; aspect-ratio: 9/18; max-height: 420px;
-      display: flex; align-items: center; justify-content: center; overflow: hidden;
-      user-select: none; touch-action: none; cursor: crosshair;
-    }
-    .screen-wrap img {
-      max-width: 100%; max-height: 100%; object-fit: contain; pointer-events: none;
-    }
-    .placeholder {
-      color: var(--text2); font-size: 12px; text-align: center; padding: 18px; line-height: 1.6;
-    }
-    .controls {
-      padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 6px;
-      border-top: 1px solid var(--border);
-    }
-    .controls button {
-      flex: 1 1 auto; min-width: 58px; padding: 9px 6px; font-size: 11px;
-      background: var(--bg3); color: var(--text); border: 1px solid var(--border);
-    }
-    .controls button:hover { border-color: var(--accent); color: var(--accent2); }
-    .info-panel {
-      padding: 10px 14px 12px; font-size: 11px; color: var(--text2);
-      border-top: 1px solid var(--border); display: none; background: rgba(0,0,0,0.15);
-    }
-    .info-panel.open { display: block; }
-    .info-row { display: flex; justify-content: space-between; padding: 2px 0; gap: 10px; }
-    .info-row span:last-child {
-      color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; text-align: right;
-    }
-    footer {
-      position: fixed; bottom: 0; left: 0; right: 0;
-      background: rgba(11,13,18,0.94); backdrop-filter: blur(14px);
-      border-top: 1px solid var(--border); padding: 9px 14px;
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 11px; color: var(--text2); z-index: 50;
-    }
-    .wm { font-weight: 600; color: var(--accent2); }
-    .empty { grid-column: 1 / -1; text-align: center; padding: 70px 20px; color: var(--text2); }
-    .empty h2 { font-size: 1.15rem; margin-bottom: 6px; color: var(--text); }
-    .toast {
-      position: fixed; top: 18px; left: 50%; transform: translateX(-50%) translateY(-20px);
-      background: var(--bg3); border: 1px solid var(--border); color: var(--text);
-      padding: 10px 18px; border-radius: 10px; font-size: 13px; opacity: 0;
-      pointer-events: none; transition: all .25s; z-index: 100;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .hint {
-      font-size: 11px; color: var(--text2); margin-top: 8px; line-height: 1.4;
-    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
+    .app{max-width:1400px;margin:0 auto;padding:16px 14px 90px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px;flex-wrap:wrap}
+    .brand{display:flex;align-items:center;gap:12px}
+    .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#7c5cff,#4f46e5);display:grid;place-items:center;font-weight:700;color:#fff}
+    .brand h1{font-size:1.25rem;font-weight:700}
+    .brand span{display:block;font-size:.72rem;color:var(--text2)}
+    .add-form{display:flex;gap:8px;flex-wrap:wrap}
+    input[type=text]{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:11px 14px;border-radius:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;width:140px;outline:none}
+    button{font-family:inherit;font-weight:600;font-size:13px;border:none;border-radius:10px;padding:11px 16px;cursor:pointer}
+    .btn-primary{background:linear-gradient(135deg,#7c5cff,#6366f1);color:#fff}
+    .btn-danger{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid rgba(239,68,68,.28)}
+    .hint{font-size:11px;color:var(--text2);margin-bottom:14px;line-height:1.5}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+    .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
+    .card.online{border-color:rgba(34,197,94,.45)}
+    .card-header{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
+    .device-name{font-weight:600;font-size:14px}
+    .code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2)}
+    .status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
+    .dot{width:7px;height:7px;border-radius:50%;background:var(--text2)}
+    .dot.online{background:var(--success);box-shadow:0 0 8px var(--success)}
+    .screen-wrap{position:relative;background:#050608;aspect-ratio:9/18;max-height:440px;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;touch-action:none;cursor:crosshair}
+    .screen-wrap img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+    .placeholder{color:var(--text2);font-size:12px;text-align:center;padding:18px;line-height:1.6}
+    .note{font-size:10px;color:var(--text2);padding:4px 12px;border-top:1px solid var(--border)}
+    .controls{padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--border)}
+    .controls button{flex:1 1 auto;min-width:58px;padding:9px 6px;font-size:11px;background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+    .info-panel{padding:10px 14px;font-size:11px;color:var(--text2);border-top:1px solid var(--border);display:none}
+    .info-panel.open{display:block}
+    .info-row{display:flex;justify-content:space-between;padding:2px 0;gap:10px}
+    .info-row span:last-child{color:var(--text);font-family:'JetBrains Mono',monospace;font-size:10.5px;text-align:right}
+    footer{position:fixed;bottom:0;left:0;right:0;background:rgba(11,13,18,.94);border-top:1px solid var(--border);padding:9px 14px;display:flex;justify-content:space-between;font-size:11px;color:var(--text2);z-index:50}
+    .wm{font-weight:600;color:var(--accent2)}
+    .empty{grid-column:1/-1;text-align:center;padding:70px 20px;color:var(--text2)}
+    .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--bg3);border:1px solid var(--border);padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:100}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   </style>
 </head>
 <body>
@@ -133,32 +59,20 @@
     <header>
       <div class="brand">
         <div class="logo">K</div>
-        <div>
-          <h1>KinoRemo</h1>
-          <span>Cloud Phone Control</span>
-        </div>
+        <div><h1>KinoRemo</h1><span>Cloud Phone Control</span></div>
       </div>
       <div class="add-form">
-        <input type="text" id="codeInput" placeholder="Phone Code" maxlength="6" inputmode="numeric" autocomplete="off" />
+        <input type="text" id="codeInput" placeholder="Phone Code" maxlength="6" inputmode="numeric" />
         <button class="btn-primary" id="addBtn">Add Device</button>
       </div>
     </header>
-
-    <p class="hint">Masukkan Phone Code dari app. Layar &amp; kontrol jalan lewat Firebase (tidak perlu buka local URL). Preview ~1 fps. by APTECH Dev</p>
-
-    <div class="grid" id="deviceGrid" style="margin-top:16px">
-      <div class="empty" id="emptyState">
-        <h2>No devices yet</h2>
-        <p>Enter the 6-digit Phone Code from the KinoRemo app</p>
-      </div>
+    <p class="hint">Masukkan Phone Code. Stream &amp; kontrol via Firebase. Drag = swipe, klik = tap. by APTECH Dev</p>
+    <div class="grid" id="deviceGrid">
+      <div class="empty" id="emptyState"><h2 style="color:var(--text);margin-bottom:6px">No devices</h2><p>Enter 6-digit Phone Code from the app</p></div>
     </div>
   </div>
-
   <div class="toast" id="toast"></div>
-  <footer>
-    <div>KinoRemo Cloud · multi-device</div>
-    <div class="wm">by APTECH Dev</div>
-  </footer>
+  <footer><div>KinoRemo Cloud</div><div class="wm">by APTECH Dev</div></footer>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
@@ -178,53 +92,66 @@
     const db = getDatabase(app);
 
     const STORAGE_KEY = "kinoremo_devices_v1";
-    function loadDevices() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
-      catch { return []; }
-    }
-    function saveDevices(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-
-    let devices = loadDevices();
+    let devices = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]"); } catch { return []; } })();
     const viewerId = "web_" + Math.random().toString(36).slice(2, 11);
+
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(devices)); }
 
     function setViewerActive(code, active) {
       const vRef = ref(db, `viewers/${code}/${viewerId}`);
       if (active) {
-        set(vRef, { ts: serverTimestamp(), ua: navigator.userAgent.slice(0, 90) });
+        set(vRef, { ts: serverTimestamp(), ua: navigator.userAgent.slice(0, 80) });
         onDisconnect(vRef).remove();
-      } else {
-        remove(vRef).catch(() => {});
-      }
+      } else remove(vRef).catch(() => {});
     }
 
     document.addEventListener("visibilitychange", () => {
-      const active = document.visibilityState === "visible";
-      devices.forEach(d => setViewerActive(d.code, active));
+      devices.forEach(d => setViewerActive(d.code, document.visibilityState === "visible"));
     });
-    window.addEventListener("beforeunload", () => {
-      devices.forEach(d => setViewerActive(d.code, false));
-    });
+    window.addEventListener("beforeunload", () => devices.forEach(d => setViewerActive(d.code, false)));
 
     const grid = document.getElementById("deviceGrid");
     const emptyState = document.getElementById("emptyState");
-    const codeInput = document.getElementById("codeInput");
-    const addBtn = document.getElementById("addBtn");
     const toastEl = document.getElementById("toast");
-
-    function toast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add("show");
-      setTimeout(() => toastEl.classList.remove("show"), 2000);
-    }
-
-    function escapeHtml(s) {
-      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    }
+    function toast(m) { toastEl.textContent = m; toastEl.classList.add("show"); setTimeout(() => toastEl.classList.remove("show"), 1800); }
+    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
     function sendCommand(code, payload) {
       set(ref(db, `commands/${code}`), { ...payload, ts: Date.now(), from: viewerId });
+    }
+
+    function normXY(screen, e) {
+      const r = screen.getBoundingClientRect();
+      const x = Math.round(((e.clientX - r.left) / r.width) * 10000);
+      const y = Math.round(((e.clientY - r.top) / r.height) * 10000);
+      return [Math.max(0, Math.min(10000, x)), Math.max(0, Math.min(10000, y))];
+    }
+
+    function bindPointer(screen, code, card) {
+      let down = false, x0 = 0, y0 = 0, t0 = 0;
+
+      screen.addEventListener("pointerdown", (e) => {
+        if (!card.classList.contains("online")) return;
+        down = true;
+        screen.setPointerCapture(e.pointerId);
+        [x0, y0] = normXY(screen, e);
+        t0 = Date.now();
+      });
+
+      screen.addEventListener("pointerup", (e) => {
+        if (!down) return;
+        down = false;
+        const [x1, y1] = normXY(screen, e);
+        const dt = Date.now() - t0;
+        const dist = Math.hypot(x1 - x0, y1 - y0);
+        if (dist < 180) {
+          sendCommand(code, { action: "tap", x: x1, y: y1 });
+        } else {
+          sendCommand(code, { action: "swipe", x: x0, y: y0, x2: x1, y2: y1, dur: Math.min(900, Math.max(120, dt)) });
+        }
+      });
+
+      screen.addEventListener("pointercancel", () => { down = false; });
     }
 
     function render() {
@@ -234,18 +161,13 @@
       devices.forEach(d => {
         const card = document.createElement("div");
         card.className = "card";
-        card.dataset.code = d.code;
         card.innerHTML = `
           <div class="card-header">
-            <div>
-              <div class="device-name">${escapeHtml(d.name || "Phone " + d.code)}</div>
-              <div class="code">${d.code}</div>
-            </div>
+            <div><div class="device-name">Phone ${d.code}</div><div class="code">${d.code}</div></div>
             <div class="status"><span class="dot" id="dot-${d.code}"></span> <span id="st-${d.code}">waiting</span></div>
           </div>
-          <div class="screen-wrap" id="screen-${d.code}">
-            <div class="placeholder">Waiting for cloud preview…</div>
-          </div>
+          <div class="screen-wrap" id="screen-${d.code}"><div class="placeholder">Connecting…</div></div>
+          <div class="note" id="note-${d.code}"></div>
           <div class="controls">
             <button data-act="back">◀ Back</button>
             <button data-act="home">Home</button>
@@ -254,44 +176,30 @@
             <button data-act="info">Info</button>
             <button class="btn-danger" data-act="remove">Remove</button>
           </div>
-          <div class="info-panel" id="info-${d.code}"></div>
-        `;
+          <div class="info-panel" id="info-${d.code}"></div>`;
         grid.appendChild(card);
 
         card.querySelectorAll("[data-act]").forEach(btn => {
-          btn.addEventListener("click", () => handleAction(d.code, btn.dataset.act, card));
+          btn.addEventListener("click", () => {
+            const act = btn.dataset.act;
+            if (act === "remove") {
+              devices = devices.filter(x => x.code !== d.code);
+              save(); setViewerActive(d.code, false); render(); return;
+            }
+            if (act === "info") {
+              card.querySelector(`#info-${d.code}`).classList.toggle("open"); return;
+            }
+            sendCommand(d.code, { action: act });
+            toast(act + " sent");
+          });
         });
 
         const screen = card.querySelector(`#screen-${d.code}`);
-        screen.addEventListener("pointerdown", (e) => {
-          if (!card.classList.contains("online")) return;
-          const rect = screen.getBoundingClientRect();
-          const x = Math.round(((e.clientX - rect.left) / rect.width) * 10000);
-          const y = Math.round(((e.clientY - rect.top) / rect.height) * 10000);
-          sendCommand(d.code, { action: "tap", x, y });
-          toast("Tap sent");
-        });
-
+        bindPointer(screen, d.code, card);
         listenDevice(d.code, card);
+        listenPreview(d.code, card);
         setViewerActive(d.code, document.visibilityState === "visible");
       });
-    }
-
-    function handleAction(code, act, card) {
-      if (act === "remove") {
-        devices = devices.filter(x => x.code !== code);
-        saveDevices(devices);
-        setViewerActive(code, false);
-        render();
-        toast("Removed");
-        return;
-      }
-      if (act === "info") {
-        card.querySelector(`#info-${code}`).classList.toggle("open");
-        return;
-      }
-      sendCommand(code, { action: act });
-      toast(act + " sent");
     }
 
     function listenDevice(code, card) {
@@ -299,68 +207,83 @@
         const data = snap.val();
         const dot = card.querySelector(`#dot-${code}`);
         const st = card.querySelector(`#st-${code}`);
-        const screen = card.querySelector(`#screen-${code}`);
+        const note = card.querySelector(`#note-${code}`);
         const info = card.querySelector(`#info-${code}`);
+        const screen = card.querySelector(`#screen-${code}`);
 
         if (!data) {
           card.classList.remove("online");
           dot.classList.remove("online");
           st.textContent = "offline";
-          screen.innerHTML = `<div class="placeholder">Device offline<br>Pastikan app ON + Accessibility + Cloud ON</div>`;
+          note.textContent = "Device belum online / Accessibility off";
+          if (!screen.querySelector("img"))
+            screen.innerHTML = `<div class="placeholder">Offline<br>Buka app + Accessibility + Cloud ON</div>`;
           return;
         }
 
         card.classList.add("online");
         dot.classList.add("online");
         st.textContent = data.status || "online";
+        note.textContent = [
+          data.note || "",
+          data.hasService ? "svc:ok" : "svc:no",
+          data.canShot === false ? "need Android 11+" : "",
+          data.streaming ? "streaming" : ""
+        ].filter(Boolean).join(" · ");
 
         if (data.info) {
           const i = data.info;
           info.innerHTML = `
-            <div class="info-row"><span>Model</span><span>${escapeHtml(i.model || "—")}</span></div>
-            <div class="info-row"><span>Android</span><span>${escapeHtml(i.android || "—")}</span></div>
-            <div class="info-row"><span>IP</span><span>${escapeHtml(i.ip || "—")}</span></div>
-            <div class="info-row"><span>Last seen</span><span>${i.lastSeen ? new Date(i.lastSeen).toLocaleTimeString() : "—"}</span></div>
-          `;
+            <div class="info-row"><span>Model</span><span>${esc(i.model||"—")}</span></div>
+            <div class="info-row"><span>Android</span><span>${esc(i.android||"—")}</span></div>
+            <div class="info-row"><span>IP</span><span>${esc(i.ip||"—")}</span></div>
+            <div class="info-row"><span>Last</span><span>${i.lastSeen?new Date(i.lastSeen).toLocaleTimeString():"—"}</span></div>`;
         }
 
-        // Cloud preview only — no local URL required
-        if (data.preview) {
-          const img = screen.querySelector("img");
-          if (img) {
-            img.src = "data:image/jpeg;base64," + data.preview;
-          } else {
-            screen.innerHTML = `<img src="data:image/jpeg;base64,${data.preview}" alt="preview" draggable="false" />`;
-          }
-        } else {
-          screen.innerHTML = `<div class="placeholder">Online<br>Menunggu preview cloud…<br><small>Butuh Android 11+ &amp; Accessibility ON</small></div>`;
+        if (!screen.querySelector("img") && !data.preview) {
+          screen.innerHTML = `<div class="placeholder">Online<br>Menunggu frame…<br><small>${esc(data.note||"")}</small></div>`;
         }
       });
     }
 
-    addBtn.addEventListener("click", () => {
-      const code = codeInput.value.trim().replace(/\D/g, "").slice(0, 6);
+    function listenPreview(code, card) {
+      const screen = card.querySelector(`#screen-${code}`);
+      onValue(ref(db, `previews/${code}`), (snap) => {
+        const data = snap.val();
+        if (!data || !data.img) return;
+        let img = screen.querySelector("img");
+        if (!img) {
+          screen.innerHTML = "";
+          img = document.createElement("img");
+          img.alt = "preview";
+          img.draggable = false;
+          screen.appendChild(img);
+        }
+        img.src = "data:image/jpeg;base64," + data.img;
+      });
+    }
+
+    document.getElementById("addBtn").addEventListener("click", () => {
+      const code = document.getElementById("codeInput").value.trim().replace(/\D/g,"").slice(0,6);
       if (code.length !== 6) { toast("Kode 6 digit"); return; }
       if (devices.some(d => d.code === code)) { toast("Sudah ada"); return; }
       devices.push({ code, addedAt: Date.now() });
-      saveDevices(devices);
-      codeInput.value = "";
+      save();
+      document.getElementById("codeInput").value = "";
       render();
-      toast("Device added");
+      toast("Added");
     });
-    codeInput.addEventListener("keydown", e => { if (e.key === "Enter") addBtn.click(); });
+    document.getElementById("codeInput").addEventListener("keydown", e => {
+      if (e.key === "Enter") document.getElementById("addBtn").click();
+    });
 
     render();
-
     setInterval(() => {
-      if (document.visibilityState === "visible") {
+      if (document.visibilityState === "visible")
         devices.forEach(d => setViewerActive(d.code, true));
-      }
-    }, 20000);
+    }, 18000);
 
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
   </script>
 </body>
 </html>
