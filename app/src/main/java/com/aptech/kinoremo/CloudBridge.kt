@@ -187,7 +187,7 @@ object CloudBridge {
                 "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
                 "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
-                "screen" to "\${screen.x}x\${screen.y}",
+                "screen" to "${screen.x}x${screen.y}",
                 "lastSeen" to System.currentTimeMillis()
             ),
             "ts" to ServerValue.TIMESTAMP
