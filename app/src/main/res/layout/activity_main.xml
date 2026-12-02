@@ -14,7 +14,6 @@
         android:paddingHorizontal="16dp"
         android:paddingBottom="32dp">
 
-        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -59,7 +58,6 @@
                 android:textColor="@color/text2" />
         </LinearLayout>
 
-        <!-- Phone Code Card -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -117,7 +115,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Permissions -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -151,9 +148,11 @@
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/rowCapture"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:gravity="center_vertical">
+                    android:gravity="center_vertical"
+                    android:visibility="gone">
                     <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Screen capture" android:textColor="@color/text" />
                     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/swCapture" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -177,13 +176,12 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Server and Cloud -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:layout_marginBottom="8dp"
-            android:text="Server and Cloud"
+            android:text="Cloud"
             android:textSize="13sp"
             android:textColor="@color/text2"
             android:textAllCaps="true"
@@ -203,9 +201,11 @@
                 android:paddingVertical="4dp">
 
                 <LinearLayout
+                    android:id="@+id/rowServer"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:gravity="center_vertical">
+                    android:gravity="center_vertical"
+                    android:visibility="gone">
                     <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Local web server" android:textColor="@color/text" />
                     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/swServer" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
@@ -214,14 +214,16 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:gravity="center_vertical">
-                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cloud presence (Firebase)" android:textColor="@color/text" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cloud (Firebase)" android:textColor="@color/text" />
                     <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/swCloud" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/rowPort"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:gravity="center_vertical">
+                    android:gravity="center_vertical"
+                    android:visibility="gone">
                     <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Port" android:textColor="@color/text" />
                     <EditText
                         android:id="@+id/port"
@@ -229,7 +231,6 @@
                         android:layout_height="wrap_content"
                         android:background="@null"
                         android:gravity="end"
-                        android:imeOptions="actionDone"
                         android:inputType="number"
                         android:maxLength="5"
                         android:textColor="@color/accent"
@@ -238,7 +239,6 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Device Info -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

@@ -22,8 +22,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -37,7 +35,6 @@ import com.google.android.material.materialswitch.MaterialSwitch
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: Prefs
-    private lateinit var swCapture: MaterialSwitch
     private lateinit var btnA11y: MaterialButton
     private lateinit var btnBattery: MaterialButton
     private lateinit var btnAdmin: MaterialButton
@@ -55,6 +52,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
 
+        // Cloud-only: local web server always off
+        prefs.enabled = false
+
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { v, ins ->
             val b = ins.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(b.left, b.top, b.right, b.bottom); ins
@@ -68,43 +68,35 @@ class MainActivity : AppCompatActivity() {
         btnBattery.setOnClickListener { requestBattery() }
 
         btnAdmin = findViewById(R.id.btnAdmin)
-        findViewById<View>(R.id.rowAdmin).visibility = if (Build.VERSION.SDK_INT >= 28) View.GONE else View.VISIBLE
+        findViewById<View>(R.id.rowAdmin).visibility =
+            if (Build.VERSION.SDK_INT >= 28) View.GONE else View.VISIBLE
         btnAdmin.setOnClickListener {
-            startActivity(Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
-                .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
-                .putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Lets the web power button turn the screen off."))
+            startActivity(
+                Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin)
+                    .putExtra(
+                        DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                        "Optional: helps lock screen on older Android."
+                    )
+            )
         }
 
-        swCapture = findViewById(R.id.swCapture)
-        swCapture.setOnClickListener {
-            if (swCapture.isChecked) startActivity(Intent(this, ProjectionActivity::class.java))
-            else CaptureService.stop(this)
-        }
+        // Screen capture switch hidden for cloud-only (Accessibility screenshot used)
+        findViewById<View>(R.id.rowCapture)?.visibility = View.GONE
 
-        findViewById<MaterialSwitch>(R.id.swServer).apply {
-            isChecked = prefs.enabled
-            setOnCheckedChangeListener { _, on -> prefs.enabled = on; restart() }
-        }
-
-        findViewById<MaterialSwitch>(R.id.swCloud)?.apply {
+        findViewById<MaterialSwitch>(R.id.swCloud).apply {
             isChecked = prefs.cloudEnabled
             setOnCheckedChangeListener { _, on ->
                 prefs.cloudEnabled = on
                 CloudBridge.setEnabled(on)
-                restart()
+                refresh()
             }
         }
 
         findViewById<MaterialButton>(R.id.btnPin).setOnClickListener {
             prefs.newPin()
             CloudBridge.forceUpdatePresence()
-            restart()
-        }
-
-        findViewById<TextView>(R.id.url).setOnClickListener {
-            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-                .setPrimaryClip(ClipData.newPlainText("url", urls().firstOrNull() ?: ""))
-            if (Build.VERSION.SDK_INT < 33) Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
+            refresh()
         }
 
         findViewById<TextView>(R.id.pin).setOnClickListener {
@@ -113,77 +105,82 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Phone Code copied", Toast.LENGTH_SHORT).show()
         }
 
-        val port = findViewById<EditText>(R.id.port)
-        port.setText(prefs.port.toString())
-        port.setOnEditorActionListener { v, id, _ ->
-            if (id == EditorInfo.IME_ACTION_DONE) { savePort(v as EditText); v.clearFocus() }
-            false
+        findViewById<TextView>(R.id.url).text =
+            "https://aryaexeuyf.github.io/kinoremo/"
+        findViewById<TextView>(R.id.url).setOnClickListener {
+            (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
+                .setPrimaryClip(
+                    ClipData.newPlainText("web", "https://aryaexeuyf.github.io/kinoremo/")
+                )
+            Toast.makeText(this, "Dashboard link copied", Toast.LENGTH_SHORT).show()
         }
-        port.setOnFocusChangeListener { v, has -> if (!has) savePort(v as EditText) }
 
-        // Start cloud bridge early
+        // Hide local server / port controls if present
+        findViewById<View>(R.id.rowServer)?.visibility = View.GONE
+        findViewById<View>(R.id.rowPort)?.visibility = View.GONE
+
         CloudBridge.init(this)
     }
 
-    override fun onResume() { super.onResume(); ui.post(tick); CloudBridge.forceUpdatePresence() }
-    override fun onPause() { super.onPause(); ui.removeCallbacks(tick) }
-
-    private fun savePort(et: EditText) {
-        val p = et.text.toString().toIntOrNull()
-        if (p == null || p !in 1024..65535) {
-            et.setText(prefs.port.toString())
-            Toast.makeText(this, "Port: 1024–65535", Toast.LENGTH_SHORT).show()
-        } else if (p != prefs.port) { prefs.port = p; restart() }
-    }
-
-    private fun restart() {
-        RemoteService.instance?.applyConfig()
+    override fun onResume() {
+        super.onResume()
+        ui.post(tick)
         CloudBridge.forceUpdatePresence()
-        refresh()
     }
 
-    private fun urls() = Prefs.localIps().map { "http://$it:${prefs.port}" }
+    override fun onPause() {
+        super.onPause()
+        ui.removeCallbacks(tick)
+    }
 
     private fun a11yEnabled(): Boolean {
-        val s = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        val s = Settings.Secure.getString(
+            contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ) ?: return false
         val me = ComponentName(this, RemoteService::class.java)
         return s.split(':').any { ComponentName.unflattenFromString(it) == me }
     }
 
     private fun batteryOk() = Build.VERSION.SDK_INT < 23 ||
-        (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+        (getSystemService(POWER_SERVICE) as PowerManager)
+            .isIgnoringBatteryOptimizations(packageName)
 
     @SuppressLint("BatteryLife")
     private fun requestBattery() {
         if (Build.VERSION.SDK_INT < 23) return
         try {
-            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            startActivity(
+                Intent(
+                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:$packageName")
+                )
+            )
         } catch (_: Exception) {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
     }
 
     private fun refresh() {
-        val svc = RemoteService.instance
         val a11y = a11yEnabled()
-        val running = svc?.running == true
+        val cloud = prefs.cloudEnabled
         val (status, ok) = when {
-            !a11y -> "Inactive" to false
-            !prefs.enabled -> "Server off" to false
-            !running -> (RemoteService.lastError?.let { "Port busy" } ?: "Starting") to false
-            else -> (if (svc!!.clientCount > 0) "${svc.clientCount} connected" else "Ready") to true
+            !a11y -> "Enable Accessibility" to false
+            !cloud -> "Cloud off" to false
+            RemoteService.instance == null -> "Waiting service" to false
+            else -> "Cloud ready" to true
         }
         findViewById<TextView>(R.id.status).text = status
         findViewById<View>(R.id.dot).background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL; setColor(getColor(if (ok) R.color.ok else R.color.bad))
+            shape = GradientDrawable.OVAL
+            setColor(getColor(if (ok) R.color.ok else R.color.bad))
         }
 
-        findViewById<TextView>(R.id.url).text = urls().firstOrNull() ?: "No network"
         findViewById<TextView>(R.id.pin).text = prefs.pin
 
         btnA11y.text = if (a11y) "On" else "Enable"
         btnA11y.isEnabled = !a11y
-        swCapture.isChecked = CaptureService.instance != null
+
         val bat = batteryOk()
         btnBattery.text = if (bat) "On" else "Allow"
         btnBattery.isEnabled = !bat
@@ -203,15 +200,18 @@ class MainActivity : AppCompatActivity() {
         rows += "CPU" to "${Build.SUPPORTED_ABIS.firstOrNull() ?: "?"} · ${Runtime.getRuntime().availableProcessors()} cores"
 
         registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { b ->
-            val lvl = b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 / b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+            val lvl = b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 /
+                b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
             val chg = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-            rows += "Battery" to "$lvl%${if (chg) " · charging" else ""} · ${b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0}°C"
+            rows += "Battery" to "$lvl%${if (chg) " · charging" else ""}"
         }
-        val mi = ActivityManager.MemoryInfo().also { (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
+        val mi = ActivityManager.MemoryInfo().also {
+            (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
+        }
         rows += "RAM" to "${gb(mi.totalMem - mi.availMem)} / ${gb(mi.totalMem)}"
         val st = StatFs(Environment.getDataDirectory().path)
         rows += "Storage" to "${gb(st.totalBytes - st.availableBytes)} / ${gb(st.totalBytes)}"
-        rows += "IP" to (Prefs.localIps().joinToString(", ").ifEmpty { "—" })
+        rows += "Mode" to "Cloud only (Firebase)"
         rows += "Uptime" to uptime(SystemClock.elapsedRealtime() / 1000)
 
         while (info.childCount < rows.size) info.addView(row())
@@ -239,7 +239,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun gb(b: Long) = if (b >= 1_000_000_000) "%.1f GB".format(b / 1e9) else "${b / 1_000_000} MB"
+    private fun gb(b: Long) =
+        if (b >= 1_000_000_000) "%.1f GB".format(b / 1e9) else "${b / 1_000_000} MB"
+
     private fun uptime(s: Long): String {
         val d = s / 86400; val h = s % 86400 / 3600; val m = s % 3600 / 60
         return (if (d > 0) "${d}d " else "") + "${h}h ${m}m"

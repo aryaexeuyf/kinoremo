@@ -12,8 +12,9 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("port", 8080)
         set(v) = sp.edit().putInt("port", v).apply()
 
+    /** Local web server — forced off in cloud-only mode */
     var enabled: Boolean
-        get() = sp.getBoolean("enabled", true)
+        get() = sp.getBoolean("enabled", false)
         set(v) = sp.edit().putBoolean("enabled", v).apply()
 
     var cloudEnabled: Boolean
