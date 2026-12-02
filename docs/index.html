@@ -2,288 +2,413 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>KinoRemo — Cloud Phone Control</title>
-  <meta name="theme-color" content="#0b0d12" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>KinoRemo Farm</title>
+  <meta name="theme-color" content="#07080c" />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <style>
-    :root {
-      --bg:#0b0d12;--bg2:#12151c;--bg3:#1a1f2b;--border:#2a3142;
-      --text:#e8ecf4;--text2:#8b95a8;--accent:#7c5cff;--accent2:#a78bfa;
-      --success:#22c55e;--danger:#ef4444;--radius:14px;
+    :root{
+      --bg:#07080c;--panel:#0e1017;--card:#141824;--line:#242a3a;
+      --text:#eef1f8;--muted:#8b94a8;--accent:#8b5cf6;--accent2:#a78bfa;
+      --ok:#22c55e;--danger:#ef4444;--warn:#f59e0b;
     }
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;-webkit-tap-highlight-color:transparent}
-    .app{max-width:1400px;margin:0 auto;padding:16px 14px 90px}
-    header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:12px;flex-wrap:wrap}
-    .brand{display:flex;align-items:center;gap:12px}
-    .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#7c5cff,#4f46e5);display:grid;place-items:center;font-weight:700;color:#fff}
-    .brand h1{font-size:1.25rem;font-weight:700}
-    .brand span{display:block;font-size:.72rem;color:var(--text2)}
-    .add-form{display:flex;gap:8px;flex-wrap:wrap}
-    input[type=text]{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:11px 14px;border-radius:10px;font-family:'JetBrains Mono',monospace;letter-spacing:.1em;width:140px;outline:none}
-    button{font-family:inherit;font-weight:600;font-size:13px;border:none;border-radius:10px;padding:11px 16px;cursor:pointer}
-    .btn-primary{background:linear-gradient(135deg,#7c5cff,#6366f1);color:#fff}
-    .btn-danger{background:rgba(239,68,68,.12);color:var(--danger);border:1px solid rgba(239,68,68,.28)}
-    .hint{font-size:11px;color:var(--text2);margin-bottom:14px;line-height:1.5}
-    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
-    .card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column}
-    .card.online{border-color:rgba(34,197,94,.45)}
-    .card-header{padding:12px 14px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border)}
-    .device-name{font-weight:600;font-size:14px}
-    .code{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--accent2)}
-    .status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2)}
-    .dot{width:7px;height:7px;border-radius:50%;background:var(--text2)}
-    .dot.online{background:var(--success);box-shadow:0 0 8px var(--success)}
-    .screen-wrap{position:relative;background:#050608;aspect-ratio:9/18;max-height:440px;display:flex;align-items:center;justify-content:center;overflow:hidden;user-select:none;touch-action:none;cursor:crosshair}
-    .screen-wrap img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
-    .placeholder{color:var(--text2);font-size:12px;text-align:center;padding:18px;line-height:1.6}
-    .note{font-size:10px;color:var(--text2);padding:4px 12px;border-top:1px solid var(--border)}
-    .controls{padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--border)}
-    .controls button{flex:1 1 auto;min-width:58px;padding:9px 6px;font-size:11px;background:var(--bg3);color:var(--text);border:1px solid var(--border)}
-    .info-panel{padding:10px 14px;font-size:11px;color:var(--text2);border-top:1px solid var(--border);display:none}
-    .info-panel.open{display:block}
-    .info-row{display:flex;justify-content:space-between;padding:2px 0;gap:10px}
-    .info-row span:last-child{color:var(--text);font-family:'JetBrains Mono',monospace;font-size:10.5px;text-align:right}
-    footer{position:fixed;bottom:0;left:0;right:0;background:rgba(11,13,18,.94);border-top:1px solid var(--border);padding:9px 14px;display:flex;justify-content:space-between;font-size:11px;color:var(--text2);z-index:50}
-    .wm{font-weight:600;color:var(--accent2)}
-    .empty{grid-column:1/-1;text-align:center;padding:70px 20px;color:var(--text2)}
-    .toast{position:fixed;top:18px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--bg3);border:1px solid var(--border);padding:10px 18px;border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:100}
+    body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+    .shell{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+    @media(max-width:900px){.shell{grid-template-columns:1fr}.sidebar{display:none}.sidebar.open{display:block;position:fixed;inset:0;z-index:40}}
+    .sidebar{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:14px}
+    .logo-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#8b5cf6,#4f46e5);display:grid;place-items:center;font-weight:800}
+    .logo-row h1{font-size:1.05rem;font-weight:700}
+    .logo-row span{font-size:.7rem;color:var(--muted)}
+    .side-section{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-top:8px}
+    .field{display:flex;gap:6px}
+    input,select,textarea{background:#0a0c12;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font:inherit;outline:none;width:100%}
+    input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+    button{font:inherit;font-weight:600;border:none;border-radius:10px;padding:10px 12px;cursor:pointer;background:#1a1f2e;color:var(--text)}
+    .btn-a{background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff}
+    .btn-d{background:rgba(239,68,68,.15);color:#fca5a5}
+    .toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;font-size:13px;color:var(--muted)}
+    .toggle input{width:auto}
+    .main{padding:16px 16px 80px}
+    .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+    .chips{display:flex;flex-wrap:wrap;gap:6px}
+    .chip{font-size:11px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:var(--card)}
+    .chip.on{border-color:var(--accent);color:var(--accent2)}
+    .farm{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:18px;transition:.25s}
+    .farm.focus-mode{grid-template-columns:1fr;max-width:420px;margin:0 auto}
+    .farm.focus-mode .phone-card:not(.focused){display:none}
+    .phone-card{background:transparent;display:flex;flex-direction:column;align-items:center;gap:8px}
+    .phone-card.locked{outline:2px solid var(--accent);outline-offset:4px;border-radius:28px}
+    .bezel{
+      position:relative;width:100%;max-width:280px;aspect-ratio:9/19.2;
+      background:linear-gradient(160deg,#1c1f28,#0b0d12 40%,#151821);
+      border-radius:28px;padding:10px 8px 14px;
+      box-shadow:0 12px 40px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.06);
+    }
+    .notch{position:absolute;top:12px;left:50%;transform:translateX(-50%);width:38%;height:10px;background:#050608;border-radius:10px;z-index:2;pointer-events:none}
+    .screen{
+      position:relative;width:100%;height:100%;background:#050608;border-radius:18px;
+      overflow:hidden;touch-action:none;user-select:none;cursor:crosshair;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .screen img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+    .placeholder{color:var(--muted);font-size:11px;text-align:center;padding:12px;line-height:1.5}
+    .meta{width:100%;max-width:280px;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}
+    .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inline-block;margin-right:5px}
+    .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+    .ctrls{width:100%;max-width:280px;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+    .ctrls button{padding:8px 4px;font-size:10px;background:var(--card);border:1px solid var(--line)}
+    .ctrls button:hover{border-color:var(--accent)}
+    .typebox{width:100%;max-width:280px;display:flex;gap:5px}
+    .typebox input{font-size:12px;padding:8px}
+    .typebox button{padding:8px 10px;font-size:11px}
+    footer{position:fixed;bottom:0;left:0;right:0;background:rgba(7,8,12,.92);border-top:1px solid var(--line);padding:8px 14px;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);z-index:30;backdrop-filter:blur(10px)}
+    .wm{color:var(--accent2);font-weight:600}
+    .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-12px);background:var(--card);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;z-index:50;pointer-events:none}
     .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .menu-btn{display:none}
+    @media(max-width:900px){.menu-btn{display:inline-block}}
   </style>
 </head>
 <body>
-  <div class="app">
-    <header>
-      <div class="brand">
-        <div class="logo">K</div>
-        <div><h1>KinoRemo</h1><span>Cloud Phone Control</span></div>
-      </div>
-      <div class="add-form">
-        <input type="text" id="codeInput" placeholder="Phone Code" maxlength="6" inputmode="numeric" />
-        <button class="btn-primary" id="addBtn">Add Device</button>
-      </div>
-    </header>
-    <p class="hint">Masukkan Phone Code. Stream &amp; kontrol via Firebase. Drag = swipe, klik = tap. by APTECH Dev</p>
-    <div class="grid" id="deviceGrid">
-      <div class="empty" id="emptyState"><h2 style="color:var(--text);margin-bottom:6px">No devices</h2><p>Enter 6-digit Phone Code from the app</p></div>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="logo-row">
+      <div class="logo">K</div>
+      <div><h1>KinoRemo</h1><span>Cloud Phone Farm</span></div>
     </div>
-  </div>
-  <div class="toast" id="toast"></div>
-  <footer><div>KinoRemo Cloud</div><div class="wm">by APTECH Dev</div></footer>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-    import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+    <div class="side-section">Add device</div>
+    <div class="field">
+      <input id="codeInput" maxlength="6" inputmode="numeric" placeholder="Phone code" />
+      <button class="btn-a" id="addBtn">Add</button>
+    </div>
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",
-      authDomain: "xmiror-phone.firebaseapp.com",
-      databaseURL: "https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "xmiror-phone",
-      storageBucket: "xmiror-phone.firebasestorage.app",
-      messagingSenderId: "1003210547375",
-      appId: "1:1003210547375:web:c7e89faf1452665212f45a"
-    };
+    <div class="side-section">Quality</div>
+    <select id="quality">
+      <option value="low">Low · max FPS (small)</option>
+      <option value="mid" selected>Mid · balanced</option>
+      <option value="high">High · sharper / slower</option>
+    </select>
 
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
+    <div class="side-section">Settings</div>
+    <label class="toggle"><span>Auto-restore devices</span><input type="checkbox" id="autoRestore" checked /></label>
+    <label class="toggle"><span>Focus one phone</span><input type="checkbox" id="focusMode" /></label>
+    <label class="toggle"><span>Broadcast lock</span><input type="checkbox" id="broadcastLock" /></label>
 
-    const STORAGE_KEY = "kinoremo_devices_v1";
-    let devices = (() => { try { return JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]"); } catch { return []; } })();
-    const viewerId = "web_" + Math.random().toString(36).slice(2, 11);
+    <div class="side-section">Clipboard history</div>
+    <div id="clipList" style="font-size:11px;color:var(--muted);max-height:140px;overflow:auto"></div>
+    <button id="clearClip" style="font-size:11px">Clear history</button>
 
-    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(devices)); }
+    <div style="flex:1"></div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.5">
+      Stream only while this tab is open.<br>
+      Long-press · drag scroll · type into focused field.
+    </div>
+  </aside>
 
-    function setViewerActive(code, active) {
-      const vRef = ref(db, `viewers/${code}/${viewerId}`);
-      if (active) {
-        set(vRef, { ts: serverTimestamp(), ua: navigator.userAgent.slice(0, 80) });
-        onDisconnect(vRef).remove();
-      } else remove(vRef).catch(() => {});
+  <main class="main">
+    <div class="topbar">
+      <div class="chips">
+        <button class="menu-btn chip" id="menuBtn">Menu</button>
+        <span class="chip" id="devCount">0 devices</span>
+        <span class="chip" id="qChip">quality: mid</span>
+      </div>
+      <div class="chips">
+        <button class="chip" data-global="vol_down">Vol −</button>
+        <button class="chip" data-global="vol_up">Vol +</button>
+        <button class="chip" data-global="home">Home all</button>
+      </div>
+    </div>
+    <div class="farm" id="farm"></div>
+  </main>
+</div>
+<footer><div>KinoRemo Farm · multi-device cloud</div><div class="wm">by APTECH Dev</div></footer>
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",
+  authDomain: "xmiror-phone.firebaseapp.com",
+  databaseURL: "https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "xmiror-phone",
+  storageBucket: "xmiror-phone.firebasestorage.app",
+  messagingSenderId: "1003210547375",
+  appId: "1:1003210547375:web:c7e89faf1452665212f45a"
+};
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const KEY = "kinoremo_farm_v2";
+const CLIP_KEY = "kinoremo_clip_v1";
+const viewerId = "web_" + Math.random().toString(36).slice(2, 10);
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; }
+}
+function save(list) { localStorage.setItem(KEY, JSON.stringify(list)); }
+function loadClip() {
+  try { return JSON.parse(localStorage.getItem(CLIP_KEY) || "[]"); } catch { return []; }
+}
+function saveClip(list) { localStorage.setItem(CLIP_KEY, JSON.stringify(list.slice(0, 30))); }
+
+let devices = load();
+let clips = loadClip();
+let lockedCode = localStorage.getItem("kinoremo_lock") || null;
+let quality = localStorage.getItem("kinoremo_q") || "mid";
+
+const farm = document.getElementById("farm");
+const toastEl = document.getElementById("toast");
+function toast(m){ toastEl.textContent=m; toastEl.classList.add("show"); setTimeout(()=>toastEl.classList.remove("show"),1600); }
+
+function setViewer(code, on) {
+  const r = ref(db, `viewers/${code}/${viewerId}`);
+  if (on) { set(r, { ts: serverTimestamp() }); onDisconnect(r).remove(); }
+  else remove(r).catch(()=>{});
+}
+
+document.addEventListener("visibilitychange", () => {
+  const on = document.visibilityState === "visible";
+  devices.forEach(d => setViewer(d.code, on));
+});
+window.addEventListener("beforeunload", () => devices.forEach(d => setViewer(d.code, false)));
+
+function cmd(code, payload) {
+  const targets = [];
+  if (document.getElementById("broadcastLock").checked && lockedCode) {
+    // send to locked + all if broadcast? user asked: locked leads, others follow
+    targets.push(lockedCode);
+    devices.forEach(d => { if (d.code !== lockedCode) targets.push(d.code); });
+  } else {
+    targets.push(code);
+  }
+  const uniq = [...new Set(targets)];
+  uniq.forEach(c => set(ref(db, `commands/${c}`), { ...payload, ts: Date.now(), from: viewerId }));
+}
+
+function setQualityAll(mode) {
+  quality = mode;
+  localStorage.setItem("kinoremo_q", mode);
+  document.getElementById("qChip").textContent = "quality: " + mode;
+  document.getElementById("quality").value = mode;
+  devices.forEach(d => set(ref(db, `quality/${d.code}`), { mode, ts: Date.now() }));
+}
+
+function norm(el, e) {
+  const r = el.getBoundingClientRect();
+  const x = Math.round(((e.clientX - r.left) / r.width) * 10000);
+  const y = Math.round(((e.clientY - r.top) / r.height) * 10000);
+  return [Math.max(0,Math.min(10000,x)), Math.max(0,Math.min(10000,y))];
+}
+
+function bindTouch(screen, code) {
+  let down=false, x0=0, y0=0, t0=0, moved=false, longTimer=null, longFired=false;
+  const longMs = 480;
+
+  screen.addEventListener("pointerdown", e => {
+    down=true; moved=false; longFired=false;
+    screen.setPointerCapture(e.pointerId);
+    [x0,y0]=norm(screen,e); t0=Date.now();
+    cmd(code, { action:"td", x:x0, y:y0 });
+    longTimer = setTimeout(() => {
+      if (down && !moved) {
+        longFired=true;
+        cmd(code, { action:"tap", x:x0, y:y0, long:true });
+        toast("long press");
+      }
+    }, longMs);
+  });
+
+  screen.addEventListener("pointermove", e => {
+    if (!down) return;
+    const [x,y]=norm(screen,e);
+    if (Math.hypot(x-x0,y-y0) > 120) {
+      moved=true;
+      if (longTimer) { clearTimeout(longTimer); longTimer=null; }
     }
+    cmd(code, { action:"tm", x, y });
+  });
 
-    document.addEventListener("visibilitychange", () => {
-      devices.forEach(d => setViewerActive(d.code, document.visibilityState === "visible"));
-    });
-    window.addEventListener("beforeunload", () => devices.forEach(d => setViewerActive(d.code, false)));
-
-    const grid = document.getElementById("deviceGrid");
-    const emptyState = document.getElementById("emptyState");
-    const toastEl = document.getElementById("toast");
-    function toast(m) { toastEl.textContent = m; toastEl.classList.add("show"); setTimeout(() => toastEl.classList.remove("show"), 1800); }
-    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-
-    function sendCommand(code, payload) {
-      set(ref(db, `commands/${code}`), { ...payload, ts: Date.now(), from: viewerId });
+  const end = e => {
+    if (!down) return;
+    down=false;
+    if (longTimer) { clearTimeout(longTimer); longTimer=null; }
+    const [x,y]=norm(screen,e);
+    cmd(code, { action:"tu", x, y });
+    // short tap without move (if long not already sent as hold)
+    if (!moved && !longFired && Date.now()-t0 < longMs) {
+      // continuous stream already did down/up; optional extra tap not needed
     }
+  };
+  screen.addEventListener("pointerup", end);
+  screen.addEventListener("pointercancel", end);
+}
 
-    function normXY(screen, e) {
-      const r = screen.getBoundingClientRect();
-      const x = Math.round(((e.clientX - r.left) / r.width) * 10000);
-      const y = Math.round(((e.clientY - r.top) / r.height) * 10000);
-      return [Math.max(0, Math.min(10000, x)), Math.max(0, Math.min(10000, y))];
-    }
+function renderClip() {
+  const el = document.getElementById("clipList");
+  if (!clips.length) { el.textContent = "Empty"; return; }
+  el.innerHTML = clips.map((c,i) =>
+    `<div style="padding:4px 0;border-bottom:1px solid var(--line);cursor:pointer" data-i="${i}">${c.slice(0,80)}</div>`
+  ).join("");
+  el.querySelectorAll("[data-i]").forEach(n => n.onclick = () => {
+    const t = clips[+n.dataset.i];
+    navigator.clipboard?.writeText(t);
+    toast("copied to clipboard");
+  });
+}
 
-    function bindPointer(screen, code, card) {
-      let down = false, x0 = 0, y0 = 0, t0 = 0;
+function render() {
+  farm.innerHTML = "";
+  document.getElementById("devCount").textContent = devices.length + " devices";
+  if (!devices.length) {
+    farm.innerHTML = `<div class="placeholder" style="grid-column:1/-1;padding:60px">Add a phone code to start the farm</div>`;
+    return;
+  }
+  devices.forEach(d => {
+    const card = document.createElement("div");
+    card.className = "phone-card" + (lockedCode===d.code ? " locked" : "") + (lockedCode===d.code ? " focused" : "");
+    card.dataset.code = d.code;
+    card.innerHTML = `
+      <div class="bezel">
+        <div class="notch"></div>
+        <div class="screen" id="sc-${d.code}"><div class="placeholder">Connecting…</div></div>
+      </div>
+      <div class="meta">
+        <span><span class="dot" id="dot-${d.code}"></span>${d.code}</span>
+        <span id="st-${d.code}">…</span>
+      </div>
+      <div class="ctrls">
+        <button data-a="back">Back</button>
+        <button data-a="home">Home</button>
+        <button data-a="recents">Recent</button>
+        <button data-a="power">Power</button>
+        <button data-a="vol_down">Vol−</button>
+        <button data-a="vol_up">Vol+</button>
+        <button data-a="lock">${lockedCode===d.code?"Unlock":"Lock"}</button>
+        <button data-a="remove" class="btn-d">Remove</button>
+      </div>
+      <div class="typebox">
+        <input placeholder="Type…" id="type-${d.code}" />
+        <button data-a="sendtype">Send</button>
+      </div>`;
+    farm.appendChild(card);
 
-      screen.addEventListener("pointerdown", (e) => {
-        if (!card.classList.contains("online")) return;
-        down = true;
-        screen.setPointerCapture(e.pointerId);
-        [x0, y0] = normXY(screen, e);
-        t0 = Date.now();
-      });
+    const screen = card.querySelector(`#sc-${d.code}`);
+    bindTouch(screen, d.code);
 
-      screen.addEventListener("pointerup", (e) => {
-        if (!down) return;
-        down = false;
-        const [x1, y1] = normXY(screen, e);
-        const dt = Date.now() - t0;
-        const dist = Math.hypot(x1 - x0, y1 - y0);
-        if (dist < 180) {
-          sendCommand(code, { action: "tap", x: x1, y: y1 });
-        } else {
-          sendCommand(code, { action: "swipe", x: x0, y: y0, x2: x1, y2: y1, dur: Math.min(900, Math.max(120, dt)) });
+    card.querySelectorAll("[data-a]").forEach(btn => {
+      btn.onclick = () => {
+        const a = btn.dataset.a;
+        if (a === "remove") {
+          devices = devices.filter(x => x.code !== d.code);
+          if (lockedCode === d.code) lockedCode = null;
+          save(); setViewer(d.code,false); render(); return;
         }
-      });
-
-      screen.addEventListener("pointercancel", () => { down = false; });
-    }
-
-    function render() {
-      [...grid.querySelectorAll(".card")].forEach(c => c.remove());
-      emptyState.style.display = devices.length ? "none" : "block";
-
-      devices.forEach(d => {
-        const card = document.createElement("div");
-        card.className = "card";
-        card.innerHTML = `
-          <div class="card-header">
-            <div><div class="device-name">Phone ${d.code}</div><div class="code">${d.code}</div></div>
-            <div class="status"><span class="dot" id="dot-${d.code}"></span> <span id="st-${d.code}">waiting</span></div>
-          </div>
-          <div class="screen-wrap" id="screen-${d.code}"><div class="placeholder">Connecting…</div></div>
-          <div class="note" id="note-${d.code}"></div>
-          <div class="controls">
-            <button data-act="back">◀ Back</button>
-            <button data-act="home">Home</button>
-            <button data-act="recents">Recents</button>
-            <button data-act="power">Power</button>
-            <button data-act="info">Info</button>
-            <button class="btn-danger" data-act="remove">Remove</button>
-          </div>
-          <div class="info-panel" id="info-${d.code}"></div>`;
-        grid.appendChild(card);
-
-        card.querySelectorAll("[data-act]").forEach(btn => {
-          btn.addEventListener("click", () => {
-            const act = btn.dataset.act;
-            if (act === "remove") {
-              devices = devices.filter(x => x.code !== d.code);
-              save(); setViewerActive(d.code, false); render(); return;
-            }
-            if (act === "info") {
-              card.querySelector(`#info-${d.code}`).classList.toggle("open"); return;
-            }
-            sendCommand(d.code, { action: act });
-            toast(act + " sent");
-          });
-        });
-
-        const screen = card.querySelector(`#screen-${d.code}`);
-        bindPointer(screen, d.code, card);
-        listenDevice(d.code, card);
-        listenPreview(d.code, card);
-        setViewerActive(d.code, document.visibilityState === "visible");
-      });
-    }
-
-    function listenDevice(code, card) {
-      onValue(ref(db, `devices/${code}`), (snap) => {
-        const data = snap.val();
-        const dot = card.querySelector(`#dot-${code}`);
-        const st = card.querySelector(`#st-${code}`);
-        const note = card.querySelector(`#note-${code}`);
-        const info = card.querySelector(`#info-${code}`);
-        const screen = card.querySelector(`#screen-${code}`);
-
-        if (!data) {
-          card.classList.remove("online");
-          dot.classList.remove("online");
-          st.textContent = "offline";
-          note.textContent = "Device belum online / Accessibility off";
-          if (!screen.querySelector("img"))
-            screen.innerHTML = `<div class="placeholder">Offline<br>Buka app + Accessibility + Cloud ON</div>`;
+        if (a === "lock") {
+          lockedCode = lockedCode === d.code ? null : d.code;
+          localStorage.setItem("kinoremo_lock", lockedCode || "");
+          render(); return;
+        }
+        if (a === "sendtype") {
+          const inp = card.querySelector(`#type-${d.code}`);
+          const text = inp.value;
+          if (!text) return;
+          cmd(d.code, { action:"type", text });
+          clips.unshift(text); saveClip(clips); renderClip();
+          inp.value = "";
+          toast("typed");
           return;
         }
-
-        card.classList.add("online");
-        dot.classList.add("online");
-        st.textContent = data.status || "online";
-        note.textContent = [
-          data.note || "",
-          data.hasService ? "svc:ok" : "svc:no",
-          data.canShot === false ? "need Android 11+" : "",
-          data.streaming ? "streaming" : ""
-        ].filter(Boolean).join(" · ");
-
-        if (data.info) {
-          const i = data.info;
-          info.innerHTML = `
-            <div class="info-row"><span>Model</span><span>${esc(i.model||"—")}</span></div>
-            <div class="info-row"><span>Android</span><span>${esc(i.android||"—")}</span></div>
-            <div class="info-row"><span>IP</span><span>${esc(i.ip||"—")}</span></div>
-            <div class="info-row"><span>Last</span><span>${i.lastSeen?new Date(i.lastSeen).toLocaleTimeString():"—"}</span></div>`;
-        }
-
-        if (!screen.querySelector("img") && !data.preview) {
-          screen.innerHTML = `<div class="placeholder">Online<br>Menunggu frame…<br><small>${esc(data.note||"")}</small></div>`;
-        }
-      });
-    }
-
-    function listenPreview(code, card) {
-      const screen = card.querySelector(`#screen-${code}`);
-      onValue(ref(db, `previews/${code}`), (snap) => {
-        const data = snap.val();
-        if (!data || !data.img) return;
-        let img = screen.querySelector("img");
-        if (!img) {
-          screen.innerHTML = "";
-          img = document.createElement("img");
-          img.alt = "preview";
-          img.draggable = false;
-          screen.appendChild(img);
-        }
-        img.src = "data:image/jpeg;base64," + data.img;
-      });
-    }
-
-    document.getElementById("addBtn").addEventListener("click", () => {
-      const code = document.getElementById("codeInput").value.trim().replace(/\D/g,"").slice(0,6);
-      if (code.length !== 6) { toast("Kode 6 digit"); return; }
-      if (devices.some(d => d.code === code)) { toast("Sudah ada"); return; }
-      devices.push({ code, addedAt: Date.now() });
-      save();
-      document.getElementById("codeInput").value = "";
-      render();
-      toast("Added");
-    });
-    document.getElementById("codeInput").addEventListener("keydown", e => {
-      if (e.key === "Enter") document.getElementById("addBtn").click();
+        cmd(d.code, { action: a });
+        toast(a);
+      };
     });
 
-    render();
-    setInterval(() => {
-      if (document.visibilityState === "visible")
-        devices.forEach(d => setViewerActive(d.code, true));
-    }, 18000);
+    // presence
+    onValue(ref(db, `devices/${d.code}`), snap => {
+      const data = snap.val();
+      const dot = card.querySelector(`#dot-${d.code}`);
+      const st = card.querySelector(`#st-${d.code}`);
+      if (!data) {
+        dot.classList.remove("on"); st.textContent = "offline";
+        if (!screen.querySelector("img"))
+          screen.innerHTML = `<div class="placeholder">Offline<br>Enable Accessibility</div>`;
+        return;
+      }
+      dot.classList.add("on");
+      st.textContent = data.status || "online";
+    });
 
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
-  </script>
+    // preview stream
+    onValue(ref(db, `previews/${d.code}`), snap => {
+      const data = snap.val();
+      if (!data?.img) return;
+      let img = screen.querySelector("img");
+      if (!img) {
+        screen.innerHTML = "";
+        img = document.createElement("img");
+        img.draggable = false;
+        screen.appendChild(img);
+      }
+      img.src = "data:image/jpeg;base64," + data.img;
+    });
+
+    setViewer(d.code, document.visibilityState === "visible");
+    set(ref(db, `quality/${d.code}`), { mode: quality, ts: Date.now() });
+  });
+
+  // focus mode class
+  farm.classList.toggle("focus-mode", document.getElementById("focusMode").checked);
+  if (document.getElementById("focusMode").checked && lockedCode) {
+    farm.querySelectorAll(".phone-card").forEach(c => {
+      c.classList.toggle("focused", c.dataset.code === lockedCode);
+    });
+  }
+}
+
+document.getElementById("addBtn").onclick = () => {
+  const code = document.getElementById("codeInput").value.replace(/\D/g,"").slice(0,6);
+  if (code.length !== 6) return toast("6-digit code");
+  if (devices.some(d => d.code === code)) return toast("already added");
+  devices.push({ code, addedAt: Date.now() });
+  save(); document.getElementById("codeInput").value = "";
+  render(); toast("added");
+};
+
+document.getElementById("quality").onchange = e => setQualityAll(e.target.value);
+document.getElementById("focusMode").onchange = () => render();
+document.getElementById("clearClip").onclick = () => { clips=[]; saveClip(clips); renderClip(); };
+document.getElementById("menuBtn").onclick = () => document.getElementById("sidebar").classList.toggle("open");
+
+document.querySelectorAll("[data-global]").forEach(b => {
+  b.onclick = () => {
+    const a = b.dataset.global;
+    devices.forEach(d => cmd(d.code, { action: a === "home" ? "home" : a }));
+    toast(a);
+  };
+});
+
+// Auto restore on load
+if (document.getElementById("autoRestore").checked) {
+  // devices already loaded from localStorage
+}
+document.getElementById("quality").value = quality;
+document.getElementById("qChip").textContent = "quality: " + quality;
+renderClip();
+render();
+
+setInterval(() => {
+  if (document.visibilityState === "visible")
+    devices.forEach(d => setViewer(d.code, true));
+}, 15000);
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
 </body>
 </html>
