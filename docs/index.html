@@ -201,7 +201,7 @@ function stopPlayback(code){
  const p=playbacks.get(code);if(!p)return;
  p.timers.forEach(clearTimeout);playbacks.delete(code);
  const last=p.events[p.events.length-1];
- if(last&&last[1]!=="tu")command(code,{action:"tu",x:last[2],y:last[3]},true);
+ if(last&&(last[1]==="td"||last[1]==="tm"))command(code,{action:"tu",x:last[2],y:last[3]},true);
  updatePlaybackUi(code);toast("Playback stopped");
 }
 function playRecording(code){
@@ -250,6 +250,7 @@ function updateApps(code,apps,canHide){
 function ensureListeners(device){
  const code=device.code;if(subscriptions.has(code))return;
  const off=[];
+ set(ref(db,"quality/"+code),{mode:quality,ts:Date.now()});
  off.push(onValue(ref(db,"devices/"+code),snap=>{
   const data=snap.val()||{},card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
   const dot=card.querySelector(".device-dot");if(dot)dot.classList.toggle("online",!!data.status&&data.status!=="offline"&&data.status!=="standby");
