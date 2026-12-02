@@ -398,7 +398,8 @@ object CloudBridge {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
                 val long = map["long"] == true || map["long"] == "true"
-                if (long) gestureTap(svc, x, y, 650) else gestureTap(svc, x, y, 45)
+                val commandId = map["commandId"] as? String
+                if (long) gestureTap(svc, x, y, 650, commandId) else gestureTap(svc, x, y, 45, commandId)
             }
             "swipe" -> {
                 val x1 = (map["x"] as? Number)?.toInt() ?: return
@@ -406,7 +407,7 @@ object CloudBridge {
                 val x2 = (map["x2"] as? Number)?.toInt() ?: return
                 val y2 = (map["y2"] as? Number)?.toInt() ?: return
                 val dur = (map["dur"] as? Number)?.toInt()?.coerceIn(60, 1500) ?: 220
-                gestureSwipe(svc, x1, y1, x2, y2, dur)
+                gestureSwipe(svc, x1, y1, x2, y2, dur, map["commandId"] as? String)
             }
             // Continuous pointer stream (emulator-like)
             "td" -> { // touch down
@@ -627,7 +628,7 @@ object CloudBridge {
         return px to py
     }
 
-    private fun gestureTap(svc: AccessibilityService, x: Int, y: Int, ms: Int) {
+    private fun gestureTap(svc: AccessibilityService, x: Int, y: Int, ms: Int, commandId: String?) {
         try {
             val (px, py) = toPx(x, y)
             val path = Path().apply { moveTo(px, py); lineTo(px + 1f, py + 1f) }
@@ -639,22 +640,27 @@ object CloudBridge {
                 object : AccessibilityService.GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
                         Log.d(TAG, "tap completed at $x,$y long=${ms >= 480}")
+                        commandId?.let { publishCommandAck("tap", it, "Gesture completed") }
                     }
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         Log.w(TAG, "tap cancelled at $x,$y")
                         publishActionResult("Tap gesture cancelled by Android")
+                        commandId?.let { publishCommandAck("tap", it, "Gesture cancelled by Android") }
                     }
                 },
                 main
             )
-            if (!accepted) publishActionResult("Android refused tap gesture")
+            if (!accepted) {
+                publishActionResult("Android refused tap gesture")
+                commandId?.let { publishCommandAck("tap", it, "Android refused gesture") }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "tap: ${e.message}")
             publishActionResult("Tap failed: ${e.message}")
         }
     }
 
-    private fun gestureSwipe(svc: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, dur: Int) {
+    private fun gestureSwipe(svc: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, dur: Int, commandId: String?) {
         try {
             val (a, b) = toPx(x1, y1)
             val (c, d) = toPx(x2, y2)
@@ -667,15 +673,20 @@ object CloudBridge {
                 object : AccessibilityService.GestureResultCallback() {
                     override fun onCompleted(gestureDescription: GestureDescription?) {
                         Log.d(TAG, "swipe completed $x1,$y1 -> $x2,$y2")
+                        commandId?.let { publishCommandAck("swipe", it, "Gesture completed") }
                     }
                     override fun onCancelled(gestureDescription: GestureDescription?) {
                         Log.w(TAG, "swipe cancelled $x1,$y1 -> $x2,$y2")
                         publishActionResult("Swipe gesture cancelled by Android")
+                        commandId?.let { publishCommandAck("swipe", it, "Gesture cancelled by Android") }
                     }
                 },
                 main
             )
-            if (!accepted) publishActionResult("Android refused swipe gesture")
+            if (!accepted) {
+                publishActionResult("Android refused swipe gesture")
+                commandId?.let { publishCommandAck("swipe", it, "Android refused gesture") }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "swipe: ${e.message}")
             publishActionResult("Swipe failed: ${e.message}")
