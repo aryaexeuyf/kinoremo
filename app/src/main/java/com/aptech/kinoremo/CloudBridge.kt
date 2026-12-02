@@ -278,18 +278,19 @@ object CloudBridge {
         // Ignore the first snapshot so an old persisted command cannot replay on connect.
         rootCmdListener = object : ValueEventListener {
             override fun onDataChange(snap: DataSnapshot) {
-                val map = snap.value as? Map<*, *> ?: return
-                val action = map["action"] as? String ?: return
-                val ts = (map["ts"] as? Number)?.toLong() ?: return
-                val key = commandIdentity(action, map)
+                val map = snap.value as? Map<*, *>
+                val action = map?.get("action") as? String
+                val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
                 if (!rootListenerPrimed) {
                     rootListenerPrimed = true
-                    lastRootCommandKey = key
+                    lastRootCommandKey = if (map != null && action != null) commandIdentity(action, map) else null
                     return
                 }
+                if (map == null || action == null || !isFreshCommand(ts)) return
+                val key = commandIdentity(action, map)
                 if (key == lastRootCommandKey) return
                 lastRootCommandKey = key
-                if (isFreshCommand(ts)) receiveCommand(action, map, ts, null)
+                receiveCommand(action, map, ts, null)
             }
             override fun onCancelled(error: DatabaseError) {
                 Log.w(TAG, "legacy command listener cancelled: " + error.message)
@@ -297,6 +298,7 @@ object CloudBridge {
             }
         }
         db.child("commands").child(pin).addValueEventListener(rootCmdListener!!)
+        publishCommandStatus("ready", "Listening for queue and legacy commands")
     }
 
     private fun isFreshCommand(ts: Long): Boolean =
