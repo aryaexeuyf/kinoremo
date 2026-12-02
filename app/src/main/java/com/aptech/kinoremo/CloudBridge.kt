@@ -252,25 +252,7 @@ object CloudBridge {
 
                 // Do not consume queued input while Accessibility is still connecting.
                 // The old listener lost commands immediately when the service was unavailable.
-                main.post {
-                    fun dispatchWhenReady() {
-                        if (!running.get()) {
-                            snap.ref.removeValue()
-                            return
-                        }
-                        if (RemoteService.instance == null && System.currentTimeMillis() - ts < 8_000L) {
-                            main.postDelayed({ dispatchWhenReady() }, 250L)
-                            return
-                        }
-                        if (RemoteService.instance != null) {
-                            handleCommand(action, map)
-                        } else {
-                            Log.w(TAG, "dropping queued command: accessibility service unavailable")
-                        }
-                        snap.ref.removeValue()
-                    }
-                    dispatchWhenReady()
-                }
+                main.post { dispatchQueuedCommand(snap, action, map, ts) }
             }
             override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
             override fun onChildRemoved(snap: DataSnapshot) {}
@@ -280,6 +262,28 @@ object CloudBridge {
             }
         }
         db.child("commands").child(pin).child("queue").addChildEventListener(cmdListener!!)
+    }
+
+    private fun dispatchQueuedCommand(
+        snap: DataSnapshot,
+        action: String,
+        map: Map<*, *>,
+        queuedAt: Long
+    ) {
+        if (!running.get()) {
+            snap.ref.removeValue()
+            return
+        }
+        if (RemoteService.instance == null && System.currentTimeMillis() - queuedAt < 8_000L) {
+            main.postDelayed({ dispatchQueuedCommand(snap, action, map, queuedAt) }, 250L)
+            return
+        }
+        if (RemoteService.instance != null) {
+            handleCommand(action, map)
+        } else {
+            Log.w(TAG, "dropping queued command: accessibility service unavailable")
+        }
+        snap.ref.removeValue()
     }
 
     private fun handleCommand(action: String, map: Map<*, *>) {
