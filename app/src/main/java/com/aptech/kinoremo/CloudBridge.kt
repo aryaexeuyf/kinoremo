@@ -630,11 +630,27 @@ object CloudBridge {
     private fun gestureTap(svc: AccessibilityService, x: Int, y: Int, ms: Int) {
         try {
             val (px, py) = toPx(x, y)
-            val path = Path().apply { moveTo(px, py); lineTo(px + 0.5f, py + 0.5f) }
-            val stroke = GestureDescription.StrokeDescription(path, 0, ms.toLong().coerceIn(20, 2000))
-            svc.dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, main)
+            val path = Path().apply { moveTo(px, py); lineTo(px + 1f, py + 1f) }
+            val stroke = GestureDescription.StrokeDescription(
+                path, 0, ms.toLong().coerceIn(40, 2000)
+            )
+            val accepted = svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(stroke).build(),
+                object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        Log.d(TAG, "tap completed at $x,$y long=${ms >= 480}")
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        Log.w(TAG, "tap cancelled at $x,$y")
+                        publishActionResult("Tap gesture cancelled by Android")
+                    }
+                },
+                main
+            )
+            if (!accepted) publishActionResult("Android refused tap gesture")
         } catch (e: Exception) {
             Log.w(TAG, "tap: ${e.message}")
+            publishActionResult("Tap failed: ${e.message}")
         }
     }
 
@@ -643,10 +659,26 @@ object CloudBridge {
             val (a, b) = toPx(x1, y1)
             val (c, d) = toPx(x2, y2)
             val path = Path().apply { moveTo(a, b); lineTo(c, d) }
-            val stroke = GestureDescription.StrokeDescription(path, 0, dur.toLong())
-            svc.dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, main)
+            val stroke = GestureDescription.StrokeDescription(
+                path, 0, dur.toLong().coerceIn(60, 1500)
+            )
+            val accepted = svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(stroke).build(),
+                object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        Log.d(TAG, "swipe completed $x1,$y1 -> $x2,$y2")
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        Log.w(TAG, "swipe cancelled $x1,$y1 -> $x2,$y2")
+                        publishActionResult("Swipe gesture cancelled by Android")
+                    }
+                },
+                main
+            )
+            if (!accepted) publishActionResult("Android refused swipe gesture")
         } catch (e: Exception) {
             Log.w(TAG, "swipe: ${e.message}")
+            publishActionResult("Swipe failed: ${e.message}")
         }
     }
 
