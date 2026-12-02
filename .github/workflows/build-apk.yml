@@ -14,6 +14,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -24,53 +27,37 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Android SDK
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r26d
-        id: setup-ndk
-        continue-on-error: true
-
-      - name: Install Android SDK components
-        uses: android-actions/setup-android@v3
-        continue-on-error: true
-
-      - name: Accept licenses & install platform
+      - name: Setup Android SDK packages
         run: |
-          # Use the preinstalled SDK on the runner when possible
-          export ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
-          export PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
-
-          # Fallback paths common on GitHub-hosted runners
-          if [ -z "$ANDROID_HOME" ] || [ ! -d "$ANDROID_HOME" ]; then
-            export ANDROID_HOME=/usr/local/lib/android/sdk
-          fi
-
           echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          ls -la $ANDROID_HOME || true
+          ls -la $ANDROID_HOME/cmdline-tools || true
 
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          yes | $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager --licenses || true
+          # Find sdkmanager
+          SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager -type f 2>/dev/null | head -n 1)
+          echo "sdkmanager = $SDKMANAGER"
 
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" || \
-          $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+          if [ -n "$SDKMANAGER" ]; then
+            yes | $SDKMANAGER --licenses || true
+            $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+          else
+            echo "sdkmanager not found, relying on preinstalled packages"
+          fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Generate Gradle Wrapper
         run: |
-          if [ ! -f gradlew ]; then
+          if [ ! -f ./gradlew ]; then
             gradle wrapper --gradle-version 8.9
           fi
-          chmod +x gradlew
+          chmod +x ./gradlew
 
       - name: Build Release APK
-        run: |
-          export ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}
-          ./gradlew assembleRelease --stacktrace --no-daemon
+        run: ./gradlew assembleRelease --stacktrace --no-daemon
 
-      - name: List APK output
+      - name: List APK
         if: always()
         run: find app/build/outputs -name "*.apk" -type f || echo "No APK found"
 
