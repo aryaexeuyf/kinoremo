@@ -63,6 +63,7 @@ const app=initializeApp(firebaseConfig), db=getDatabase(app);
 const KEY="kinoremo_farm_v2", CLIP_KEY="kinoremo_clip_v1", AUTO_KEY="kinoremo_auto_restore";
 const RECORD_PREFIX="kinoremo_gesture_v1_", MAX_RECORD_MS=30*60*1000, MAX_EVENTS=36000;
 const viewerId="web_"+Math.random().toString(36).slice(2,10);
+let commandSequence=0;
 const $=id=>document.getElementById(id);
 const safeGet=key=>{try{return localStorage.getItem(key)}catch{return null}};
 const safeSet=(key,value)=>{try{localStorage.setItem(key,value);return true}catch(error){console.warn("KinoRemo storage:",error);return false}};
@@ -121,15 +122,24 @@ function command(code,payload,system=false){
  let targets=[code];
  if($("broadcastLock").checked&&lockedCode)targets=devices.map(d=>d.code);
  [...new Set(targets)].forEach(target=>{
-  const body={...payload,ts:Date.now(),from:viewerId};
-  // New APK consumes the ordered queue. Legacy APKs consume the root value.
-  // update() preserves the queue child; set() here would erase pending commands.
-  push(ref(db,"commands/"+target+"/queue"),body).catch(error=>{
-   console.error("KinoRemo command queue:",error);toast("Command queue gagal · "+error.message);
+  const ts=Date.now();
+  const body={...payload,ts,from:viewerId,commandId:viewerId+"_"+ts.toString(36)+"_"+(++commandSequence).toString(36)};
+  // Send through the ordered queue and legacy root path.
+  const writes=[
+   push(ref(db,"commands/"+target+"/queue"),body),
+   update(ref(db,"commands/"+target),body)
+  ];
+  Promise.allSettled(writes).then(results=>{
+   if(results.every(r=>r.status==="rejected")){
+    const message=results.map(r=>r.reason?.message||"Firebase write failed").join(" · ");
+    toast("HP ora nampa perintah: "+message);
+   }else if(results.some(r=>r.status==="rejected")){
+    console.warn("KinoRemo: one command transport failed",results);
+   }
   });
-  update(ref(db,"commands/"+target),body).catch(error=>{
-   console.error("KinoRemo legacy command:",error);
-  });
+  const card=document.querySelector('.phone-card[data-code="'+target+'"]');
+  const feedback=card?.querySelector(".device-action-result");
+  if(feedback)feedback.textContent="Sent · waiting for phone response";
  });
  return true;
 }
@@ -309,7 +319,15 @@ function ensureListeners(device){
   if(data.info?.screen){const parts=String(data.info.screen).split("x").map(Number);if(parts[0]>0&&parts[1]>0){const frame=card.querySelector(".device-frame");if(frame)frame.style.setProperty("--device-aspect",String(parts[0]/parts[1]))}}
   if(data.apps)updateApps(code,data.apps,!!data.canHideApps);
   updateSummary();
-  const action=card.querySelector(".device-action-result");if(action&&data.actionResult)action.textContent=data.actionResult;
+  const action=card.querySelector(".device-action-result");
+  if(action){
+   if(data.lastCommand?.commandId){
+    const ack=data.lastCommand;
+    action.textContent="Phone received · "+(ack.action||"command")+" · "+(ack.result||"OK");
+   }else if(data.commandStatus?.message){
+    action.textContent="Phone status · "+data.commandStatus.message;
+   }else if(data.actionResult)action.textContent=data.actionResult;
+  }
   const clip=data.clipboard;if(clip&&clip.ts){const area=card.querySelector(".clip-area");if(area&&Number(area.dataset.clipTs||0)<Number(clip.ts)){area.value=clip.text||"";area.dataset.clipTs=clip.ts;}}
  }));
  off.push(onValue(ref(db,"previews/"+code),snap=>{
