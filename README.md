@@ -55,3 +55,8 @@ Firebase Realtime Database is used for presence, commands, quality preferences a
 KinoRemo contains modifications based on [vitRemote](https://github.com/vitvu/vitRemote), which is MIT licensed. Review the upstream license and retain required notices when redistributing.
 
 **by APTECH Dev**
+
+
+## Compatibility note
+
+The dashboard keeps the ordered `commands/{phoneCode}/queue` stream for current APK builds and also updates the legacy `commands/{phoneCode}` command value without replacing the queue. This keeps older installed APK builds compatible with basic navigation and pointer gestures while users update the app.
