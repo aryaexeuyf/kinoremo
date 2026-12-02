@@ -2,7 +2,13 @@ package com.aptech.kinoremo
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.admin.DevicePolicyManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.media.AudioManager
@@ -17,6 +23,7 @@ import android.util.Base64
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
+import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -47,15 +54,20 @@ object CloudBridge {
     private val running = AtomicBoolean(false)
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
-    private var cmdListener: ValueEventListener? = null
+    private var cmdListener: ChildEventListener? = null
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
-    private var lastCmdSig = ""
 
     // Adaptive quality (changed from web)
-    @Volatile private var previewW = 280
-    @Volatile private var jpegQ = 32
-    @Volatile private var frameMs = 120L // aggressive default (~8 fps)
+    @Volatile private var previewW = 360
+    @Volatile private var jpegQ = 38
+    @Volatile private var frameMs = 85L
+    private val previewLock = Any()
+    private var previewWriteInFlight = false
+    private var pendingPreview: String? = null
+    @Volatile private var previewFps = 0
+    private var fpsFrames = 0
+    private var fpsWindowStart = SystemClock.elapsedRealtime()
 
     // Continuous gesture state (emulator-like)
     private var gActive = false
@@ -102,7 +114,7 @@ object CloudBridge {
         streaming.set(false)
         val pin = prefs?.pin ?: return
         try {
-            cmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
+            cmdListener?.let { db.child("commands").child(pin).child("queue").removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
         } catch (_: Exception) {}
@@ -126,19 +138,13 @@ object CloudBridge {
     }
 
     private fun applyQuality(mode: String) {
+        // Firebase JPEG mode is deliberately conservative; latest-frame-only publishing
+        // prevents a slow connection from building an ever-growing stale-frame backlog.
         when (mode) {
-            "low" -> { // max fps, tiny frames
-                previewW = 200; jpegQ = 22; frameMs = 70L
-            }
-            "mid" -> {
-                previewW = 280; jpegQ = 32; frameMs = 110L
-            }
-            "high" -> {
-                previewW = 420; jpegQ = 48; frameMs = 220L
-            }
-            else -> {
-                previewW = 280; jpegQ = 32; frameMs = 110L
-            }
+            "low" -> { previewW = 280; jpegQ = 30; frameMs = 70L }
+            "mid" -> { previewW = 360; jpegQ = 38; frameMs = 85L }
+            "high" -> { previewW = 480; jpegQ = 48; frameMs = 120L }
+            else -> { previewW = 360; jpegQ = 38; frameMs = 85L }
         }
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
     }
@@ -162,6 +168,7 @@ object CloudBridge {
         val ctx = appCtx ?: return
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val svc = RemoteService.instance
+        val screen = DeviceInfo.screenSize(ctx)
         val data = hashMapOf<String, Any?>(
             "status" to when {
                 streaming.get() && svc != null -> "streaming"
@@ -174,10 +181,13 @@ object CloudBridge {
             "streaming" to streaming.get(),
             "screenOn" to pm.isInteractive,
             "fpsTarget" to if (frameMs > 0) (1000 / frameMs).toInt() else 0,
+            "fps" to previewFps,
+            "canHideApps" to ((ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isDeviceOwnerApp(ctx.packageName)),
             "info" to mapOf(
                 "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
                 "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
+                "screen" to "${screen.x}x${screen.y}",
                 "lastSeen" to System.currentTimeMillis()
             ),
             "ts" to ServerValue.TIMESTAMP
@@ -186,37 +196,70 @@ object CloudBridge {
         try { db.child("devices").child(pin).updateChildren(data) } catch (_: Exception) {}
     }
 
+    /**
+     * Keep Firebase writes latest-frame-only. A slow mobile connection must not build
+     * a backlog of stale screenshots, otherwise the web viewer appears increasingly delayed.
+     */
     private fun pushPreview(b64: String) {
-        val pin = prefs?.pin ?: return
-        try {
-            db.child("previews").child(pin).setValue(
-                mapOf("img" to b64, "ts" to System.currentTimeMillis())
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "preview: ${e.message}")
+        synchronized(previewLock) {
+            pendingPreview = b64
+            if (previewWriteInFlight) return
+            previewWriteInFlight = true
+        }
+        flushPreview()
+    }
+
+    private fun flushPreview() {
+        val next = synchronized(previewLock) {
+            val value = pendingPreview
+            pendingPreview = null
+            if (value == null) previewWriteInFlight = false
+            value
+        } ?: return
+        val pin = prefs?.pin
+        if (pin == null) {
+            synchronized(previewLock) { previewWriteInFlight = false; pendingPreview = null }
+            return
+        }
+        db.child("previews").child(pin).setValue(
+            mapOf("img" to next, "ts" to System.currentTimeMillis())
+        ).addOnCompleteListener {
+            val hasMore = synchronized(previewLock) {
+                if (pendingPreview == null) {
+                    previewWriteInFlight = false
+                    false
+                } else true
+            }
+            if (hasMore) flushPreview()
         }
     }
 
+    /**
+     * Commands are queued as child records rather than overwriting one shared value.
+     * This prevents fast pointer movements and recorded gestures from collapsing into one event.
+     */
     private fun listenCommands() {
         val pin = prefs?.pin ?: return
-        cmdListener = object : ValueEventListener {
-            override fun onDataChange(snap: DataSnapshot) {
-                try {
-                    val map = snap.value as? Map<*, *> ?: return
-                    val action = map["action"] as? String ?: return
+        cmdListener = object : ChildEventListener {
+            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
+                val map = snap.value as? Map<*, *>
+                if (map != null) {
+                    val action = map["action"] as? String
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                    if (ts <= 0 || System.currentTimeMillis() - ts > 15_000) return
-                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["kind"]}:${map["text"]}"
-                    if (sig == lastCmdSig) return
-                    lastCmdSig = sig
-                    main.post { handleCommand(action, map) }
-                } catch (e: Exception) {
-                    Log.w(TAG, "cmd: ${e.message}")
+                    if (action != null && ts > 0 && System.currentTimeMillis() - ts in 0L..30_000L) {
+                        main.post { handleCommand(action, map) }
+                    }
                 }
+                snap.ref.removeValue()
             }
-            override fun onCancelled(error: DatabaseError) {}
+            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onChildRemoved(snap: DataSnapshot) {}
+            override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onCancelled(error: DatabaseError) {
+                Log.w(TAG, "command queue cancelled: " + error.message)
+            }
         }
-        db.child("commands").child(pin).addValueEventListener(cmdListener!!)
+        db.child("commands").child(pin).child("queue").addChildEventListener(cmdListener!!)
     }
 
     private fun handleCommand(action: String, map: Map<*, *>) {
@@ -270,6 +313,160 @@ object CloudBridge {
                 val mode = map["mode"] as? String ?: return
                 applyQuality(mode)
             }
+            "clipboard_set" -> {
+                val text = map["text"] as? String ?: return
+                setPhoneClipboard(text)
+            }
+            "clipboard_get" -> getPhoneClipboard()
+            "apps_list" -> publishAppList()
+            "app_hide" -> setAppHidden(map["package"] as? String ?: return, true)
+            "app_unhide" -> setAppHidden(map["package"] as? String ?: return, false)
+            "app_uninstall" -> requestAppUninstall(map["package"] as? String ?: return)
+        }
+    }
+
+    private fun publishActionResult(message: String) {
+        val pin = prefs?.pin ?: return
+        db.child("devices").child(pin).updateChildren(
+            mapOf("actionResult" to message, "actionAt" to System.currentTimeMillis())
+        )
+    }
+
+    private fun setPhoneClipboard(text: String) {
+        val ctx = appCtx ?: return
+        if (text.length > 100_000) return publishActionResult("Clipboard rejected: text is too large")
+        try {
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("KinoRemo", text))
+            publishActionResult("Text copied to phone clipboard")
+        } catch (e: Exception) {
+            publishActionResult("Clipboard failed: " + e.message)
+        }
+    }
+
+    private fun getPhoneClipboard() {
+        val ctx = appCtx ?: return
+        val pin = prefs?.pin ?: return
+        try {
+            val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip
+            val text = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(ctx)?.toString()
+            } else null
+            when {
+                text == null -> publishActionResult("Phone clipboard empty or blocked by Android")
+                text.length > 100_000 -> publishActionResult("Phone clipboard too large to sync")
+                else -> {
+                    db.child("devices").child(pin).child("clipboard").setValue(
+                        mapOf("text" to text, "ts" to System.currentTimeMillis())
+                    )
+                    publishActionResult("Phone clipboard sent to web")
+                }
+            }
+        } catch (e: Exception) {
+            publishActionResult("Clipboard read blocked: " + e.message)
+        }
+    }
+
+    private fun publishAppList() {
+        val ctx = appCtx ?: return
+        val pin = prefs?.pin ?: return
+        try {
+            val pm = ctx.packageManager
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val admin = ComponentName(ctx, AdminReceiver::class.java)
+            val canHide = dpm.isDeviceOwnerApp(ctx.packageName)
+
+            // Keep a small local inventory so a package remains visible in this manager
+            // after it has been hidden and disappears from normal launcher queries.
+            val inventoryPrefs = ctx.getSharedPreferences("kino_app_inventory", Context.MODE_PRIVATE)
+            val remembered = org.json.JSONArray(inventoryPrefs.getString("launchable", "[]") ?: "[]")
+            val known = LinkedHashMap<String, String>()
+            for (i in 0 until remembered.length()) {
+                val item = remembered.optJSONObject(i) ?: continue
+                val packageName = item.optString("package")
+                val label = item.optString("label", packageName)
+                if (packageName.isNotBlank()) known[packageName] = label
+            }
+
+            pm.getInstalledApplications(0)
+                .filter { it.packageName != ctx.packageName && pm.getLaunchIntentForPackage(it.packageName) != null }
+                .forEach { known[it.packageName] = it.loadLabel(pm).toString() }
+
+            val apps = known.mapNotNull { (packageName, label) ->
+                if (packageName == ctx.packageName) return@mapNotNull null
+                val hidden = if (canHide) {
+                    try { dpm.isApplicationHidden(admin, packageName) } catch (_: Exception) { false }
+                } else false
+                val launchable = pm.getLaunchIntentForPackage(packageName) != null
+                if (!launchable && !hidden) return@mapNotNull null
+                mapOf(
+                    "package" to packageName,
+                    "label" to label,
+                    "hidden" to hidden
+                )
+            }.sortedBy { it["label"].toString().lowercase() }.take(160)
+
+            val saved = org.json.JSONArray()
+            apps.forEach { app ->
+                saved.put(
+                    org.json.JSONObject()
+                        .put("package", app["package"])
+                        .put("label", app["label"])
+                )
+            }
+            inventoryPrefs.edit().putString("launchable", saved.toString()).apply()
+
+            db.child("devices").child(pin).updateChildren(
+                mapOf("apps" to apps, "canHideApps" to canHide)
+            )
+            publishActionResult("Loaded " + apps.size + " launchable apps")
+        } catch (e: Exception) {
+            publishActionResult("Cannot list apps: " + e.message)
+        }
+    }
+
+    private fun setAppHidden(packageName: String, hidden: Boolean) {
+        val ctx = appCtx ?: return
+        if (packageName.isBlank() || packageName == ctx.packageName) {
+            return publishActionResult("Invalid app package")
+        }
+        try {
+            val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            if (!dpm.isDeviceOwnerApp(ctx.packageName)) {
+                return publishActionResult("Hide/unhide needs KinoRemo to be provisioned as Device Owner")
+            }
+            val changed = dpm.setApplicationHidden(
+                ComponentName(ctx, AdminReceiver::class.java), packageName, hidden
+            )
+            publishActionResult(
+                if (changed) {
+                    if (hidden) "App hidden: " + packageName else "App shown: " + packageName
+                } else "Android refused app visibility change"
+            )
+            publishAppList()
+        } catch (e: Exception) {
+            publishActionResult("App visibility change failed: " + e.message)
+        }
+    }
+
+    private fun requestAppUninstall(packageName: String) {
+        val ctx = appCtx ?: return
+        if (packageName.isBlank() || packageName == ctx.packageName) {
+            return publishActionResult("Cannot uninstall KinoRemo or invalid package")
+        }
+        try {
+            val info = ctx.packageManager.getApplicationInfo(packageName, 0)
+            if (info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0) {
+                return publishActionResult("System apps cannot be removed from this console")
+            }
+            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + packageName))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            ctx.startActivity(intent)
+            publishActionResult("Uninstall confirmation opened on phone")
+        } catch (e: Exception) {
+            publishActionResult("Cannot start uninstall: " + e.message)
         }
     }
 
@@ -486,6 +683,17 @@ object CloudBridge {
                             try { hb.close() } catch (_: Exception) {}
                             hw?.recycle()
                             val src = full ?: return
+                            val now = SystemClock.elapsedRealtime()
+                            fpsFrames++
+                            if (now - fpsWindowStart >= 1000) {
+                                previewFps = (fpsFrames * 1000f / (now - fpsWindowStart)).toInt()
+                                fpsFrames = 0
+                                fpsWindowStart = now
+                                val currentPin = prefs?.pin
+                                if (currentPin != null) {
+                                    db.child("devices").child(currentPin).child("fps").setValue(previewFps)
+                                }
+                            }
                             val tw = minOf(previewW, src.width).coerceAtLeast(120)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
                             scaled = if (tw >= src.width) src else Bitmap.createScaledBitmap(src, tw, th, true)
