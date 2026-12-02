@@ -22,15 +22,14 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Cloud-only control + low-res preview via Firebase RTDB.
- * No local web server required.
+ * Cloud control + JPEG preview via Firebase RTDB.
  */
 object CloudBridge {
     private const val TAG = "KinoRemoCloud"
-    private const val PREVIEW_W = 320
-    private const val JPEG_Q = 35
-    private const val FRAME_MS = 1000L
-    private const val FAIL_MS = 2000L
+    private const val PREVIEW_W = 360
+    private const val JPEG_Q = 45
+    private const val FRAME_MS = 900L
+    private const val FAIL_MS = 1800L
 
     private val db by lazy {
         FirebaseDatabase.getInstance(
@@ -49,8 +48,8 @@ object CloudBridge {
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ValueEventListener? = null
     private var viewersListener: ValueEventListener? = null
-    private var lastCmdTs = 0L
     private var lastCmdSig = ""
+    private var lastCmdTs = 0L
 
     fun init(ctx: Context) {
         appCtx = ctx.applicationContext
@@ -58,18 +57,26 @@ object CloudBridge {
         if (prefs!!.cloudEnabled) start()
     }
 
+    /** Call from AccessibilityService.onServiceConnected */
+    fun onServiceReady() {
+        if (prefs?.cloudEnabled == true) {
+            if (!running.get()) start()
+            else pushStatus("service_ready")
+        }
+    }
+
     fun setEnabled(on: Boolean) {
         if (on) start() else stop()
     }
 
     fun forceUpdatePresence() {
-        if (running.get()) pushPresence(null)
+        if (running.get()) pushStatus(null)
     }
 
     private fun start() {
         if (!running.compareAndSet(false, true)) return
-        Log.i(TAG, "started")
-        pushPresence(null)
+        Log.i(TAG, "CloudBridge start")
+        pushStatus("started")
         listenCommands()
         listenViewers()
         scheduleHeartbeat()
@@ -85,52 +92,75 @@ object CloudBridge {
         } catch (_: Exception) {}
         cmdListener = null
         viewersListener = null
-        try { db.child("devices").child(pin).removeValue() } catch (_: Exception) {}
-        Log.i(TAG, "stopped")
+        try {
+            db.child("devices").child(pin).removeValue()
+            db.child("previews").child(pin).removeValue()
+        } catch (_: Exception) {}
+        Log.i(TAG, "CloudBridge stop")
     }
 
     private fun scheduleHeartbeat() {
         main.postDelayed(object : Runnable {
             override fun run() {
                 if (!running.get()) return
-                pushPresence(null)
-                main.postDelayed(this, 25_000)
+                pushStatus(null)
+                main.postDelayed(this, 20_000)
             }
-        }, 25_000)
+        }, 20_000)
     }
 
-    private fun pushPresence(previewB64: String?) {
+    private fun pushStatus(note: String?) {
         val p = prefs ?: return
         val pin = p.pin
         val ctx = appCtx ?: return
-        val ips = Prefs.localIps()
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
-
-        val info = mapOf(
-            "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
-            "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-            "ip" to (ips.joinToString(", ").ifEmpty { "—" }),
-            "screenOn" to pm.isInteractive,
-            "lastSeen" to System.currentTimeMillis()
-        )
+        val svc = RemoteService.instance
 
         val data = hashMapOf<String, Any?>(
             "status" to when {
-                streaming.get() -> "streaming"
-                RemoteService.instance != null -> "online"
+                streaming.get() && svc != null -> "streaming"
+                svc != null -> "online"
                 else -> "standby"
             },
-            "info" to info,
+            "sdk" to Build.VERSION.SDK_INT,
+            "canShot" to (Build.VERSION.SDK_INT >= 30),
+            "hasService" to (svc != null),
+            "streaming" to streaming.get(),
+            "screenOn" to pm.isInteractive,
+            "info" to mapOf(
+                "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+                "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
+                "lastSeen" to System.currentTimeMillis()
+            ),
             "ts" to ServerValue.TIMESTAMP
         )
-        if (previewB64 != null) data["preview"] = previewB64
+        if (note != null) data["note"] = note
 
         try {
             db.child("devices").child(pin).updateChildren(data)
-                .addOnFailureListener { Log.w(TAG, "presence: ${it.message}") }
         } catch (e: Exception) {
-            Log.w(TAG, "presence ex: ${e.message}")
+            Log.w(TAG, "status write: ${e.message}")
         }
+    }
+
+    private fun pushPreview(b64: String) {
+        val pin = prefs?.pin ?: return
+        // Separate node keeps presence writes small and reliable
+        try {
+            db.child("previews").child(pin).setValue(
+                mapOf(
+                    "img" to b64,
+                    "ts" to System.currentTimeMillis()
+                )
+            ).addOnFailureListener {
+                Log.w(TAG, "preview write fail: ${it.message}")
+                pushStatus("preview_write_fail")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "preview ex: ${e.message}")
+        }
+        pushStatus("frame_ok")
     }
 
     private fun listenCommands() {
@@ -142,30 +172,23 @@ object CloudBridge {
                     val map = snap.value as? Map<*, *> ?: return
                     val action = map["action"] as? String ?: return
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                    if (ts <= 0 || System.currentTimeMillis() - ts > 10_000) return
-
-                    // de-dupe same command
-                    val sig = "$action:$ts:${map["x"]}:${map["y"]}"
-                    if (sig == lastCmdSig && ts == lastCmdTs) return
+                    if (ts <= 0 || System.currentTimeMillis() - ts > 12_000) return
+                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["y2"]}"
+                    if (sig == lastCmdSig) return
                     lastCmdSig = sig
                     lastCmdTs = ts
-
                     main.post { handleCommand(action, map) }
                 } catch (e: Exception) {
-                    Log.w(TAG, "cmd parse: ${e.message}")
+                    Log.w(TAG, "cmd: ${e.message}")
                 }
             }
-
-            override fun onCancelled(error: DatabaseError) {
-                Log.w(TAG, "cmd cancel: ${error.message}")
-            }
+            override fun onCancelled(error: DatabaseError) {}
         }
         ref.addValueEventListener(cmdListener!!)
     }
 
     private fun handleCommand(action: String, map: Map<*, *>) {
         val svc = RemoteService.instance
-        Log.i(TAG, "cmd $action svc=${svc != null}")
         when (action) {
             "back" -> svc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             "home" -> svc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
@@ -174,35 +197,31 @@ object CloudBridge {
             "tap" -> {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
-                if (svc != null) cloudTap(svc, x, y)
+                if (svc != null) gestureTap(svc, x, y)
+            }
+            "swipe" -> {
+                val x1 = (map["x"] as? Number)?.toInt() ?: return
+                val y1 = (map["y"] as? Number)?.toInt() ?: return
+                val x2 = (map["x2"] as? Number)?.toInt() ?: return
+                val y2 = (map["y2"] as? Number)?.toInt() ?: return
+                val dur = (map["dur"] as? Number)?.toInt()?.coerceIn(80, 1200) ?: 280
+                if (svc != null) gestureSwipe(svc, x1, y1, x2, y2, dur)
             }
         }
     }
 
-    /** Toggle: screen on → lock / off; screen off → wake */
     @Suppress("DEPRECATION")
     private fun handlePower(svc: AccessibilityService?) {
         val ctx = appCtx ?: return
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         try {
             if (pm.isInteractive) {
-                // turn off / lock
-                when {
-                    Build.VERSION.SDK_INT >= 28 && svc != null ->
-                        svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-                    svc != null ->
-                        svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
-                    else -> {
-                        val wl = pm.newWakeLock(
-                            PowerManager.PARTIAL_WAKE_LOCK,
-                            "kinoremo:power"
-                        )
-                        wl.acquire(1)
-                        wl.release()
-                    }
+                if (Build.VERSION.SDK_INT >= 28 && svc != null) {
+                    svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
+                } else {
+                    svc?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
                 }
             } else {
-                // wake screen
                 val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
                     PowerManager.ACQUIRE_CAUSES_WAKEUP or
                     PowerManager.ON_AFTER_RELEASE
@@ -217,36 +236,51 @@ object CloudBridge {
         }
     }
 
-    /** x,y in 0..10000 of full screen */
-    private fun cloudTap(svc: AccessibilityService, x10000: Int, y10000: Int) {
-        val ctx = appCtx ?: return
-        try {
-            val sz = DeviceInfo.screenSize(ctx)
-            if (sz.x <= 0 || sz.y <= 0) return
-            val px = (x10000.coerceIn(0, 10000) / 10000f) * (sz.x - 1)
-            val py = (y10000.coerceIn(0, 10000) / 10000f) * (sz.y - 1)
+    private fun toPx(svc: AccessibilityService, x10000: Int, y10000: Int): Pair<Float, Float> {
+        val ctx = appCtx ?: return 0f to 0f
+        val sz = DeviceInfo.screenSize(ctx)
+        val px = (x10000.coerceIn(0, 10000) / 10000f) * (sz.x - 1).coerceAtLeast(1)
+        val py = (y10000.coerceIn(0, 10000) / 10000f) * (sz.y - 1).coerceAtLeast(1)
+        return px to py
+    }
 
+    private fun gestureTap(svc: AccessibilityService, x: Int, y: Int) {
+        try {
+            val (px, py) = toPx(svc, x, y)
             val path = Path().apply {
                 moveTo(px, py)
-                lineTo(px + 1f, py + 1f)
+                lineTo(px + 0.5f, py + 0.5f)
             }
-            // short click ~60ms
-            val stroke = GestureDescription.StrokeDescription(path, 0, 60)
-            val ok = svc.dispatchGesture(
+            val stroke = GestureDescription.StrokeDescription(path, 0, 50)
+            svc.dispatchGesture(
                 GestureDescription.Builder().addStroke(stroke).build(),
-                object : AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        Log.d(TAG, "tap ok $px,$py")
-                    }
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        Log.w(TAG, "tap cancelled")
-                    }
-                },
+                null,
                 main
             )
-            if (!ok) Log.w(TAG, "dispatchGesture returned false")
         } catch (e: Exception) {
-            Log.w(TAG, "tap ex: ${e.message}")
+            Log.w(TAG, "tap: ${e.message}")
+        }
+    }
+
+    private fun gestureSwipe(
+        svc: AccessibilityService,
+        x1: Int, y1: Int, x2: Int, y2: Int, durMs: Int
+    ) {
+        try {
+            val (p1x, p1y) = toPx(svc, x1, y1)
+            val (p2x, p2y) = toPx(svc, x2, y2)
+            val path = Path().apply {
+                moveTo(p1x, p1y)
+                lineTo(p2x, p2y)
+            }
+            val stroke = GestureDescription.StrokeDescription(path, 0, durMs.toLong())
+            svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(stroke).build(),
+                null,
+                main
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "swipe: ${e.message}")
         }
     }
 
@@ -258,11 +292,12 @@ object CloudBridge {
                 val count = snap.childrenCount
                 Log.i(TAG, "viewers=$count")
                 if (count > 0) {
-                    if (streaming.compareAndSet(false, true)) {
-                        scheduleCapture(0)
-                    }
+                    streaming.set(true)
+                    pushStatus("viewers_$count")
+                    scheduleCapture(100)
                 } else {
                     streaming.set(false)
+                    pushStatus("no_viewers")
                 }
             }
             override fun onCancelled(error: DatabaseError) {}
@@ -283,10 +318,16 @@ object CloudBridge {
         }
 
         val svc = RemoteService.instance
-        if (svc == null || Build.VERSION.SDK_INT < 30) {
+        if (svc == null) {
             capturing.set(false)
-            pushPresence(null)
+            pushStatus("no_service")
             scheduleCapture(FAIL_MS)
+            return
+        }
+        if (Build.VERSION.SDK_INT < 30) {
+            capturing.set(false)
+            pushStatus("need_android_11")
+            scheduleCapture(5000)
             return
         }
 
@@ -305,21 +346,28 @@ object CloudBridge {
                             try { hb.close() } catch (_: Exception) {}
                             hw?.recycle()
 
-                            val src = full ?: return
-                            val tw = minOf(PREVIEW_W, src.width).coerceAtLeast(1)
+                            val src = full
+                            if (src == null) {
+                                pushStatus("null_bitmap")
+                                return
+                            }
+                            val tw = minOf(PREVIEW_W, src.width).coerceAtLeast(160)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
-                            scaled = if (tw == src.width) src
+                            scaled = if (tw >= src.width) src
                             else Bitmap.createScaledBitmap(src, tw, th, true)
 
-                            val baos = ByteArrayOutputStream(48 * 1024)
+                            val baos = ByteArrayOutputStream(64 * 1024)
                             scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_Q, baos)
                             val bytes = baos.toByteArray()
-                            if (bytes.size in 1..700_000) {
-                                val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                                pushPresence(b64)
+                            Log.i(TAG, "frame ${bytes.size}b ${tw}x$th")
+                            if (bytes.isNotEmpty() && bytes.size < 800_000) {
+                                pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))
+                            } else {
+                                pushStatus("frame_too_big_${bytes.size}")
                             }
                         } catch (e: Exception) {
-                            Log.w(TAG, "encode: ${e.message}")
+                            Log.e(TAG, "encode", e)
+                            pushStatus("encode_fail")
                         } finally {
                             try {
                                 if (scaled != null && scaled !== full) scaled.recycle()
@@ -331,18 +379,20 @@ object CloudBridge {
                     }
 
                     override fun onFailure(errorCode: Int) {
-                        Log.w(TAG, "shot fail $errorCode")
+                        Log.w(TAG, "shot fail code=$errorCode")
                         capturing.set(false)
-                        // INTERVAL_TIME_SHORT = 3 on many devices
-                        val delay = if (errorCode == 3) 400L else FAIL_MS
-                        if (streaming.get() && running.get()) scheduleCapture(delay)
+                        pushStatus("shot_fail_$errorCode")
+                        // 3 = INTERVAL_TIME_SHORT
+                        val d = if (errorCode == 3) 500L else FAIL_MS
+                        if (streaming.get() && running.get()) scheduleCapture(d)
                     }
                 }
             )
         } catch (e: Exception) {
-            Log.w(TAG, "takeScreenshot: ${e.message}")
+            Log.e(TAG, "takeScreenshot", e)
             capturing.set(false)
-            if (streaming.get()) scheduleCapture(FAIL_MS)
+            pushStatus("shot_ex")
+            scheduleCapture(FAIL_MS)
         }
     }
 }
