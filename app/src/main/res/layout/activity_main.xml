@@ -177,13 +177,13 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Server & Cloud -->
+        <!-- Server and Cloud -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="22dp"
             android:layout_marginBottom="8dp"
-            android:text="Server & Cloud"
+            android:text="Server and Cloud"
             android:textSize="13sp"
             android:textColor="@color/text2"
             android:textAllCaps="true"
