@@ -2,7 +2,13 @@ package com.aptech.kinoremo
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.admin.DevicePolicyManager
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.media.AudioManager
@@ -17,6 +23,7 @@ import android.util.Base64
 import android.util.Log
 import android.view.Display
 import android.view.accessibility.AccessibilityNodeInfo
+import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
@@ -47,15 +54,20 @@ object CloudBridge {
     private val running = AtomicBoolean(false)
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
-    private var cmdListener: ValueEventListener? = null
+    private var cmdListener: ChildEventListener? = null
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
-    private var lastCmdSig = ""
 
     // Adaptive quality (changed from web)
-    @Volatile private var previewW = 280
-    @Volatile private var jpegQ = 32
-    @Volatile private var frameMs = 120L // aggressive default (~8 fps)
+    @Volatile private var previewW = 360
+    @Volatile private var jpegQ = 38
+    @Volatile private var frameMs = 85L
+    private val previewLock = Any()
+    private var previewWriteInFlight = false
+    private var pendingPreview: String? = null
+    @Volatile private var previewFps = 0
+    private var fpsFrames = 0
+    private var fpsWindowStart = SystemClock.elapsedRealtime()
 
     // Continuous gesture state (emulator-like)
     private var gActive = false
@@ -102,7 +114,7 @@ object CloudBridge {
         streaming.set(false)
         val pin = prefs?.pin ?: return
         try {
-            cmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
+            cmdListener?.let { db.child("commands").child(pin).child("queue").removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
         } catch (_: Exception) {}
@@ -126,19 +138,13 @@ object CloudBridge {
     }
 
     private fun applyQuality(mode: String) {
+        // Firebase JPEG mode is deliberately conservative; latest-frame-only publishing
+        // prevents a slow connection from building an ever-growing stale-frame backlog.
         when (mode) {
-            "low" -> { // max fps, tiny frames
-                previewW = 200; jpegQ = 22; frameMs = 70L
-            }
-            "mid" -> {
-                previewW = 280; jpegQ = 32; frameMs = 110L
-            }
-            "high" -> {
-                previewW = 420; jpegQ = 48; frameMs = 220L
-            }
-            else -> {
-                previewW = 280; jpegQ = 32; frameMs = 110L
-            }
+            "low" -> { previewW = 280; jpegQ = 30; frameMs = 70L }
+            "mid" -> { previewW = 360; jpegQ = 38; frameMs = 85L }
+            "high" -> { previewW = 480; jpegQ = 48; frameMs = 120L }
+            else -> { previewW = 360; jpegQ = 38; frameMs = 85L }
         }
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
     }
@@ -174,6 +180,8 @@ object CloudBridge {
             "streaming" to streaming.get(),
             "screenOn" to pm.isInteractive,
             "fpsTarget" to if (frameMs > 0) (1000 / frameMs).toInt() else 0,
+            "fps" to previewFps,
+            "canHideApps" to ((ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager).isDeviceOwnerApp(ctx.packageName)),
             "info" to mapOf(
                 "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
                 "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
@@ -186,37 +194,70 @@ object CloudBridge {
         try { db.child("devices").child(pin).updateChildren(data) } catch (_: Exception) {}
     }
 
+    /**
+     * Keep Firebase writes latest-frame-only. A slow mobile connection must not build
+     * a backlog of stale screenshots, otherwise the web viewer appears increasingly delayed.
+     */
     private fun pushPreview(b64: String) {
-        val pin = prefs?.pin ?: return
-        try {
-            db.child("previews").child(pin).setValue(
-                mapOf("img" to b64, "ts" to System.currentTimeMillis())
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "preview: ${e.message}")
+        synchronized(previewLock) {
+            pendingPreview = b64
+            if (previewWriteInFlight) return
+            previewWriteInFlight = true
+        }
+        flushPreview()
+    }
+
+    private fun flushPreview() {
+        val next = synchronized(previewLock) {
+            val value = pendingPreview
+            pendingPreview = null
+            if (value == null) previewWriteInFlight = false
+            value
+        } ?: return
+        val pin = prefs?.pin
+        if (pin == null) {
+            synchronized(previewLock) { previewWriteInFlight = false; pendingPreview = null }
+            return
+        }
+        db.child("previews").child(pin).setValue(
+            mapOf("img" to next, "ts" to System.currentTimeMillis())
+        ).addOnCompleteListener {
+            val hasMore = synchronized(previewLock) {
+                if (pendingPreview == null) {
+                    previewWriteInFlight = false
+                    false
+                } else true
+            }
+            if (hasMore) flushPreview()
         }
     }
 
+    /**
+     * Commands are queued as child records rather than overwriting one shared value.
+     * This prevents fast pointer movements and recorded gestures from collapsing into one event.
+     */
     private fun listenCommands() {
         val pin = prefs?.pin ?: return
-        cmdListener = object : ValueEventListener {
-            override fun onDataChange(snap: DataSnapshot) {
-                try {
-                    val map = snap.value as? Map<*, *> ?: return
-                    val action = map["action"] as? String ?: return
+        cmdListener = object : ChildEventListener {
+            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
+                val map = snap.value as? Map<*, *>
+                if (map != null) {
+                    val action = map["action"] as? String
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                    if (ts <= 0 || System.currentTimeMillis() - ts > 15_000) return
-                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["kind"]}:${map["text"]}"
-                    if (sig == lastCmdSig) return
-                    lastCmdSig = sig
-                    main.post { handleCommand(action, map) }
-                } catch (e: Exception) {
-                    Log.w(TAG, "cmd: ${e.message}")
+                    if (action != null && ts > 0 && System.currentTimeMillis() - ts in 0..30_000) {
+                        main.post { handleCommand(action, map) }
+                    }
                 }
+                snap.ref.removeValue()
             }
-            override fun onCancelled(error: DatabaseError) {}
+            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onChildRemoved(snap: DataSnapshot) {}
+            override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onCancelled(error: DatabaseError) {
+                Log.w(TAG, "command queue cancelled: " + error.message)
+            }
         }
-        db.child("commands").child(pin).addValueEventListener(cmdListener!!)
+        db.child("commands").child(pin).child("queue").addChildEventListener(cmdListener!!)
     }
 
     private fun handleCommand(action: String, map: Map<*, *>) {
@@ -270,6 +311,15 @@ object CloudBridge {
                 val mode = map["mode"] as? String ?: return
                 applyQuality(mode)
             }
+            "clipboard_set" -> {
+                val text = map["text"] as? String ?: return
+                setPhoneClipboard(text)
+            }
+            "clipboard_get" -> getPhoneClipboard()
+            "apps_list" -> publishAppList()
+            "app_hide" -> setAppHidden(map["package"] as? String ?: return, true)
+            "app_unhide" -> setAppHidden(map["package"] as? String ?: return, false)
+            "app_uninstall" -> requestAppUninstall(map["package"] as? String ?: return)
         }
     }
 
