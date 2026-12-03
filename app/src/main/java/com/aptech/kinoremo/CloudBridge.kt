@@ -827,11 +827,22 @@ object CloudBridge {
                 return
             }
             val cur = n.text?.toString() ?: ""
-            val next = cur + text
+            val start = n.textSelectionStart.takeIf { it >= 0 } ?: cur.length
+            val end = n.textSelectionEnd.takeIf { it >= start } ?: start
+            val safeStart = start.coerceIn(0, cur.length)
+            val safeEnd = end.coerceIn(safeStart, cur.length)
+            val next = cur.substring(0, safeStart) + text + cur.substring(safeEnd)
             val b = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next)
             }
-            n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)
+            if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) {
+                val cursor = safeStart + text.length
+                val selection = Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+                }
+                n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "type: ${e.message}")
         }
