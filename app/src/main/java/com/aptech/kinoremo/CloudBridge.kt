@@ -84,6 +84,8 @@ object CloudBridge {
     private var gLastX = 0f
     private var gLastY = 0f
     private var gSegAt = 0L
+    // Stroke continuation start times are relative to the original gesture timeline.
+    private var gStrokeStartMs = 0L
     private val gPending = ArrayList<Float>()
     private var gStroke: GestureDescription.StrokeDescription? = null
 
@@ -823,7 +825,7 @@ object CloudBridge {
         }
     }
 
-    /** Continuous finger stream like local vitRemote (down/move/up) */
+    /** Continuous finger stream like local vitRemote (down/move/up). */
     private fun touchStream(svc: AccessibilityService, kind: Int, x: Int, y: Int) {
         if (Build.VERSION.SDK_INT < 26) {
             if (kind == 0) gestureTap(svc, x, y, 45)
@@ -831,13 +833,32 @@ object CloudBridge {
         }
         val (px, py) = toPx(x, y)
         if (kind == 0) {
-            gActive = true; gUp = false; gPending.clear()
-            gLastX = px; gLastY = py
-            val path = Path().apply { moveTo(px, py); lineTo(px, py) }
-            dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0, 1, true))
+            // A new down starts a fresh Accessibility stroke timeline.
+            if (gInFlight) {
+                Log.w(TAG, "ignoring touch-down while previous stroke is still completing")
+                return
+            }
+            gActive = true
+            gUp = false
+            gPending.clear()
+            gStroke = null
+            gStrokeStartMs = 0L
+            gLastX = px
+            gLastY = py
+            gSegAt = SystemClock.uptimeMillis()
+            val path = Path().apply { moveTo(px, py); lineTo(px + 0.1f, py + 0.1f) }
+            dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0L, 16L, true))
         } else {
             if (!gActive) return
-            gPending.add(px); gPending.add(py)
+            // Keep only the newest point while Android is processing a segment.
+            // This bounds latency instead of replaying a stale backlog of move events.
+            if (gPending.size >= 2) {
+                gPending[gPending.size - 2] = px
+                gPending[gPending.size - 1] = py
+            } else {
+                gPending.add(px)
+                gPending.add(py)
+            }
             if (kind == 2) gUp = true
             if (!gInFlight) pump(svc)
         }
@@ -847,38 +868,87 @@ object CloudBridge {
         override fun onCompleted(gestureDescription: GestureDescription?) {
             gInFlight = false
             val svc = RemoteService.instance ?: return
-            pump(svc)
+            if (gActive || gUp) {
+                pump(svc)
+            } else {
+                gStroke = null
+                gPending.clear()
+            }
         }
+
         override fun onCancelled(gestureDescription: GestureDescription?) {
-            gInFlight = false; gActive = false
+            Log.w(TAG, "continuous touch stroke cancelled by Android")
+            gInFlight = false
+            gActive = false
+            gUp = false
+            gStroke = null
+            gPending.clear()
+            gStrokeStartMs = 0L
         }
     }
 
     private fun pump(svc: AccessibilityService) {
-        if (!gActive || (gPending.isEmpty() && !gUp)) return
+        if (!gActive || gInFlight || (gPending.isEmpty() && !gUp)) return
         val path = Path().apply { moveTo(gLastX, gLastY) }
-        if (gPending.isEmpty()) path.lineTo(gLastX, gLastY)
-        var i = 0
-        while (i < gPending.size) {
-            path.lineTo(gPending[i], gPending[i + 1]); i += 2
-        }
-        if (gPending.isNotEmpty()) {
-            gLastX = gPending[gPending.size - 2]
-            gLastY = gPending[gPending.size - 1]
+        if (gPending.isEmpty()) {
+            path.lineTo(gLastX + 0.1f, gLastY + 0.1f)
+        } else {
+            path.lineTo(gPending[0], gPending[1])
+            gLastX = gPending[0]
+            gLastY = gPending[1]
         }
         gPending.clear()
-        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 180)
-        val s = gStroke!!.continueStroke(path, 0, dur, !gUp)
-        if (gUp) gActive = false
-        dispatchStroke(svc, s)
+
+        // continueStroke() expects startTime relative to the original gesture,
+        // not zero for every segment. Resetting it to zero can cancel the stroke.
+        val elapsed = (SystemClock.uptimeMillis() - gSegAt).coerceIn(16L, 120L)
+        val startAt = gStrokeStartMs
+        val keepGoing = !gUp
+        val stroke = try {
+            gStroke?.continueStroke(path, startAt, elapsed, keepGoing)
+                ?: run {
+                    gActive = false
+                    gUp = false
+                    return
+                }
+        } catch (error: IllegalArgumentException) {
+            Log.w(TAG, "cannot continue touch stroke: ${error.message}")
+            gActive = false
+            gUp = false
+            gStroke = null
+            gPending.clear()
+            return
+        }
+        gStrokeStartMs += elapsed
+        if (gUp) {
+            gActive = false
+            gUp = false
+        }
+        dispatchStroke(svc, stroke)
     }
 
-    private fun dispatchStroke(svc: AccessibilityService, s: GestureDescription.StrokeDescription) {
-        gStroke = s
+    private fun dispatchStroke(svc: AccessibilityService, stroke: GestureDescription.StrokeDescription) {
+        gStroke = stroke
         gInFlight = true
         gSegAt = SystemClock.uptimeMillis()
-        if (!svc.dispatchGesture(GestureDescription.Builder().addStroke(s).build(), gCallback, main)) {
-            gInFlight = false; gActive = false
+        val accepted = try {
+            svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(stroke).build(),
+                gCallback,
+                main
+            )
+        } catch (error: Exception) {
+            Log.w(TAG, "dispatch touch stroke failed: ${error.message}")
+            false
+        }
+        if (!accepted) {
+            Log.w(TAG, "Android rejected continuous touch segment")
+            gInFlight = false
+            gActive = false
+            gUp = false
+            gStroke = null
+            gPending.clear()
+            gStrokeStartMs = 0L
         }
     }
 
