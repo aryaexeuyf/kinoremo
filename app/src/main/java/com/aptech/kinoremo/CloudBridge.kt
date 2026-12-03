@@ -59,7 +59,7 @@ object CloudBridge {
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ChildEventListener? = null
-    private var touchListener: ValueEventListener? = null
+    private var touchListener: ChildEventListener? = null
     @Volatile private var touchListenerPrimed = false
     @Volatile private var lastTouchCommandKey: String? = null
     private val processedCommandIds = LinkedHashSet<String>()
@@ -127,7 +127,7 @@ object CloudBridge {
         val pin = prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commandQueue").child(pin).removeEventListener(it) }
-            touchListener?.let { db.child("touch").child(pin).removeEventListener(it) }
+            touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
             val clipboard = appCtx?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -321,43 +321,50 @@ object CloudBridge {
      */
     private fun listenTouchStream() {
         val pin = prefs?.pin ?: return
-        touchListenerPrimed = false
-        lastTouchCommandKey = null
-        touchListener = object : ValueEventListener {
-            override fun onDataChange(snap: DataSnapshot) {
+        touchListener = object : ChildEventListener {
+            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
                 val map = snap.value as? Map<*, *>
                 val action = map?.get("action") as? String
                 val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (!touchListenerPrimed) {
-                    touchListenerPrimed = true
-                    lastTouchCommandKey = if (map != null && action != null) commandIdentity(action, map) else null
+                if (map == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) {
+                    snap.ref.removeValue()
                     return
                 }
-                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) return
-                val identity = commandIdentity(action, map)
-                if (identity == lastTouchCommandKey) return
-                lastTouchCommandKey = identity
-                val x = (map["x"] as? Number)?.toInt() ?: return
-                val y = (map["y"] as? Number)?.toInt() ?: return
+                val x = (map["x"] as? Number)?.toInt()
+                val y = (map["y"] as? Number)?.toInt()
+                if (x == null || y == null) {
+                    snap.ref.removeValue()
+                    return
+                }
                 val kind = when (action) {
                     "td" -> 0
                     "tm" -> 1
                     "tu" -> 2
-                    else -> return
+                    else -> {
+                        snap.ref.removeValue()
+                        return
+                    }
                 }
+                // ChildEventListener preserves push-key order, so down/move/up
+                // cannot be collapsed into a single last-value snapshot.
                 main.post {
-                    if (!running.get()) return@post
-                    val svc = RemoteService.instance ?: return@post
-                    touchStream(svc, kind, x, y)
+                    if (running.get()) {
+                        val svc = RemoteService.instance
+                        if (svc != null) touchStream(svc, kind, x, y)
+                    }
+                    snap.ref.removeValue()
                 }
             }
 
+            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onChildRemoved(snap: DataSnapshot) {}
+            override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) {
-                Log.w(TAG, "touch stream cancelled: " + error.message)
-                publishCommandStatus("touch", "Firebase touch listener cancelled: " + error.message)
+                Log.w(TAG, "touch queue cancelled: " + error.message)
+                publishCommandStatus("touch", "Firebase touch queue cancelled: " + error.message)
             }
         }
-        db.child("touch").child(pin).addValueEventListener(touchListener!!)
+        db.child("touchQueue").child(pin).addChildEventListener(touchListener!!)
     }
 
     private fun isFreshCommand(ts: Long): Boolean =
