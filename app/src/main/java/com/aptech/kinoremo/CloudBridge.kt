@@ -2,6 +2,7 @@ package com.aptech.kinoremo
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -13,6 +14,8 @@ import android.graphics.Bitmap
 import android.graphics.Path
 import android.media.AudioManager
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -62,6 +65,8 @@ object CloudBridge {
     private val processedCommandIds = LinkedHashSet<String>()
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
+    private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    @Volatile private var lastRemoteClipboardText: String? = null
 
     // Adaptive quality (changed from web)
     @Volatile private var previewW = 360
@@ -111,6 +116,7 @@ object CloudBridge {
         listenCommands()
         listenViewers()
         listenQuality()
+        listenClipboard()
         scheduleHeartbeat()
     }
 
@@ -123,6 +129,8 @@ object CloudBridge {
             rootCmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
+            val clipboard = appCtx?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboardListener?.let { clipboard?.removePrimaryClipChangedListener(it) }
         } catch (_: Exception) {}
         cmdListener = null
         rootCmdListener = null
@@ -131,6 +139,7 @@ object CloudBridge {
         synchronized(processedCommandIds) { processedCommandIds.clear() }
         viewersListener = null
         qualityListener = null
+        clipboardListener = null
         try {
             db.child("devices").child(pin).removeValue()
             db.child("previews").child(pin).removeValue()
@@ -172,6 +181,30 @@ object CloudBridge {
         db.child("quality").child(pin).addValueEventListener(qualityListener!!)
     }
 
+    private fun listenClipboard() {
+        val ctx = appCtx ?: return
+        val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboardListener?.let { clipboard.removePrimaryClipChangedListener(it) }
+        clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+            try {
+                val clip = clipboard.primaryClip ?: return@OnPrimaryClipChangedListener
+                if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
+                val text = clip.getItemAt(0).coerceToText(ctx)?.toString() ?: return@OnPrimaryClipChangedListener
+                if (text.isBlank() || text.length > 100_000 || text == lastRemoteClipboardText) return@OnPrimaryClipChangedListener
+                val pin = prefs?.pin ?: return@OnPrimaryClipChangedListener
+                db.child("devices").child(pin).child("clipboard").setValue(
+                    mapOf("text" to text, "ts" to System.currentTimeMillis())
+                )
+                publishActionResult("Phone clipboard synced to web")
+            } catch (e: Exception) {
+                Log.d(TAG, "clipboard watcher unavailable: ${e.message}")
+            }
+        }
+        clipboard.addPrimaryClipChangedListener(clipboardListener!!)
+    }
+
+    private fun Double.formatOne(): String = String.format(java.util.Locale.US, "%.1f", this)
+
     private fun pushStatus(note: String?) {
         val p = prefs ?: return
         val pin = p.pin
@@ -179,6 +212,10 @@ object CloudBridge {
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val svc = RemoteService.instance
         val screen = DeviceInfo.screenSize(ctx)
+        val memory = ActivityManager.MemoryInfo().also {
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
+        }
+        val storage = StatFs(Environment.getDataDirectory().path)
         val data = hashMapOf<String, Any?>(
             "status" to when {
                 streaming.get() && svc != null -> "streaming"
@@ -198,7 +235,9 @@ object CloudBridge {
                 "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
                 "screen" to "${screen.x}x${screen.y}",
-                "lastSeen" to System.currentTimeMillis()
+                "lastSeen" to System.currentTimeMillis(),
+                "ram" to "${((memory.totalMem - memory.availMem) / 1_000_000_000.0).formatOne()} / ${(memory.totalMem / 1_000_000_000.0).formatOne()} GB",
+                "storage" to "${((storage.totalBytes - storage.availableBytes) / 1_000_000_000.0).formatOne()} / ${(storage.totalBytes / 1_000_000_000.0).formatOne()} GB"
             ),
             "ts" to ServerValue.TIMESTAMP
         )
@@ -391,9 +430,11 @@ object CloudBridge {
             "recents" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
             "notif" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
             "power" -> handlePower(svc)
+            "wake" -> wakeScreen()
             "vol_up" -> volume(AudioManager.ADJUST_RAISE)
             "vol_down" -> volume(AudioManager.ADJUST_LOWER)
             "vol_mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
+            "stroke" -> dispatchRecordedStroke(svc, map)
             "tap" -> {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
@@ -447,6 +488,52 @@ object CloudBridge {
         }
     }
 
+    /**
+     * One Firebase command represents one complete finger stroke. This avoids
+     * racing independent down/move/up writes through RTDB while preserving holds.
+     */
+    private fun dispatchRecordedStroke(svc: AccessibilityService, map: Map<*, *>) {
+        try {
+            val raw = map["points"] as? List<*> ?: return
+            val points = raw.take(240).mapNotNull { item ->
+                val pair = item as? List<*> ?: return@mapNotNull null
+                val x = (pair.getOrNull(0) as? Number)?.toInt() ?: return@mapNotNull null
+                val y = (pair.getOrNull(1) as? Number)?.toInt() ?: return@mapNotNull null
+                toPx(x, y)
+            }
+            if (points.isEmpty()) return
+            val path = Path().apply {
+                moveTo(points.first().first, points.first().second)
+                points.drop(1).forEach { lineTo(it.first, it.second) }
+                if (points.size == 1) lineTo(points.first().first + 0.1f, points.first().second + 0.1f)
+            }
+            val duration = ((map["dur"] as? Number)?.toLong() ?: 80L).coerceIn(1L, 60_000L)
+            val id = map["commandId"] as? String
+            val accepted = svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(
+                    GestureDescription.StrokeDescription(path, 0L, duration)
+                ).build(),
+                object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        id?.let { publishCommandAck("stroke", it, "Stroke completed") }
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        publishActionResult("Touch stroke cancelled by Android")
+                        id?.let { publishCommandAck("stroke", it, "Stroke cancelled") }
+                    }
+                },
+                main
+            )
+            if (!accepted) {
+                publishActionResult("Android refused touch stroke")
+                id?.let { publishCommandAck("stroke", it, "Android refused stroke") }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "stroke: ${e.message}")
+            publishActionResult("Touch stroke failed: ${e.message}")
+        }
+    }
+
     private fun publishActionResult(message: String) {
         val pin = prefs?.pin ?: return
         db.child("devices").child(pin).updateChildren(
@@ -459,6 +546,7 @@ object CloudBridge {
         if (text.length > 100_000) return publishActionResult("Clipboard rejected: text is too large")
         try {
             val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            lastRemoteClipboardText = text
             clipboard.setPrimaryClip(ClipData.newPlainText("KinoRemo", text))
             publishActionResult("Text copied to phone clipboard")
         } catch (e: Exception) {
@@ -598,6 +686,25 @@ object CloudBridge {
             (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
                 .adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
         } catch (_: Exception) {}
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wakeScreen() {
+        val ctx = appCtx ?: return
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive) return
+        try {
+            val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE
+            val wakeLock = pm.newWakeLock(flags, "kinoremo:wake-refresh")
+            wakeLock.acquire(3000L)
+            main.postDelayed({
+                try { if (wakeLock.isHeld) wakeLock.release() } catch (_: Exception) {}
+            }, 2500L)
+            publishActionResult("Wake requested")
+        } catch (e: Exception) {
+            publishActionResult("Wake blocked by Android: " + (e.message ?: "unknown"))
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -760,11 +867,22 @@ object CloudBridge {
                 return
             }
             val cur = n.text?.toString() ?: ""
-            val next = cur + text
+            val start = n.textSelectionStart.takeIf { it >= 0 } ?: cur.length
+            val end = n.textSelectionEnd.takeIf { it >= start } ?: start
+            val safeStart = start.coerceIn(0, cur.length)
+            val safeEnd = end.coerceIn(safeStart, cur.length)
+            val next = cur.substring(0, safeStart) + text + cur.substring(safeEnd)
             val b = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next)
             }
-            n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)
+            if (n.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)) {
+                val cursor = safeStart + text.length
+                val selection = Bundle().apply {
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, cursor)
+                    putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, cursor)
+                }
+                n.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "type: ${e.message}")
         }

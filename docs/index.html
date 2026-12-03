@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#090a0d;--panel:#101216;--panel2:#15181e;--line:#252a32;--line2:#343b46;--text:#edf0f4;--muted:#89919d;--soft:#b9c0ca;--accent:#c9a76a;--accent2:#e4c58d;--green:#63c99a;--red:#e47d7d;--blue:#8eaddb;--radius:16px}
-*{box-sizing:border-box}html{min-height:100%;background:var(--bg)}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% -15%,#1c1b18 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.45 "DM Sans",system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit;border:1px solid var(--line);background:#1a1e24;border-radius:10px;padding:9px 12px;transition:border-color .16s,background .16s,transform .16s}button:hover{border-color:#716044;background:#24272c}button:active{transform:translateY(1px)}button:disabled{opacity:.38;cursor:not-allowed;transform:none}input,select,textarea{width:100%;min-width:0;color:var(--text);background:#0c0f13;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}input:focus,select:focus,textarea:focus{border-color:var(--accent)}.primary{background:linear-gradient(135deg,#c8a66d,#a9844b);border-color:#c9a76a;color:#17130d;font-weight:700}.danger{color:#f0a0a0;background:#2a1719;border-color:#4d292d}.quiet{background:transparent}.app-shell{min-height:100vh}.topbar{height:68px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid rgba(255,255,255,.07);background:rgba(9,10,13,.88);backdrop-filter:blur(18px)}.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:35px;height:35px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#d9bd8a,#80623b);color:#14110c;font-weight:800;letter-spacing:-.06em}.brand-name{font-size:15px;font-weight:700;letter-spacing:.02em}.brand-sub{font-size:11px;color:var(--muted);margin-top:1px}.top-actions{display:flex;align-items:center;gap:8px}.connection{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;margin-right:10px}.dot{width:7px;height:7px;border-radius:50%;background:#68717c}.dot.online{background:var(--green);box-shadow:0 0 9px #63c99a66}.layout{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:calc(100vh - 68px)}.sidebar{padding:22px 16px;border-right:1px solid rgba(255,255,255,.07);background:rgba(16,18,22,.74);display:flex;flex-direction:column;gap:18px}.section-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.15em;color:#747d89;margin:2px 0 9px}.input-row{display:flex;gap:7px}.input-row input{font-family:"JetBrains Mono",monospace;letter-spacing:.12em}.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 1px;color:var(--soft);font-size:12px}.setting input{width:16px;height:16px;accent-color:var(--accent)}.side-note{margin-top:auto;padding:13px;border:1px solid var(--line);background:#0c0e12;border-radius:12px;color:var(--muted);font-size:11px;line-height:1.6}.main{min-width:0;padding:25px 26px 70px}.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin-bottom:20px}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.18em;color:var(--accent2);font-weight:700}.page-title{margin:5px 0 0;font-size:25px;letter-spacing:-.045em;font-weight:600}.page-copy{color:var(--muted);font-size:12px;margin-top:5px}.summary{display:flex;gap:8px;flex-wrap:wrap}.stat{min-width:90px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#101318}.stat strong{font:600 15px "JetBrains Mono",monospace;display:block}.stat span{font-size:10px;color:var(--muted)}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}.toolbar-left,.toolbar-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.tag{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:8px;background:#14181e;border:1px solid var(--line);font-size:11px;color:var(--soft)}.tag strong{font:600 11px "JetBrains Mono",monospace;color:var(--text)}.farm{display:grid;grid-template-columns:repeat(auto-fill,minmax(284px,1fr));align-items:start;gap:18px}.farm.focus-mode{grid-template-columns:1fr;max-width:440px;margin:0 auto}.farm.focus-mode .phone-card:not(.focused){display:none}.phone-card.focused{border-color:var(--accent);box-shadow:0 0 0 1px #c9a76a44,0 16px 42px #0005}.phone-card{min-width:0;border:1px solid var(--line);border-radius:18px;background:linear-gradient(155deg,#15191f,#101318 60%);padding:13px;box-shadow:0 12px 35px #0003;transition:border-color .18s,box-shadow .18s}.phone-card:hover{border-color:#414751;box-shadow:0 16px 42px #0005}.card-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}.device-name{font-size:13px;font-weight:700;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.device-meta{font-size:10px;color:var(--muted);margin-top:3px}.fps{font:600 11px "JetBrains Mono",monospace;padding:6px 8px;border:1px solid #315342;background:#12251d;border-radius:8px;color:#91dbb6;white-space:nowrap}.fps small{font:500 9px "DM Sans",sans-serif;color:#86b99f}.device-frame{width:min(100%,246px);margin:0 auto 12px;aspect-ratio:var(--device-aspect,.48);padding:7px;border-radius:27px;background:linear-gradient(145deg,#333942,#111419 38%,#282d34);box-shadow:0 12px 24px #0007,inset 0 0 0 1px #ffffff18;position:relative}.device-frame:before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:34%;height:7px;background:#08090b;border-radius:8px;z-index:2;pointer-events:none}.screen{width:100%;height:100%;position:relative;overflow:hidden;border-radius:20px;background:#050607;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;cursor:crosshair;display:flex;align-items:center;justify-content:center}.screen img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}.screen-hint{font-size:11px;color:#67717d;text-align:center;padding:18px;line-height:1.6}.play-overlay{display:none;position:absolute;inset:0;z-index:5;pointer-events:none;align-items:center;justify-content:center;background:#080a0dbb;color:#f2d9a8;font-size:11px;font-weight:700;letter-spacing:.09em;text-align:center}.phone-card.is-playing .play-overlay{display:flex}.phone-card.is-playing .screen{cursor:not-allowed}.device-state{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px;color:var(--muted);font-size:10px}.state-left{display:flex;align-items:center;gap:6px}.control-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:9px}.control-grid button{padding:8px 3px;font-size:10px}.type-row{display:flex;gap:6px;margin-bottom:9px}.type-row input{font-size:11px;padding:8px 9px}.type-row button{font-size:10px;padding:8px}.tool-panel{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.tool-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.tool-title{font-size:11px;font-weight:700;color:#d5dbe3}.tool-sub{font-size:9px;color:var(--muted)}.clip-area{min-height:58px;resize:vertical;font-size:11px;line-height:1.5}.tool-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tool-actions button{font-size:10px;padding:7px 9px}.app-list{display:grid;gap:5px;max-height:190px;overflow:auto}.app-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:7px 8px;background:#0d1014;border:1px solid #20252d;border-radius:9px}.app-label{font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-package{font:9px "JetBrains Mono",monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}.app-actions{display:flex;gap:4px}.app-actions button{font-size:9px;padding:5px 6px}.record-row{display:flex;gap:5px;flex-wrap:wrap}.record-row button{font-size:10px;padding:7px 9px}.loop-setting{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:10px;color:var(--muted)}.loop-setting input{width:13px;height:13px;accent-color:var(--accent)}.record-status{font-size:10px;color:var(--muted);margin-top:7px;min-height:14px}.record-status.active{color:#edc68e}.app-empty{font-size:10px;color:var(--muted);padding:10px;text-align:center;border:1px dashed var(--line);border-radius:9px}.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,15px);opacity:0;pointer-events:none;z-index:50;padding:10px 14px;border:1px solid #414751;border-radius:10px;background:#1a1e24;color:var(--text);font-size:12px;box-shadow:0 10px 30px #0007;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}.mobile-menu{display:none}.footer{padding:17px 26px;border-top:1px solid rgba(255,255,255,.06);color:#6f7884;font-size:10px;display:flex;justify-content:space-between}.footer strong{color:var(--accent2);font-weight:600}
+*{box-sizing:border-box}html{min-height:100%;background:var(--bg)}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 75% -15%,#1c1b18 0,transparent 42%),var(--bg);color:var(--text);font:14px/1.45 "DM Sans",system-ui,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer;color:inherit;border:1px solid var(--line);background:#1a1e24;border-radius:10px;padding:9px 12px;transition:border-color .16s,background .16s,transform .16s}button:hover{border-color:#716044;background:#24272c}button:active{transform:translateY(1px)}button:disabled{opacity:.38;cursor:not-allowed;transform:none}input,select,textarea{width:100%;min-width:0;color:var(--text);background:#0c0f13;border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}input:focus,select:focus,textarea:focus{border-color:var(--accent)}.primary{background:linear-gradient(135deg,#c8a66d,#a9844b);border-color:#c9a76a;color:#17130d;font-weight:700}.danger{color:#f0a0a0;background:#2a1719;border-color:#4d292d}.quiet{background:transparent}.app-shell{min-height:100vh}.topbar{height:68px;position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 26px;border-bottom:1px solid rgba(255,255,255,.07);background:rgba(9,10,13,.88);backdrop-filter:blur(18px)}.brand{display:flex;align-items:center;gap:12px}.brand-mark{width:35px;height:35px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(145deg,#d9bd8a,#80623b);color:#14110c;font-weight:800;letter-spacing:-.06em}.brand-name{font-size:15px;font-weight:700;letter-spacing:.02em}.brand-sub{font-size:11px;color:var(--muted);margin-top:1px}.top-actions{display:flex;align-items:center;gap:8px}.connection{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;margin-right:10px}.dot{width:7px;height:7px;border-radius:50%;background:#68717c}.dot.online{background:var(--green);box-shadow:0 0 9px #63c99a66}.layout{display:grid;grid-template-columns:256px minmax(0,1fr);min-height:calc(100vh - 68px)}.sidebar{padding:22px 16px;border-right:1px solid rgba(255,255,255,.07);background:rgba(16,18,22,.74);display:flex;flex-direction:column;gap:18px}.section-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.15em;color:#747d89;margin:2px 0 9px}.input-row{display:flex;gap:7px}.input-row input{font-family:"JetBrains Mono",monospace;letter-spacing:.12em}.setting{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 1px;color:var(--soft);font-size:12px}.setting input{width:16px;height:16px;accent-color:var(--accent)}.side-note{margin-top:auto;padding:13px;border:1px solid var(--line);background:#0c0e12;border-radius:12px;color:var(--muted);font-size:11px;line-height:1.6}.main{min-width:0;padding:25px 26px 70px}.page-head{display:flex;justify-content:space-between;align-items:flex-end;gap:15px;margin-bottom:20px}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.18em;color:var(--accent2);font-weight:700}.page-title{margin:5px 0 0;font-size:25px;letter-spacing:-.045em;font-weight:600}.page-copy{color:var(--muted);font-size:12px;margin-top:5px}.summary{display:flex;gap:8px;flex-wrap:wrap}.stat{min-width:90px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:#101318}.stat strong{font:600 15px "JetBrains Mono",monospace;display:block}.stat span{font-size:10px;color:var(--muted)}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 16px}.toolbar-left,.toolbar-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.tag{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border-radius:8px;background:#14181e;border:1px solid var(--line);font-size:11px;color:var(--soft)}.tag strong{font:600 11px "JetBrains Mono",monospace;color:var(--text)}.farm{display:grid;grid-template-columns:repeat(auto-fill,minmax(284px,1fr));align-items:start;gap:18px}.farm.focus-mode{grid-template-columns:1fr;max-width:440px;margin:0 auto}.farm.focus-mode .phone-card:not(.focused){display:none}.phone-card.focused{border-color:var(--accent);box-shadow:0 0 0 1px #c9a76a44,0 16px 42px #0005}.phone-card{min-width:0;border:1px solid var(--line);border-radius:18px;background:linear-gradient(155deg,#15191f,#101318 60%);padding:13px;box-shadow:0 12px 35px #0003;transition:border-color .18s,box-shadow .18s}.phone-card:hover{border-color:#414751;box-shadow:0 16px 42px #0005}.card-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:12px}.device-name{font-size:13px;font-weight:700;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.device-meta{font-size:10px;color:var(--muted);margin-top:3px}.fps{font:600 11px "JetBrains Mono",monospace;padding:6px 8px;border:1px solid #315342;background:#12251d;border-radius:8px;color:#91dbb6;white-space:nowrap}.fps small{font:500 9px "DM Sans",sans-serif;color:#86b99f}.device-frame{width:min(100%,246px);margin:0 auto 12px;aspect-ratio:var(--device-aspect,.48);padding:7px;border-radius:27px;background:linear-gradient(145deg,#333942,#111419 38%,#282d34);box-shadow:0 12px 24px #0007,inset 0 0 0 1px #ffffff18;position:relative}.phone-hardware{position:absolute;right:-4px;width:5px;padding:0;border:0;border-radius:0 3px 3px 0;background:linear-gradient(90deg,#090b0e,#59616b);z-index:3;box-shadow:1px 1px 2px #0008}.phone-hardware.vol-up{top:27%;height:23px}.phone-hardware.vol-down{top:36%;height:23px}.phone-hardware.power-key{top:47%;height:31px}.device-frame:before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:34%;height:7px;background:#08090b;border-radius:8px;z-index:2;pointer-events:none}.screen{width:100%;height:100%;position:relative;overflow:hidden;border-radius:20px;background:#050607;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;cursor:crosshair;display:flex;align-items:center;justify-content:center}.screen img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}.screen-hint{font-size:11px;color:#67717d;text-align:center;padding:18px;line-height:1.6}.play-overlay{display:none;position:absolute;inset:0;z-index:5;pointer-events:none;align-items:center;justify-content:center;background:#080a0dbb;color:#f2d9a8;font-size:11px;font-weight:700;letter-spacing:.09em;text-align:center}.phone-card.is-playing .play-overlay{display:flex}.phone-card.is-playing .screen{cursor:not-allowed}.device-state{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 10px;color:var(--muted);font-size:10px}.state-left{display:flex;align-items:center;gap:6px}.nav-bar{display:flex;gap:6px;margin:0 0 9px}.nav-bar button{flex:1;font-size:10px;padding:8px 5px}.device-tools[hidden]{display:none}.device-tools{border-top:1px solid var(--line);padding-top:9px}.device-details{font-size:10px;color:var(--muted);line-height:1.8;padding:7px 0}.device-details b{color:var(--soft);font-weight:600}.phone-card.is-playing.play-view-clear .play-overlay{display:none}.control-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-bottom:9px}.control-grid button{padding:8px 3px;font-size:10px}.type-row{display:flex;gap:6px;margin-bottom:9px}.type-row input{font-size:11px;padding:8px 9px}.type-row button{font-size:10px;padding:8px}.tool-panel{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.tool-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.tool-title{font-size:11px;font-weight:700;color:#d5dbe3}.tool-sub{font-size:9px;color:var(--muted)}.clip-area{min-height:58px;resize:vertical;font-size:11px;line-height:1.5}.tool-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.tool-actions button{font-size:10px;padding:7px 9px}.app-list{display:grid;gap:5px;max-height:190px;overflow:auto}.app-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:7px 8px;background:#0d1014;border:1px solid #20252d;border-radius:9px}.app-label{font-size:10px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.app-package{font:9px "JetBrains Mono",monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}.app-actions{display:flex;gap:4px}.app-actions button{font-size:9px;padding:5px 6px}.record-row{display:flex;gap:5px;flex-wrap:wrap}.record-row button{font-size:10px;padding:7px 9px}.loop-setting{display:flex;align-items:center;gap:5px;margin-left:auto;font-size:10px;color:var(--muted)}.loop-setting input{width:13px;height:13px;accent-color:var(--accent)}.record-status{font-size:10px;color:var(--muted);margin-top:7px;min-height:14px}.record-status.active{color:#edc68e}.app-empty{font-size:10px;color:var(--muted);padding:10px;text-align:center;border:1px dashed var(--line);border-radius:9px}.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,15px);opacity:0;pointer-events:none;z-index:50;padding:10px 14px;border:1px solid #414751;border-radius:10px;background:#1a1e24;color:var(--text);font-size:12px;box-shadow:0 10px 30px #0007;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}.mobile-menu{display:none}.footer{padding:17px 26px;border-top:1px solid rgba(255,255,255,.06);color:#6f7884;font-size:10px;display:flex;justify-content:space-between}.footer strong{color:var(--accent2);font-weight:600}
 @media(max-width:1000px){.layout{grid-template-columns:220px minmax(0,1fr)}.main{padding:21px 17px 65px}.farm{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}}
 @media(max-width:760px){.topbar{height:60px;padding:0 14px}.mobile-menu{display:inline-flex}.layout{display:block}.sidebar{display:none;position:fixed;z-index:30;inset:60px 0 0;width:min(310px,88vw);overflow:auto;box-shadow:18px 0 60px #0009}.sidebar.open{display:flex}.main{padding:20px 13px 55px}.page-head{align-items:flex-start;flex-direction:column}.summary{width:100%}.stat{flex:1}.toolbar{align-items:flex-start;flex-direction:column}.farm{grid-template-columns:repeat(auto-fill,minmax(min(100%,278px),1fr));justify-content:center}.phone-card{width:100%}.footer{padding:15px;gap:8px}}
 @media(max-width:420px){.brand-sub{display:none}.connection{display:none}.top-actions button{padding:8px 9px}.page-title{font-size:22px}}
@@ -29,7 +29,7 @@
  <section><div class="section-label">Pair a device</div><div class="input-row"><input id="codeInput" maxlength="6" inputmode="numeric" placeholder="6-digit code"><button class="primary" id="addBtn">Add</button></div></section>
  <section><div class="section-label">Stream profile</div><select id="quality"><option value="low">Performance · lower data</option><option value="mid" selected>Balanced · recommended</option><option value="high">Detail · higher data</option></select></section>
  <section><div class="section-label">Console settings</div>
-  <label class="setting"><span>Auto-restore devices</span><input type="checkbox" id="autoRestore" checked></label>
+  <label class="setting"><span>Auto-restore devices</span><input type="checkbox" id="autoRestore" checked></label><label class="setting"><span>Wake devices on refresh</span><input type="checkbox" id="autoWake" checked></label>
   <label class="setting"><span>Focus selected device</span><input type="checkbox" id="focusMode"></label>
   <label class="setting"><span>Broadcast controls</span><input type="checkbox" id="broadcastLock"></label>
   <label class="setting"><span>Clipboard sync</span><input type="checkbox" id="clipboardEnabled" checked></label>
@@ -63,7 +63,7 @@ const app=initializeApp(firebaseConfig), db=getDatabase(app);
 const KEY="kinoremo_farm_v2", CLIP_KEY="kinoremo_clip_v1", AUTO_KEY="kinoremo_auto_restore";
 const RECORD_PREFIX="kinoremo_gesture_v1_", MAX_RECORD_MS=30*60*1000, MAX_EVENTS=36000;
 const viewerId="web_"+Math.random().toString(36).slice(2,10);
-let commandSequence=0;
+let commandSequence=0,keyboardTargetCode=null;
 const $=id=>document.getElementById(id);
 const safeGet=key=>{try{return localStorage.getItem(key)}catch{return null}};
 const safeSet=(key,value)=>{try{localStorage.setItem(key,value);return true}catch(error){console.warn("KinoRemo storage:",error);return false}};
@@ -114,6 +114,14 @@ function setViewer(code,on){
  if(on){set(r,{ts:serverTimestamp()});if(!viewerRegistered.has(code)){onDisconnect(r).remove();viewerRegistered.add(code)}}
  else remove(r).catch(()=>{});
 }
+document.addEventListener("keydown",e=>{
+ if(!keyboardTargetCode||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.target instanceof HTMLElement&&e.target.matches("input,textarea,select,[contenteditable=true]"))return;
+ const code=keyboardTargetCode;
+ if(e.key==="Backspace"){e.preventDefault();command(code,{action:"key_backspace"});return}
+ if(e.key==="Enter"){e.preventDefault();command(code,{action:"key_enter"});return}
+ if(e.key.length===1){e.preventDefault();command(code,{action:"type",text:e.key})}
+});
 document.addEventListener("visibilitychange",()=>devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible")));
 window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
 
@@ -167,58 +175,52 @@ function addRecordedEvent(code,payload){
  const elapsed=performance.now()-state.started;
  if(elapsed>MAX_RECORD_MS){stopRecording(code);toast("Batas rekam 30 menit tercapai");return}
  if(state.events.length>=MAX_EVENTS){stopRecording(code);toast("Batas jumlah gerakan tercapai");return}
- state.events.push([Math.round(elapsed),payload.action,payload.x??0,payload.y??0,payload.x2??0,payload.y2??0,payload.dur??0,!!payload.long]);
+ state.events.push([Math.round(elapsed),payload.action,payload.x??0,payload.y??0,payload.x2??0,payload.y2??0,payload.dur??0,!!payload.long,payload.points||null]);
  updateRecordStatus(code);
 }
 function bindScreen(screen,code){
  let active=null;
- const moveThreshold=125;
  screen.addEventListener("contextmenu",e=>e.preventDefault());
  screen.addEventListener("dragstart",e=>e.preventDefault());
  screen.addEventListener("pointerdown",e=>{
   if(isPlaying(code)||active||e.isPrimary===false||(e.pointerType==="mouse"&&e.button!==0))return;
-  e.preventDefault();
-  const [x,y]=pointInScreen(screen,e);
-  active={pointerId:e.pointerId,x0:x,y0:y,x,y,started:performance.now(),moved:false};
-  try{screen.setPointerCapture(e.pointerId)}catch(error){console.debug("Pointer capture unavailable",error)}
+  const box=visibleScreenRect(screen);
+  if(e.clientX<box.left||e.clientX>box.left+box.width||e.clientY<box.top||e.clientY>box.top+box.height)return;
+  e.preventDefault();keyboardTargetCode=code;const [x,y]=pointInScreen(screen,e);
+  active={pointerId:e.pointerId,started:performance.now(),points:[[x,y]],lastClientX:e.clientX,lastClientY:e.clientY};
+  try{screen.setPointerCapture(e.pointerId)}catch{}
  });
  screen.addEventListener("pointermove",e=>{
   if(!active||active.pointerId!==e.pointerId||isPlaying(code))return;
-  const [x,y]=pointInScreen(screen,e);active.x=x;active.y=y;
-  if(Math.hypot(x-active.x0,y-active.y0)>=moveThreshold)active.moved=true;
- });
- const finish=e=>{
-  if(!active||active.pointerId!==e.pointerId)return;
-  const gesture=active;active=null;
-  if(e.type==="pointercancel"||isPlaying(code))return;
-  const [x,y]=pointInScreen(screen,e);
-  const elapsed=Math.max(1,performance.now()-gesture.started);
-  let payload;
-  if(gesture.moved||Math.hypot(x-gesture.x0,y-gesture.y0)>=moveThreshold){
-   payload={action:"swipe",x:gesture.x0,y:gesture.y0,x2:x,y2:y,dur:Math.max(90,Math.min(1200,Math.round(elapsed)))};
-  }else{
-   payload={action:"tap",x:gesture.x0,y:gesture.y0,long:elapsed>=480};
+  const events=typeof e.getCoalescedEvents==="function"?e.getCoalescedEvents():[e];
+  for(const point of events){
+   if(active.points.length>=240)break;
+   if(Math.hypot(point.clientX-active.lastClientX,point.clientY-active.lastClientY)<2)continue;
+   const [x,y]=pointInScreen(screen,point);active.points.push([x,y]);active.lastClientX=point.clientX;active.lastClientY=point.clientY;
   }
-  command(code,payload);
-  addRecordedEvent(code,payload);
- };
- screen.addEventListener("pointerup",finish);
- screen.addEventListener("pointercancel",finish);
- screen.addEventListener("lostpointercapture",finish);
+ });
+ screen.addEventListener("pointerup",e=>{
+  if(!active||active.pointerId!==e.pointerId)return;
+  const stroke=active;active=null;if(isPlaying(code))return;
+  const [x,y]=pointInScreen(screen,e),last=stroke.points[stroke.points.length-1];
+  if(last[0]!==x||last[1]!==y){if(stroke.points.length<240)stroke.points.push([x,y]);else stroke.points[stroke.points.length-1]=[x,y]}
+  const payload={action:"stroke",points:stroke.points,dur:Math.max(1,Math.min(60000,Math.round(performance.now()-stroke.started)))};
+  command(code,payload);addRecordedEvent(code,payload);
+ });
+ screen.addEventListener("pointercancel",e=>{if(active&&active.pointerId===e.pointerId)active=null});
+ screen.addEventListener("lostpointercapture",e=>{if(active&&active.pointerId===e.pointerId)active=null});
  screen.addEventListener("wheel",e=>{
-  if(isPlaying(code))return;
-  e.preventDefault();
+  if(isPlaying(code))return;e.preventDefault();
   const [x,y]=pointInScreen(screen,e),box=visibleScreenRect(screen);
-  const delta=Math.max(-220,Math.min(220,-e.deltaY*1.25));
-  if(Math.abs(delta)<1)return;
+  const delta=Math.max(-260,Math.min(260,-e.deltaY*1.25));if(Math.abs(delta)<1)return;
   const y2=Math.max(0,Math.min(10000,Math.round(y+delta/Math.max(1,box.height)*10000)));
-  const payload={action:"swipe",x,y:Math.max(0,Math.min(10000,y)),x2:x,y2,dur:Math.max(100,Math.min(300,Math.round(Math.abs(delta)*.9)))};
+  const payload={action:"swipe",x,y,x2:x,y2,dur:Math.max(100,Math.min(350,Math.round(Math.abs(delta)*.9)))};
   command(code,payload);addRecordedEvent(code,payload);
  },{passive:false});
 }
 function updatePlaybackUi(code){
  const card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
- card.classList.toggle("is-playing",isPlaying(code));
+ card.classList.toggle("is-playing",isPlaying(code));if(!isPlaying(code))card.classList.remove("play-view-clear");
  const stop=card.querySelector('[data-action="stop-play"]');if(stop)stop.disabled=!isPlaying(code);
  const blocked=card.querySelectorAll(".control-grid button,.type-row button,.record-row button:not([data-action='stop-play'])");
  blocked.forEach(b=>{b.disabled=isPlaying(code)&&b.dataset.action!=="stop-play"});
@@ -232,15 +234,12 @@ function updateRecordStatus(code){
  const state=recordings.get(code);
  if(state){el.textContent="Recording · "+Math.floor((performance.now()-state.started)/1000)+"s · "+state.events.length+" events";el.classList.add("active")}
 }
-function startRecording(code){
+function startRecording(code,mode=1){
  if(isPlaying(code))return toast("Stop playback first");
  if(recordings.has(code))return toast("Recording is already running");
  recordingDrafts.delete(code);
- command(code,{action:"home"},true);
- recordings.set(code,{started:performance.now(),events:[]});
- const timer=setTimeout(()=>{stopRecording(code);toast("Recording stopped at 30 minutes")},MAX_RECORD_MS);
- recordings.get(code).timer=timer;
- updateRecordStatus(code);toast("Recording started · device moved to Home");
+ const begin=()=>{recordings.set(code,{started:performance.now(),events:[],mode});const timer=setTimeout(()=>{stopRecording(code);toast("Recording stopped at 30 minutes")},MAX_RECORD_MS);recordings.get(code).timer=timer;updateRecordStatus(code);toast(mode===1?"Gesture 1 recording · Home mode":"Gesture 2 recording · direct mode")};
+ if(mode===1){command(code,{action:"home"},true);setTimeout(()=>{command(code,{action:"home"},true);setTimeout(begin,260)},180)}else begin();
 }
 function stopRecording(code){
  const s=recordings.get(code);if(!s)return;
@@ -252,9 +251,12 @@ function saveRecording(code){
  const active=recordings.get(code);if(active)stopRecording(code);
  const done=active||recordingDrafts.get(code);if(!done)return toast("Ora ono recording anyar sing kudu disimpen");
  if(!done.events.length)return toast("Recording kosong");
- const data={version:1,duration:Math.min(MAX_RECORD_MS,Math.round(performance.now()-done.started)),events:done.events};
- try{localStorage.setItem(gestureKey(code),JSON.stringify(data));recordingDrafts.delete(code);toast("Recording disimpen lokal kanggo "+code);renderRecordStatus(code)}
- catch(e){toast("Storage browser penuh · rekaman ora kesimpen")}
+ const finish=()=>{
+  const data={version:2,mode:done.mode||1,duration:Math.min(MAX_RECORD_MS,Math.round(performance.now()-done.started)),events:done.events};
+  try{localStorage.setItem(gestureKey(code),JSON.stringify(data));recordingDrafts.delete(code);toast("Recording disimpen lokal kanggo "+code);renderRecordStatus(code)}
+  catch(e){toast("Storage browser penuh · rekaman ora kesimpen")}
+ };
+ if((done.mode||1)===1){command(code,{action:"home"},true);setTimeout(()=>{command(code,{action:"home"},true);setTimeout(finish,260)},180)}else finish();
 }
 function renderRecordStatus(code){
  const card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
@@ -265,19 +267,21 @@ function stopPlayback(code){
  const p=playbacks.get(code);if(!p)return;
  p.timers.forEach(clearTimeout);playbacks.delete(code);
  const last=p.events[p.events.length-1];
- if(last&&(last[1]==="td"||last[1]==="tm"))command(code,{action:"tu",x:last[2],y:last[3]},true);
+ 
  updatePlaybackUi(code);toast("Playback stopped");
 }
 function playRecording(code){
  const data=getSavedRecording(code);if(!data||!data.events.length)return toast("Durung ana recording kanggo HP iki");
  if(recordings.has(code))stopRecording(code);
  if(isPlaying(code))return stopPlayback(code);
- const p={events:data.events,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
+ const p={events:data.events,mode:data.mode||1,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
  playbacks.set(code,p);updatePlaybackUi(code);
+ const playCard=[...document.querySelectorAll(".phone-card")].find(card=>card.dataset.code===code);
+ if(playCard){playCard.classList.remove("play-view-clear");const clearTimer=setTimeout(()=>{if(isPlaying(code))playCard.classList.add("play-view-clear")},10000);p.timers.push(clearTimer)}
  const schedule=(fn,delay)=>{const id=setTimeout(fn,Math.max(0,delay));p.timers.push(id)};
  const runCycle=()=>{
   if(!isPlaying(code)||playbacks.get(code)!==p)return;
-  command(code,{action:"home"},true);
+  if(p.mode===1){command(code,{action:"home"},true);schedule(()=>command(code,{action:"home"},true),180)}
   schedule(()=>{
    if(!isPlaying(code)||playbacks.get(code)!==p)return;
    let index=0,previousAt=0;
@@ -287,10 +291,10 @@ function playRecording(code){
      schedule(()=>{if(p.loop){p.timers=[];runCycle()}else{playbacks.delete(code);updatePlaybackUi(code);toast("Playback selesai")}},400);return;
     }
     const ev=data.events[index++],delay=Math.max(0,ev[0]-previousAt);previousAt=ev[0];
-    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7]},true);next()},delay);
+    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7],points:ev[8]||undefined},true);next()},delay);
    };
    next();
-  },650);
+  },p.mode===1?420:0);
  };
  runCycle();toast(p.loop?"Playback + loop aktif":"Playback started · controls locked");
 }
@@ -320,6 +324,7 @@ function ensureListeners(device){
   const dot=card.querySelector(".device-dot");if(dot)dot.classList.toggle("online",!!data.status&&data.status!=="offline"&&data.status!=="standby");
   const name=card.querySelector(".device-name");if(name)name.textContent=data.info?.model||("Phone "+code);
   const meta=card.querySelector(".device-meta");if(meta)meta.textContent=(data.status||"waiting")+" · "+(data.info?.android||"Android")+" · "+(data.info?.screen||"screen info pending");
+  const details=card.querySelector(".device-details");if(details)details.innerHTML="<b>Model</b> "+escapeHtml(data.info?.model||"—")+"<br><b>Android</b> "+escapeHtml(data.info?.android||"—")+"<br><b>Resolution</b> "+escapeHtml(data.info?.screen||"—")+"<br><b>RAM used / total</b> "+escapeHtml(data.info?.ram||"—")+"<br><b>Storage used / total</b> "+escapeHtml(data.info?.storage||"—")+"<br><b>IP</b> "+escapeHtml(data.info?.ip||"—")+"<br><b>Last seen</b> "+(data.info?.lastSeen?new Date(data.info.lastSeen).toLocaleTimeString():"—");
   const fps=card.querySelector(".fps");if(fps)fps.innerHTML=(Number(data.fps)||0)+' <small>FPS</small>';
   if(data.info?.screen){const parts=String(data.info.screen).split("x").map(Number);if(parts[0]>0&&parts[1]>0){const frame=card.querySelector(".device-frame");if(frame)frame.style.setProperty("--device-aspect",String(parts[0]/parts[1]))}}
   if(data.apps)updateApps(code,data.apps,!!data.canHideApps);
@@ -333,7 +338,7 @@ function ensureListeners(device){
     action.textContent="Phone status · "+data.commandStatus.message;
    }else if(data.actionResult)action.textContent=data.actionResult;
   }
-  const clip=data.clipboard;if(clip&&clip.ts){const area=card.querySelector(".clip-area");if(area&&Number(area.dataset.clipTs||0)<Number(clip.ts)){area.value=clip.text||"";area.dataset.clipTs=clip.ts;}}
+  const clip=data.clipboard;if(clip&&clip.ts){const area=card.querySelector(".clip-area");if(area&&Number(area.dataset.clipTs||0)<Number(clip.ts)){area.value=clip.text||"";area.dataset.clipTs=clip.ts;if(clip.text){clips=clips.filter(x=>x!==clip.text);clips.unshift(clip.text);clips=clips.slice(0,30);saveClips();renderClips();try{navigator.clipboard?.writeText(clip.text).catch(()=>{})}catch{}}}}
  }));
  off.push(onValue(ref(db,"previews/"+code),snap=>{
   const data=snap.val();if(!data?.img)return;
@@ -368,20 +373,21 @@ function render(){
   const card=document.createElement("article");card.className="phone-card";card.dataset.code=d.code;
   card.innerHTML=
    '<div class="card-head"><div><div class="device-name">Phone '+escapeHtml(d.code)+'</div><div class="device-meta">Connecting · waiting for status</div></div><div class="fps">0 <small>FPS</small></div></div>'+
-   '<div class="device-frame"><div class="screen" id="screen-'+d.code+'"><div class="screen-hint">Waiting for screen preview<br>Open KinoRemo on the phone</div><div class="play-overlay">GESTURE PLAYBACK<br>CONTROL LOCKED</div></div></div>'+
+   '<div class="device-frame"><div class="screen" id="screen-'+d.code+'"><div class="screen-hint">Waiting for screen preview<br>Open KinoRemo on the phone</div><div class="play-overlay">GESTURE PLAYBACK<br>CONTROL LOCKED</div></div><button class="phone-hardware vol-up" data-action="vol_up" aria-label="Volume up"></button><button class="phone-hardware vol-down" data-action="vol_down" aria-label="Volume down"></button><button class="phone-hardware power-key" data-action="power" aria-label="Power"></button></div>'+
    '<div class="device-state"><span class="state-left"><i class="dot device-dot"></i><span>Phone code · '+d.code+'</span></span><span class="device-action-result"></span></div>'+
-   '<div class="control-grid"><button data-action="back">Back</button><button data-action="home">Home</button><button data-action="recents">Recent</button><button data-action="power">Power</button><button data-action="vol_down">Vol −</button><button data-action="vol_up">Vol +</button><button data-action="focus">Focus</button><button class="danger" data-action="remove">Remove</button></div>'+
+   '<div class="nav-bar"><button data-action="back">Back</button><button data-action="home">Home</button><button data-action="recents">Recent</button><button data-action="tools" aria-expanded="false">Tools ☰</button></div><div class="device-tools" hidden><div class="control-grid"><button data-action="back">Back</button><button data-action="home">Home</button><button data-action="recents">Recent</button><button data-action="power">Power</button><button data-action="vol_down">Vol −</button><button data-action="vol_up">Vol +</button><button data-action="focus">Focus</button><button class="danger" data-action="remove">Remove</button></div>'+
    '<div class="type-row"><input class="type-input" placeholder="Type into focused phone field"><button data-action="send-type">Send</button></div>'+
-   '<section class="tool-panel"><div class="tool-head"><span class="tool-title">Clipboard bridge</span><span class="tool-sub">Sync default ON</span></div><textarea class="clip-area" rows="2" placeholder="Text to send to phone"></textarea><div class="tool-actions"><button data-action="web-to-phone">Web → phone</button><button data-action="phone-to-web">Phone → web</button><button data-action="copy-phone">Copy phone text</button></div></section>'+
+   '<details class="tool-panel"><summary class="tool-title">Android details · live</summary><div class="device-details">Waiting for device telemetry…</div></details><section class="tool-panel"><div class="tool-head"><span class="tool-title">Clipboard bridge</span><span class="tool-sub">Sync default ON</span></div><textarea class="clip-area" rows="2" placeholder="Text to send to phone"></textarea><div class="tool-actions"><button data-action="web-to-phone">Copy to phone</button></div></section>'+
    '<section class="tool-panel"><div class="tool-head"><span class="tool-title">App manager</span><span class="tool-sub">Per device</span></div><div class="tool-actions"><button data-action="load-apps">Load installed apps</button></div><div class="app-list"><div class="app-empty">Load installed apps to manage this device.</div></div></section>'+
-   '<section class="tool-panel"><div class="tool-head"><span class="tool-title">Gesture studio</span><span class="tool-sub">Local · max 30 min</span></div><div class="record-row"><button data-action="record" class="primary">● Record</button><button data-action="save-record">Save</button><button data-action="play-record">Play</button><button data-action="stop-play" disabled>Stop</button><label class="loop-setting"><input type="checkbox" data-loop="'+d.code+'"> Loop</label></div><div class="record-status">No saved recording</div></section>';
+   '<section class="tool-panel"><div class="tool-head"><span class="tool-title">Gesture studio</span><span class="tool-sub">Local · max 30 min</span></div><div class="record-row"><button data-action="record" data-mode="1" class="primary">● Gesture 1</button><button data-action="record" data-mode="2">Gesture 2</button><button data-action="save-record">Save</button><button data-action="play-record">Play</button><button data-action="stop-play" disabled>Stop</button><label class="loop-setting"><input type="checkbox" data-loop="'+d.code+'"> Loop</label></div><div class="record-status">No saved recording</div></section></div>';
   $("farm").appendChild(card);
   const screen=card.querySelector(".screen");bindScreen(screen,d.code);
   card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{
    const action=b.dataset.action;
+   if(action==="tools"){const panel=card.querySelector(".device-tools");panel.hidden=!panel.hidden;b.setAttribute("aria-expanded",String(!panel.hidden));return}
    if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code)lockedCode=null;render();return}
    if(action==="focus"){lockedCode=lockedCode===d.code?null:d.code;safeSet("kinoremo_lock",lockedCode||"");render();return}
-   if(action==="record")return startRecording(d.code);
+   if(action==="record")return startRecording(d.code,Number(b.dataset.mode)||1);
    if(action==="save-record")return saveRecording(d.code);
    if(action==="play-record")return playRecording(d.code);
    if(action==="stop-play")return stopPlayback(d.code);
@@ -400,7 +406,7 @@ function render(){
    }
    if(action==="load-apps"){command(d.code,{action:"apps_list"},true);toast("Loading app list");return}
    if(action==="app_hide"||action==="app_unhide"||action==="app_uninstall")return;
-   command(d.code,{action},false);if(action!=="send-type")toast(action);
+   command(d.code,{action},false);if(["back","home","recents","notif"].includes(action))addRecordedEvent(d.code,{action});if(action!=="send-type")toast(action);
   }));
   renderRecordStatus(d.code);
  });
@@ -420,6 +426,7 @@ function addDevice(){
 $("addBtn").onclick=addDevice;$("addFocus").onclick=()=>{ $("sidebar").classList.add("open");$("codeInput").focus() };
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")addDevice()});
 $("quality").value=quality;$("qualityLabel").textContent=quality.toUpperCase();$("quality").onchange=e=>setQualityAll(e.target.value);
+const autoWake=safeGet("kinoremo_auto_wake")!=="false";$("autoWake").checked=autoWake;$("autoWake").onchange=e=>safeSet("kinoremo_auto_wake",String(e.target.checked));
 $("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
  autoRestore=e.target.checked;
  safeSet(AUTO_KEY,String(autoRestore));
@@ -433,6 +440,7 @@ document.querySelectorAll("[data-global]").forEach(b=>b.onclick=()=>devices.forE
 function updateConnection(){const online=navigator.onLine;$("connectionDot").classList.toggle("online",online);$("connectionText").textContent=online?"Cloud connection available":"Browser offline"}
 window.addEventListener("online",updateConnection);window.addEventListener("offline",updateConnection);updateConnection();
 renderClips();render();
+if(autoWake)setTimeout(()=>devices.forEach(d=>command(d.code,{action:"wake"},true)),700);
 setInterval(()=>{if(document.visibilityState==="visible")devices.forEach(d=>setViewer(d.code,true));},15000);
 setInterval(()=>{for(const code of recordings.keys())updateRecordStatus(code)},1000);
 onValue(ref(db,".info/connected"),s=>{const connected=!!s.val();if(connected){viewerRegistered.clear();devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible"))}$("connectionDot").classList.toggle("online",connected);$("connectionText").textContent=connected?"Firebase connected":"Connecting to Firebase"});
