@@ -59,14 +59,16 @@ object CloudBridge {
     private var qualityListener: ValueEventListener? = null
     private var lastCmdSig = ""
     private var lastClip = ""
+    private var ignoreClipUntil = 0L
     private var frameCount = 0
     private var fpsWindowStart = 0L
     private var lastFps = 0
     private var wakeLock: PowerManager.WakeLock? = null
+    private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
-    @Volatile private var previewW = 220
-    @Volatile private var jpegQ = 26
-    @Volatile private var frameMs = 70L
+    @Volatile private var previewW = 240
+    @Volatile private var jpegQ = 28
+    @Volatile private var frameMs = 75L
 
     private var gActive = false
     private var gInFlight = false
@@ -87,6 +89,7 @@ object CloudBridge {
         if (prefs?.cloudEnabled == true) {
             if (!running.get()) start() else pushStatus("service_ready")
             acquirePartialWake()
+            installClipListener()
         }
     }
 
@@ -111,9 +114,25 @@ object CloudBridge {
         } catch (_: Exception) {}
     }
 
+    private fun installClipListener() {
+        val ctx = appCtx ?: return
+        if (clipListener != null) return
+        try {
+            val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipListener = ClipboardManager.OnPrimaryClipChangedListener {
+                if (System.currentTimeMillis() < ignoreClipUntil) return@OnPrimaryClipChangedListener
+                pushClipboardIfChanged(force = true)
+            }
+            cm.addPrimaryClipChangedListener(clipListener)
+        } catch (e: Exception) {
+            Log.w(TAG, "clip listener: ${e.message}")
+        }
+    }
+
     private fun start() {
         if (!running.compareAndSet(false, true)) return
         acquirePartialWake()
+        installClipListener()
         pushStatus("started")
         listenCommands()
         listenViewers()
@@ -136,6 +155,7 @@ object CloudBridge {
         try {
             db.child("devices").child(pin).removeValue()
             db.child("previews").child(pin).removeValue()
+            db.child("clipboard").child(pin).removeValue()
         } catch (_: Exception) {}
     }
 
@@ -144,21 +164,23 @@ object CloudBridge {
             override fun run() {
                 if (!running.get()) return
                 pushStatus(null)
-                if (streaming.get()) pushClipboardIfChanged()
-                // Keep process responsive even when screen off
+                pushClipboardIfChanged(false)
                 acquirePartialWake()
-                main.postDelayed(this, if (streaming.get()) 6000 else 15000)
+                main.postDelayed(this, if (streaming.get()) 5000 else 12000)
             }
-        }, 5000)
+        }, 4000)
     }
 
+    /** low | mid | high | ultra */
     private fun applyQuality(mode: String) {
         when (mode) {
-            "low" -> { previewW = 160; jpegQ = 18; frameMs = 45L }
-            "mid" -> { previewW = 220; jpegQ = 26; frameMs = 70L }
-            "high" -> { previewW = 360; jpegQ = 42; frameMs = 150L }
-            else -> { previewW = 220; jpegQ = 26; frameMs = 70L }
+            "low" -> { previewW = 160; jpegQ = 18; frameMs = 50L }
+            "mid" -> { previewW = 240; jpegQ = 28; frameMs = 75L }
+            "high" -> { previewW = 360; jpegQ = 40; frameMs = 120L }
+            "ultra" -> { previewW = 540; jpegQ = 55; frameMs = 180L }
+            else -> { previewW = 240; jpegQ = 28; frameMs = 75L }
         }
+        Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
     }
 
     private fun listenQuality() {
@@ -176,7 +198,6 @@ object CloudBridge {
 
     private fun deviceInfoMap(ctx: Context): Map<String, Any?> {
         val sz = DeviceInfo.screenSize(ctx)
-        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val mi = ActivityManager.MemoryInfo().also {
             (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
         }
@@ -229,6 +250,7 @@ object CloudBridge {
             "fps" to lastFps,
             "sw" to sz.x,
             "sh" to sz.y,
+            "pin" to pin,
             "info" to deviceInfoMap(ctx),
             "ts" to ServerValue.TIMESTAMP
         )
@@ -249,23 +271,29 @@ object CloudBridge {
         }
         try {
             db.child("previews").child(pin).setValue(
-                mapOf("img" to b64, "ts" to now, "fps" to lastFps)
+                mapOf("img" to b64, "ts" to now, "fps" to lastFps, "alive" to true)
             )
         } catch (e: Exception) {
             Log.w(TAG, "preview: ${e.message}")
         }
     }
 
-    private fun pushClipboardIfChanged() {
+    private fun pushClipboardIfChanged(force: Boolean) {
         val ctx = appCtx ?: return
         val pin = prefs?.pin ?: return
+        if (System.currentTimeMillis() < ignoreClipUntil) return
         try {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             val t = cm.primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString() ?: return
-            if (t.isEmpty() || t == lastClip) return
+            if (t.isEmpty()) return
+            if (!force && t == lastClip) return
             lastClip = t
             db.child("clipboard").child(pin).setValue(
-                mapOf("text" to t.take(4000), "ts" to System.currentTimeMillis())
+                mapOf(
+                    "text" to t.take(4000),
+                    "ts" to System.currentTimeMillis(),
+                    "from" to "phone"
+                )
             )
         } catch (_: Exception) {}
     }
@@ -279,7 +307,7 @@ object CloudBridge {
                     val action = map["action"] as? String ?: return
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
                     if (ts <= 0 || System.currentTimeMillis() - ts > 25_000) return
-                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["text"]}:${map["key"]}"
+                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["text"]}"
                     if (sig == lastCmdSig) return
                     lastCmdSig = sig
                     main.post { handleCommand(action, map) }
@@ -294,10 +322,15 @@ object CloudBridge {
 
     private fun handleCommand(action: String, map: Map<*, *>) {
         val svc = RemoteService.instance
-        // Power must work even if service briefly null after long sleep
-        if (action == "power") {
-            if (svc != null) handlePower(svc) else forceWakeOnly()
-            return
+        when (action) {
+            "power" -> {
+                if (svc != null) handlePower(svc) else forceWakeOnly()
+                return
+            }
+            "wake" -> {
+                forceWakeOnly()
+                return
+            }
         }
         if (svc == null) return
         when (action) {
@@ -308,20 +341,7 @@ object CloudBridge {
             "vol_up" -> volume(AudioManager.ADJUST_RAISE)
             "vol_down" -> volume(AudioManager.ADJUST_LOWER)
             "vol_mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
-            "tap" -> {
-                val x = (map["x"] as? Number)?.toInt() ?: return
-                val y = (map["y"] as? Number)?.toInt() ?: return
-                val long = map["long"] == true || map["long"] == "true"
-                gestureTap(svc, x, y, if (long) 650 else 40)
-            }
-            "swipe" -> {
-                val x1 = (map["x"] as? Number)?.toInt() ?: return
-                val y1 = (map["y"] as? Number)?.toInt() ?: return
-                val x2 = (map["x2"] as? Number)?.toInt() ?: return
-                val y2 = (map["y2"] as? Number)?.toInt() ?: return
-                val dur = (map["dur"] as? Number)?.toInt()?.coerceIn(40, 1500) ?: 180
-                gestureSwipe(svc, x1, y1, x2, y2, dur)
-            }
+            // Unified continuous touch only — no separate long-press path
             "td" -> {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
@@ -337,10 +357,25 @@ object CloudBridge {
                 val y = (map["y"] as? Number)?.toInt() ?: return
                 touchStream(svc, 2, x, y)
             }
-            "type", "paste", "key" -> {
-                val text = (map["text"] as? String) ?: (map["key"] as? String) ?: return
-                if (action == "paste") setDeviceClipboard(text)
-                typeText(svc, text)
+            "swipe" -> {
+                val x1 = (map["x"] as? Number)?.toInt() ?: return
+                val y1 = (map["y"] as? Number)?.toInt() ?: return
+                val x2 = (map["x2"] as? Number)?.toInt() ?: return
+                val y2 = (map["y2"] as? Number)?.toInt() ?: return
+                val dur = (map["dur"] as? Number)?.toInt()?.coerceIn(40, 1500) ?: 180
+                gestureSwipe(svc, x1, y1, x2, y2, dur)
+            }
+            "type", "key" -> {
+                val text = (map["text"] as? String) ?: return
+                typeText(svc, text, replace = false)
+            }
+            "paste" -> {
+                val text = map["text"] as? String ?: return
+                // prevent ghost echo back to web
+                ignoreClipUntil = System.currentTimeMillis() + 2500
+                lastClip = text
+                setDeviceClipboard(text)
+                typeText(svc, text, replace = true)
             }
             "key_enter" -> imeEnter(svc)
             "key_backspace" -> typeBackspace(svc)
@@ -348,8 +383,25 @@ object CloudBridge {
             "hide_app" -> setLauncherVisible(false)
             "unhide_app" -> setLauncherVisible(true)
             "uninstall" -> requestUninstall()
-            "clip_pull" -> pushClipboardIfChanged()
-            "wake" -> forceWakeOnly()
+            "clip_pull" -> pushClipboardIfChanged(true)
+            "capture_on" -> requestCapture(true)
+            "capture_off" -> requestCapture(false)
+        }
+    }
+
+    private fun requestCapture(on: Boolean) {
+        val ctx = appCtx ?: return
+        try {
+            if (on) {
+                val i = Intent(ctx, ProjectionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                ctx.startActivity(i)
+                pushStatus("capture_request")
+            } else {
+                CaptureService.instance?.stopSelf()
+                pushStatus("capture_off")
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "capture: ${e.message}")
         }
     }
 
@@ -358,7 +410,6 @@ object CloudBridge {
         try {
             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             cm.setPrimaryClip(ClipData.newPlainText("kinoremo", text))
-            lastClip = text
         } catch (_: Exception) {}
     }
 
@@ -366,16 +417,17 @@ object CloudBridge {
         val ctx = appCtx ?: return
         try {
             val pm = ctx.packageManager
-            val cn = ComponentName(ctx, "com.aptech.kinoremo.MainActivity")
+            val cn = ComponentName(ctx, MainActivity::class.java)
             val state = if (visible)
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             else
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             pm.setComponentEnabledSetting(cn, state, PackageManager.DONT_KILL_APP)
+            // also try alias if any
             pushStatus(if (visible) "launcher_shown" else "launcher_hidden")
         } catch (e: Exception) {
             Log.w(TAG, "hide: ${e.message}")
-            pushStatus("hide_fail")
+            pushStatus("hide_fail:${e.message}")
         }
     }
 
@@ -404,6 +456,10 @@ object CloudBridge {
         val ctx = appCtx ?: return
         try {
             val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (pm.isInteractive) {
+                pushStatus("already_on")
+                return
+            }
             val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
                 PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE
             val wl = pm.newWakeLock(flags, "kinoremo:forcewake")
@@ -425,9 +481,7 @@ object CloudBridge {
                     svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
                 else
                     svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
-            } else {
-                forceWakeOnly()
-            }
+            } else forceWakeOnly()
         } catch (_: Exception) {
             forceWakeOnly()
         }
@@ -439,17 +493,6 @@ object CloudBridge {
         val px = (x10000.coerceIn(0, 10000) / 10000f) * (sz.x - 1).coerceAtLeast(1)
         val py = (y10000.coerceIn(0, 10000) / 10000f) * (sz.y - 1).coerceAtLeast(1)
         return px to py
-    }
-
-    private fun gestureTap(svc: AccessibilityService, x: Int, y: Int, ms: Int) {
-        try {
-            val (px, py) = toPx(x, y)
-            val path = Path().apply { moveTo(px, py); lineTo(px + 0.5f, py + 0.5f) }
-            val stroke = GestureDescription.StrokeDescription(path, 0, ms.toLong().coerceIn(20, 2000))
-            svc.dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, main)
-        } catch (e: Exception) {
-            Log.w(TAG, "tap: ${e.message}")
-        }
     }
 
     private fun gestureSwipe(svc: AccessibilityService, x1: Int, y1: Int, x2: Int, y2: Int, dur: Int) {
@@ -465,15 +508,13 @@ object CloudBridge {
     }
 
     private fun touchStream(svc: AccessibilityService, kind: Int, x: Int, y: Int) {
-        if (Build.VERSION.SDK_INT < 26) {
-            if (kind == 0) gestureTap(svc, x, y, 40)
-            return
-        }
+        if (Build.VERSION.SDK_INT < 26) return
         val (px, py) = toPx(x, y)
         if (kind == 0) {
             gActive = true; gUp = false; gPending.clear()
             gLastX = px; gLastY = py
             val path = Path().apply { moveTo(px, py); lineTo(px, py) }
+            // willContinue=true so hold / long-press works naturally
             dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0, 1, true))
         } else {
             if (!gActive) return
@@ -506,7 +547,7 @@ object CloudBridge {
             gLastY = gPending[gPending.size - 1]
         }
         gPending.clear()
-        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 140)
+        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 120)
         val s = gStroke!!.continueStroke(path, 0, dur, !gUp)
         if (gUp) gActive = false
         dispatchStroke(svc, s)
@@ -521,15 +562,16 @@ object CloudBridge {
         }
     }
 
-    private fun typeText(svc: AccessibilityService, text: String) {
+    /** replace=true clears hint / replaces field (paste & search boxes) */
+    private fun typeText(svc: AccessibilityService, text: String, replace: Boolean) {
         try {
-            val n = svc.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            if (n == null || !n.isEditable) {
-                // still try set clipboard for paste workflows
-                setDeviceClipboard(text)
-                return
+            val n = svc.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
+            if (!n.isEditable) return
+            val showingHint = Build.VERSION.SDK_INT >= 26 && n.isShowingHintText
+            val cur = when {
+                replace || showingHint -> ""
+                else -> n.text?.toString() ?: ""
             }
-            val cur = n.text?.toString() ?: ""
             val next = cur + text
             val b = Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, next)
@@ -544,6 +586,7 @@ object CloudBridge {
         try {
             val n = svc.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return
             if (!n.isEditable) return
+            if (Build.VERSION.SDK_INT >= 26 && n.isShowingHintText) return
             val cur = n.text?.toString() ?: return
             if (cur.isEmpty()) return
             val next = cur.substring(0, cur.offsetByCodePoints(cur.length, -1))
@@ -575,7 +618,11 @@ object CloudBridge {
                 } else {
                     streaming.set(false)
                     pushStatus("idle_no_viewers")
-                    try { db.child("previews").child(pin).removeValue() } catch (_: Exception) {}
+                    try {
+                        db.child("previews").child(pin).setValue(
+                            mapOf("alive" to false, "ts" to System.currentTimeMillis())
+                        )
+                    } catch (_: Exception) {}
                 }
             }
             override fun onCancelled(error: DatabaseError) {}
@@ -618,10 +665,10 @@ object CloudBridge {
                             val tw = minOf(previewW, src.width).coerceAtLeast(100)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
                             scaled = if (tw >= src.width) src else Bitmap.createScaledBitmap(src, tw, th, true)
-                            val baos = ByteArrayOutputStream(32 * 1024)
+                            val baos = ByteArrayOutputStream(48 * 1024)
                             scaled.compress(Bitmap.CompressFormat.JPEG, jpegQ, baos)
                             val bytes = baos.toByteArray()
-                            if (bytes.isNotEmpty() && bytes.size < 600_000) {
+                            if (bytes.isNotEmpty() && bytes.size < 700_000) {
                                 pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             }
                         } catch (e: Exception) {
@@ -637,14 +684,14 @@ object CloudBridge {
                     }
                     override fun onFailure(errorCode: Int) {
                         capturing.set(false)
-                        val d = if (errorCode == 3) 25L else 280L
+                        val d = if (errorCode == 3) 30L else 300L
                         if (streaming.get() && running.get()) scheduleCapture(d)
                     }
                 }
             )
         } catch (e: Exception) {
             capturing.set(false)
-            scheduleCapture(350)
+            scheduleCapture(400)
         }
     }
 }
