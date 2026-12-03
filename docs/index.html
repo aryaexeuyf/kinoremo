@@ -436,6 +436,7 @@ document.querySelectorAll("[data-global]").forEach(b=>b.onclick=()=>devices.forE
 function updateConnection(){const online=navigator.onLine;$("connectionDot").classList.toggle("online",online);$("connectionText").textContent=online?"Cloud connection available":"Browser offline"}
 window.addEventListener("online",updateConnection);window.addEventListener("offline",updateConnection);updateConnection();
 renderClips();render();
+if(autoWake)setTimeout(()=>devices.forEach(d=>command(d.code,{action:"wake"},true)),700);
 setInterval(()=>{if(document.visibilityState==="visible")devices.forEach(d=>setViewer(d.code,true));},15000);
 setInterval(()=>{for(const code of recordings.keys())updateRecordStatus(code)},1000);
 onValue(ref(db,".info/connected"),s=>{const connected=!!s.val();if(connected){viewerRegistered.clear();devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible"))}$("connectionDot").classList.toggle("online",connected);$("connectionText").textContent=connected?"Firebase connected":"Connecting to Firebase"});
