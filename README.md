@@ -59,6 +59,6 @@ KinoRemo contains modifications based on [vitRemote](https://github.com/vitvu/vi
 **by APTECH Dev**
 
 
-## Compatibility note
+## Transport compatibility note
 
-The dashboard keeps the ordered `commands/{phoneCode}/queue` stream for current APK builds and also updates the legacy `commands/{phoneCode}` command value without replacing the queue. This keeps older installed APK builds compatible with basic navigation and pointer gestures while users update the app.
+Current builds use `commandQueue/{phoneCode}` for ordered navigation/tool commands and `touch/{phoneCode}` as a replace-in-place live pointer state. The dashboard also updates the legacy `commands/{phoneCode}` value for older APKs' basic command compatibility. Live touch through the dedicated `touch` path requires the matching current Android APK.
