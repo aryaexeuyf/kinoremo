@@ -121,7 +121,8 @@ document.addEventListener("keydown",e=>{
  if(e.key==="Backspace"){e.preventDefault();command(code,{action:"key_backspace"});return}
  if(e.key==="Enter"){e.preventDefault();command(code,{action:"key_enter"});return}
  if(e.key.length===1){e.preventDefault();command(code,{action:"type",text:e.key})}
-});\ndocument.addEventListener("visibilitychange",()=>devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible")));
+});
+document.addEventListener("visibilitychange",()=>devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible")));
 window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
 
 function command(code,payload,system=false){
@@ -382,7 +383,8 @@ function render(){
   const screen=card.querySelector(".screen");bindScreen(screen,d.code);
   card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{
    const action=b.dataset.action;
-   if(action==="tools"){const panel=card.querySelector(".device-tools");panel.hidden=!panel.hidden;b.setAttribute("aria-expanded",String(!panel.hidden));return}\n   if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code)lockedCode=null;render();return}
+   if(action==="tools"){const panel=card.querySelector(".device-tools");panel.hidden=!panel.hidden;b.setAttribute("aria-expanded",String(!panel.hidden));return}
+   if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code)lockedCode=null;render();return}
    if(action==="focus"){lockedCode=lockedCode===d.code?null:d.code;safeSet("kinoremo_lock",lockedCode||"");render();return}
    if(action==="record")return startRecording(d.code,Number(b.dataset.mode)||1);
    if(action==="save-record")return saveRecording(d.code);
@@ -423,7 +425,8 @@ function addDevice(){
 $("addBtn").onclick=addDevice;$("addFocus").onclick=()=>{ $("sidebar").classList.add("open");$("codeInput").focus() };
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")addDevice()});
 $("quality").value=quality;$("qualityLabel").textContent=quality.toUpperCase();$("quality").onchange=e=>setQualityAll(e.target.value);
-const autoWake=safeGet("kinoremo_auto_wake")!=="false";$("autoWake").checked=autoWake;$("autoWake").onchange=e=>safeSet("kinoremo_auto_wake",String(e.target.checked));\n$("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
+const autoWake=safeGet("kinoremo_auto_wake")!=="false";$("autoWake").checked=autoWake;$("autoWake").onchange=e=>safeSet("kinoremo_auto_wake",String(e.target.checked));
+$("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
  autoRestore=e.target.checked;
  safeSet(AUTO_KEY,String(autoRestore));
  if(autoRestore&&!devices.length){devices=loadSavedDevices();render()}
