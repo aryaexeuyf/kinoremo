@@ -434,7 +434,6 @@ object CloudBridge {
             "vol_up" -> volume(AudioManager.ADJUST_RAISE)
             "vol_down" -> volume(AudioManager.ADJUST_LOWER)
             "vol_mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
-            "stroke" -> dispatchRecordedStroke(svc, map)
             "tap" -> {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
@@ -492,48 +491,6 @@ object CloudBridge {
      * One Firebase command represents one complete finger stroke. This avoids
      * racing independent down/move/up writes through RTDB while preserving holds.
      */
-    private fun dispatchRecordedStroke(svc: AccessibilityService, map: Map<*, *>) {
-        try {
-            val raw = map["points"] as? List<*> ?: return
-            val points = raw.take(240).mapNotNull { item ->
-                val pair = item as? List<*> ?: return@mapNotNull null
-                val x = (pair.getOrNull(0) as? Number)?.toInt() ?: return@mapNotNull null
-                val y = (pair.getOrNull(1) as? Number)?.toInt() ?: return@mapNotNull null
-                toPx(x, y)
-            }
-            if (points.isEmpty()) return
-            val path = Path().apply {
-                moveTo(points.first().first, points.first().second)
-                points.drop(1).forEach { lineTo(it.first, it.second) }
-                if (points.size == 1) lineTo(points.first().first + 0.1f, points.first().second + 0.1f)
-            }
-            val duration = ((map["dur"] as? Number)?.toLong() ?: 80L).coerceIn(1L, 60_000L)
-            val id = map["commandId"] as? String
-            val accepted = svc.dispatchGesture(
-                GestureDescription.Builder().addStroke(
-                    GestureDescription.StrokeDescription(path, 0L, duration)
-                ).build(),
-                object : AccessibilityService.GestureResultCallback() {
-                    override fun onCompleted(gestureDescription: GestureDescription?) {
-                        id?.let { publishCommandAck("stroke", it, "Stroke completed") }
-                    }
-                    override fun onCancelled(gestureDescription: GestureDescription?) {
-                        publishActionResult("Touch stroke cancelled by Android")
-                        id?.let { publishCommandAck("stroke", it, "Stroke cancelled") }
-                    }
-                },
-                main
-            )
-            if (!accepted) {
-                publishActionResult("Android refused touch stroke")
-                id?.let { publishCommandAck("stroke", it, "Android refused stroke") }
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "stroke: ${e.message}")
-            publishActionResult("Touch stroke failed: ${e.message}")
-        }
-    }
-
     private fun publishActionResult(message: String) {
         val pin = prefs?.pin ?: return
         db.child("devices").child(pin).updateChildren(
@@ -823,11 +780,15 @@ object CloudBridge {
     private val gCallback = object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(gestureDescription: GestureDescription?) {
             gInFlight = false
-            val svc = RemoteService.instance ?: return
+            val svc = RemoteService.instance
+            if (svc == null) {
+                resetTouchStream()
+                return
+            }
             pump(svc)
         }
         override fun onCancelled(gestureDescription: GestureDescription?) {
-            gInFlight = false; gActive = false
+            resetTouchStream()
         }
     }
 
@@ -844,8 +805,12 @@ object CloudBridge {
             gLastY = gPending[gPending.size - 1]
         }
         gPending.clear()
-        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 180)
-        val s = gStroke!!.continueStroke(path, 0, dur, !gUp)
+        val currentStroke = gStroke ?: run {
+            resetTouchStream()
+            return
+        }
+        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 200)
+        val s = currentStroke.continueStroke(path, 0, dur, !gUp)
         if (gUp) gActive = false
         dispatchStroke(svc, s)
     }
@@ -855,8 +820,16 @@ object CloudBridge {
         gInFlight = true
         gSegAt = SystemClock.uptimeMillis()
         if (!svc.dispatchGesture(GestureDescription.Builder().addStroke(s).build(), gCallback, main)) {
-            gInFlight = false; gActive = false
+            resetTouchStream()
         }
+    }
+
+    private fun resetTouchStream() {
+        gActive = false
+        gInFlight = false
+        gUp = false
+        gPending.clear()
+        gStroke = null
     }
 
     private fun typeText(svc: AccessibilityService, text: String) {
