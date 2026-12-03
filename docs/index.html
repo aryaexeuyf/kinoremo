@@ -152,7 +152,7 @@ function command(code,payload,system=false){
  return true;
 }
 function touchCommand(code,action,x,y){
- if(!["td","tm","tu"].includes(action)||isPlaying(code))return false;
+ if(!["td","tm","tu"].includes(action)||(isPlaying(code)&&action!=="tu"))return false;
  let targets=[code];
  if($("broadcastLock").checked&&lockedCode)targets=devices.map(d=>d.code);
  [...new Set(targets)].forEach(target=>{
@@ -318,9 +318,9 @@ function renderRecordStatus(code){
 }
 function stopPlayback(code){
  const p=playbacks.get(code);if(!p)return;
- p.timers.forEach(clearTimeout);playbacks.delete(code);
- const last=p.events[p.events.length-1];
- 
+ p.timers.forEach(clearTimeout);
+ if(p.touchActive)command(code,{action:"tu",x:p.touchActive.x,y:p.touchActive.y},true);
+ playbacks.delete(code);
  updatePlaybackUi(code);toast("Playback stopped");
 }
 function playRecording(code){
@@ -344,7 +344,7 @@ function playRecording(code){
      schedule(()=>{if(p.loop){p.timers=[];runCycle()}else{playbacks.delete(code);updatePlaybackUi(code);toast("Playback selesai")}},400);return;
     }
     const ev=data.events[index++],delay=Math.max(0,ev[0]-previousAt);previousAt=ev[0];
-    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7],points:ev[8]||undefined},true);next()},delay);
+    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7],points:ev[8]||undefined},true);if(ev[1]==="td"||ev[1]==="tm")p.touchActive={x:ev[2],y:ev[3]};else if(ev[1]==="tu")p.touchActive=null;next()},delay);
    };
    next();
   },p.mode===1?420:0);
