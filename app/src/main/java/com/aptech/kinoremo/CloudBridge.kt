@@ -84,8 +84,8 @@ object CloudBridge {
     private var gLastX = 0f
     private var gLastY = 0f
     private var gSegAt = 0L
-    // Stroke continuation start times are relative to the original gesture timeline.
-    private var gStrokeStartMs = 0L
+    // A new pointer-down can arrive while the previous finger-up callback is pending.
+    private var gDeferredDown: Pair<Int, Int>? = null
     private val gPending = ArrayList<Float>()
     private var gStroke: GestureDescription.StrokeDescription? = null
 
@@ -124,6 +124,8 @@ object CloudBridge {
     private fun stop() {
         if (!running.compareAndSet(true, false)) return
         streaming.set(false)
+        resetTouch()
+        gDeferredDown = null
         val pin = prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commandQueue").child(pin).removeEventListener(it) }
@@ -833,28 +835,19 @@ object CloudBridge {
         }
         val (px, py) = toPx(x, y)
         if (kind == 0) {
-            // A new down starts a fresh Accessibility stroke timeline.
             if (gInFlight) {
-                Log.w(TAG, "ignoring touch-down while previous stroke is still completing")
+                // Do not lose a fresh tap that starts immediately after the prior UP.
+                // The next down is started as soon as Android completes that final segment.
+                if (!gActive) gDeferredDown = x to y
                 return
             }
-            gActive = true
-            gUp = false
-            gPending.clear()
-            gStroke = null
-            gStrokeStartMs = 0L
-            gLastX = px
-            gLastY = py
-            gSegAt = SystemClock.uptimeMillis()
-            val path = Path().apply { moveTo(px, py); lineTo(px + 0.1f, py + 0.1f) }
-            dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0L, 16L, true))
+            beginTouch(svc, px, py)
         } else {
             if (!gActive) return
-            // Keep only the newest point while Android is processing a segment.
-            // This bounds latency instead of replaying a stale backlog of move events.
+            // Only retain the newest move while Android is completing a segment.
             if (gPending.size >= 2) {
-                gPending[gPending.size - 2] = px
-                gPending[gPending.size - 1] = py
+                gPending[0] = px
+                gPending[1] = py
             } else {
                 gPending.add(px)
                 gPending.add(py)
@@ -864,15 +857,37 @@ object CloudBridge {
         }
     }
 
+    private fun beginTouch(svc: AccessibilityService, px: Float, py: Float) {
+        gActive = true
+        gUp = false
+        gPending.clear()
+        gStroke = null
+        gLastX = px
+        gLastY = py
+        gSegAt = SystemClock.uptimeMillis()
+        val path = Path().apply { moveTo(px, py); lineTo(px + 0.1f, py + 0.1f) }
+        dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0L, 16L, true))
+    }
+
     private val gCallback = object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(gestureDescription: GestureDescription?) {
             gInFlight = false
-            val svc = RemoteService.instance ?: return
+            val svc = RemoteService.instance
+            if (svc == null) {
+                resetTouch()
+                return
+            }
             if (gActive || gUp) {
                 pump(svc)
             } else {
                 gStroke = null
                 gPending.clear()
+                val next = gDeferredDown
+                gDeferredDown = null
+                if (next != null) {
+                    val (px, py) = toPx(next.first, next.second)
+                    beginTouch(svc, px, py)
+                }
             }
         }
 
@@ -883,7 +898,13 @@ object CloudBridge {
             gUp = false
             gStroke = null
             gPending.clear()
-            gStrokeStartMs = 0L
+            val next = gDeferredDown
+            gDeferredDown = null
+            val svc = RemoteService.instance
+            if (next != null && svc != null) {
+                val (px, py) = toPx(next.first, next.second)
+                beginTouch(svc, px, py)
+            }
         }
     }
 
@@ -899,27 +920,25 @@ object CloudBridge {
         }
         gPending.clear()
 
-        // continueStroke() expects startTime relative to the original gesture,
-        // not zero for every segment. Resetting it to zero can cancel the stroke.
-        val elapsed = (SystemClock.uptimeMillis() - gSegAt).coerceIn(16L, 120L)
-        val startAt = gStrokeStartMs
+        // Each continueStroke is dispatched as a new GestureDescription, so its
+        // start time is relative to that new gesture and must begin at zero.
+        val duration = (SystemClock.uptimeMillis() - gSegAt).coerceIn(16L, 120L)
         val keepGoing = !gUp
         val stroke = try {
-            gStroke?.continueStroke(path, startAt, elapsed, keepGoing)
+            gStroke?.continueStroke(path, 0L, duration, keepGoing)
                 ?: run {
-                    gActive = false
-                    gUp = false
+                    resetTouch()
                     return
                 }
         } catch (error: IllegalArgumentException) {
             Log.w(TAG, "cannot continue touch stroke: ${error.message}")
-            gActive = false
-            gUp = false
-            gStroke = null
-            gPending.clear()
+            resetTouch()
+            return
+        } catch (error: IllegalStateException) {
+            Log.w(TAG, "touch stroke is no longer continuable: ${error.message}")
+            resetTouch()
             return
         }
-        gStrokeStartMs += elapsed
         if (gUp) {
             gActive = false
             gUp = false
@@ -944,12 +963,21 @@ object CloudBridge {
         if (!accepted) {
             Log.w(TAG, "Android rejected continuous touch segment")
             gInFlight = false
-            gActive = false
-            gUp = false
-            gStroke = null
-            gPending.clear()
-            gStrokeStartMs = 0L
+            val next = gDeferredDown
+            resetTouch()
+            if (next != null) {
+                val (px, py) = toPx(next.first, next.second)
+                beginTouch(svc, px, py)
+            }
         }
+    }
+
+    private fun resetTouch() {
+        gActive = false
+        gInFlight = false
+        gUp = false
+        gStroke = null
+        gPending.clear()
     }
 
     private fun typeText(svc: AccessibilityService, text: String) {
