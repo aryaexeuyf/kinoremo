@@ -63,7 +63,7 @@ const app=initializeApp(firebaseConfig), db=getDatabase(app);
 const KEY="kinoremo_farm_v2", CLIP_KEY="kinoremo_clip_v1", AUTO_KEY="kinoremo_auto_restore";
 const RECORD_PREFIX="kinoremo_gesture_v1_", MAX_RECORD_MS=30*60*1000, MAX_EVENTS=36000;
 const viewerId="web_"+Math.random().toString(36).slice(2,10);
-let commandSequence=0;
+let commandSequence=0,keyboardTargetCode=null;
 const $=id=>document.getElementById(id);
 const safeGet=key=>{try{return localStorage.getItem(key)}catch{return null}};
 const safeSet=(key,value)=>{try{localStorage.setItem(key,value);return true}catch(error){console.warn("KinoRemo storage:",error);return false}};
@@ -114,7 +114,14 @@ function setViewer(code,on){
  if(on){set(r,{ts:serverTimestamp()});if(!viewerRegistered.has(code)){onDisconnect(r).remove();viewerRegistered.add(code)}}
  else remove(r).catch(()=>{});
 }
-document.addEventListener("visibilitychange",()=>devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible")));
+document.addEventListener("keydown",e=>{
+ if(!keyboardTargetCode||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.target instanceof HTMLElement&&e.target.matches("input,textarea,select,[contenteditable=true]"))return;
+ const code=keyboardTargetCode;
+ if(e.key==="Backspace"){e.preventDefault();command(code,{action:"key_backspace"});return}
+ if(e.key==="Enter"){e.preventDefault();command(code,{action:"key_enter"});return}
+ if(e.key.length===1){e.preventDefault();command(code,{action:"type",text:e.key})}
+});\ndocument.addEventListener("visibilitychange",()=>devices.forEach(d=>setViewer(d.code,document.visibilityState==="visible")));
 window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
 
 function command(code,payload,system=false){
@@ -178,7 +185,7 @@ function bindScreen(screen,code){
   if(isPlaying(code)||active||e.isPrimary===false||(e.pointerType==="mouse"&&e.button!==0))return;
   const box=visibleScreenRect(screen);
   if(e.clientX<box.left||e.clientX>box.left+box.width||e.clientY<box.top||e.clientY>box.top+box.height)return;
-  e.preventDefault();const [x,y]=pointInScreen(screen,e);
+  e.preventDefault();keyboardTargetCode=code;const [x,y]=pointInScreen(screen,e);
   active={pointerId:e.pointerId,started:performance.now(),points:[[x,y]],lastClientX:e.clientX,lastClientY:e.clientY};
   try{screen.setPointerCapture(e.pointerId)}catch{}
  });
