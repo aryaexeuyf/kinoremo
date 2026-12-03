@@ -326,7 +326,7 @@ object CloudBridge {
                 val map = snap.value as? Map<*, *>
                 val action = map?.get("action") as? String
                 val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (map == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) {
+                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) {
                     snap.ref.removeValue()
                     return
                 }
