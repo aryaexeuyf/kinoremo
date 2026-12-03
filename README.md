@@ -44,7 +44,7 @@ Firebase Realtime Database is used for presence, commands, quality preferences a
 
 - `/devices/{phoneCode}`
 - `/commandQueue/{phoneCode}/{pushId}`
-- `/touch/{phoneCode}` (latest pointer phase for live touch)
+- `/touchQueue/{phoneCode}/{pushId}` (ordered pointer phases for live touch)
 - `/commands/{phoneCode}` (legacy command compatibility)
 - `/viewers/{phoneCode}/{viewerId}`
 - `/quality/{phoneCode}`
@@ -61,4 +61,4 @@ KinoRemo contains modifications based on [vitRemote](https://github.com/vitvu/vi
 
 ## Transport compatibility note
 
-Current builds use `commandQueue/{phoneCode}` for ordered navigation/tool commands and `touchQueue/{phoneCode}/{pushId}` as a replace-in-place live pointer state. The dashboard also updates the legacy `commands/{phoneCode}` value for older APKs' basic command compatibility. Live touch through the dedicated `touch` path requires the matching current Android APK.
+Current builds use `commandQueue/{phoneCode}` for ordered navigation/tool commands and `touchQueue/{phoneCode}/{pushId}` as an ordered child queue for live pointer phases. The dashboard also updates the legacy `commands/{phoneCode}` value for older APKs' basic command compatibility. Live touch through the dedicated `touchQueue` path requires the matching current Android APK.
