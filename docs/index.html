@@ -212,7 +212,7 @@ function bindScreen(screen,code){
 }
 function updatePlaybackUi(code){
  const card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
- card.classList.toggle("is-playing",isPlaying(code));
+ card.classList.toggle("is-playing",isPlaying(code));if(!isPlaying(code))card.classList.remove("play-view-clear");
  const stop=card.querySelector('[data-action="stop-play"]');if(stop)stop.disabled=!isPlaying(code);
  const blocked=card.querySelectorAll(".control-grid button,.type-row button,.record-row button:not([data-action='stop-play'])");
  blocked.forEach(b=>{b.disabled=isPlaying(code)&&b.dataset.action!=="stop-play"});
@@ -267,7 +267,7 @@ function playRecording(code){
  if(recordings.has(code))stopRecording(code);
  if(isPlaying(code))return stopPlayback(code);
  const p={events:data.events,mode:data.mode||1,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
- playbacks.set(code,p);updatePlaybackUi(code);
+ playbacks.set(code,p);updatePlaybackUi(code);const playCard=document.querySelector(".phone-card[data-code=\\""+code+"\\"]");if(playCard){playCard.classList.remove("play-view-clear");const clearTimer=setTimeout(()=>{if(isPlaying(code))playCard.classList.add("play-view-clear")},10000);p.timers.push(clearTimer)}
  const schedule=(fn,delay)=>{const id=setTimeout(fn,Math.max(0,delay));p.timers.push(id)};
  const runCycle=()=>{
   if(!isPlaying(code)||playbacks.get(code)!==p)return;
@@ -414,7 +414,7 @@ function addDevice(){
 $("addBtn").onclick=addDevice;$("addFocus").onclick=()=>{ $("sidebar").classList.add("open");$("codeInput").focus() };
 $("codeInput").addEventListener("keydown",e=>{if(e.key==="Enter")addDevice()});
 $("quality").value=quality;$("qualityLabel").textContent=quality.toUpperCase();$("quality").onchange=e=>setQualityAll(e.target.value);
-$("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
+const autoWake=safeGet("kinoremo_auto_wake")!=="false";$("autoWake").checked=autoWake;$("autoWake").onchange=e=>safeSet("kinoremo_auto_wake",String(e.target.checked));\n$("autoRestore").checked=autoRestore;$("autoRestore").onchange=e=>{
  autoRestore=e.target.checked;
  safeSet(AUTO_KEY,String(autoRestore));
  if(autoRestore&&!devices.length){devices=loadSavedDevices();render()}
