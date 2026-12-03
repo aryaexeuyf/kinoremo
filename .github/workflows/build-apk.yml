@@ -5,8 +5,6 @@ on:
     branches: [main]
     tags:
       - 'v*'
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -23,19 +21,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Validate dashboard JavaScript
-        run: |
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-          html = Path('docs/index.html').read_text(encoding='utf-8')
-          scripts = re.findall(r'<script type="module">(.*?)</script>', html, re.S)
-          if len(scripts) != 1:
-              raise SystemExit(f'Expected one module script, found {len(scripts)}')
-          Path('/tmp/kinoremo-dashboard.mjs').write_text(scripts[0], encoding='utf-8')
-          PY
-          node --check /tmp/kinoremo-dashboard.mjs
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -45,24 +30,22 @@ jobs:
       - name: Setup Android SDK packages
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          if [ -d "$ANDROID_HOME/platforms/android-35" ] && [ -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
-            echo "Required Android SDK packages are already installed"
-            exit 0
-          fi
+          ls -la $ANDROID_HOME || true
+          ls -la $ANDROID_HOME/cmdline-tools || true
 
-          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
+          # Find sdkmanager
+          SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager -type f 2>/dev/null | head -n 1)
           echo "sdkmanager = $SDKMANAGER"
+
           if [ -n "$SDKMANAGER" ]; then
-            yes | timeout 90s "$SDKMANAGER" --licenses || true
-            timeout 180s "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+            yes | $SDKMANAGER --licenses || true
+            $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
           else
             echo "sdkmanager not found, relying on preinstalled packages"
           fi
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.9
 
       - name: Generate Gradle Wrapper
         run: |

@@ -12,8 +12,8 @@ android {
         applicationId = "com.aptech.kinoremo"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 1
+        versionName = "1.0.0"
     }
 
     buildTypes {
