@@ -900,8 +900,9 @@ object CloudBridge {
             } else {
                 gStroke = null
                 gPending.clear()
-                drainDeferredTouch(svc)
             }
+            // If the current stroke is idle between segments, feed queued events now.
+            drainDeferredTouch(svc)
         }
 
         override fun onCancelled(gestureDescription: GestureDescription?) {
