@@ -61,6 +61,7 @@ object CloudBridge {
     private var cmdListener: ChildEventListener? = null
     private var touchListener: ChildEventListener? = null
     private val processedCommandIds = LinkedHashSet<String>()
+    @Volatile private var boundPin: String? = null
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
@@ -114,11 +115,24 @@ object CloudBridge {
     }
 
     fun forceUpdatePresence() {
-        if (running.get()) pushStatus(null)
+        if (!running.get()) return
+        if (prefs?.pin != boundPin) {
+            // A regenerated Phone Code changes every Firebase path. Rebind all listeners
+            // instead of leaving the bridge subscribed to the previous code forever.
+            stop()
+            if (prefs?.cloudEnabled == true) start()
+        } else {
+            pushStatus(null)
+        }
     }
 
     private fun start() {
         if (!running.compareAndSet(false, true)) return
+        boundPin = prefs?.pin
+        if (boundPin == null) {
+            running.set(false)
+            return
+        }
         Log.i(TAG, "start")
         pushStatus("started")
         listenCommands()
@@ -135,7 +149,7 @@ object CloudBridge {
         resetTouch()
         gDeferredTouch.clear()
         touchWaitReported = false
-        val pin = prefs?.pin ?: return
+        val pin = boundPin ?: prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commandQueue").child(pin).removeEventListener(it) }
             touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
@@ -150,6 +164,7 @@ object CloudBridge {
         viewersListener = null
         qualityListener = null
         clipboardListener = null
+        boundPin = null
         try {
             db.child("devices").child(pin).removeValue()
             db.child("previews").child(pin).removeValue()
