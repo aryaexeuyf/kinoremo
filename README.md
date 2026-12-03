@@ -61,4 +61,4 @@ KinoRemo contains modifications based on [vitRemote](https://github.com/vitvu/vi
 
 ## Transport compatibility note
 
-Current builds use `commandQueue/{phoneCode}` for ordered navigation/tool commands and `touch/{phoneCode}` as a replace-in-place live pointer state. The dashboard also updates the legacy `commands/{phoneCode}` value for older APKs' basic command compatibility. Live touch through the dedicated `touch` path requires the matching current Android APK.
+Current builds use `commandQueue/{phoneCode}` for ordered navigation/tool commands and `touchQueue/{phoneCode}/{pushId}` as a replace-in-place live pointer state. The dashboard also updates the legacy `commands/{phoneCode}` value for older APKs' basic command compatibility. Live touch through the dedicated `touch` path requires the matching current Android APK.
