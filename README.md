@@ -43,7 +43,9 @@ A GitHub Actions workflow builds the APK and runs a JavaScript syntax check for 
 Firebase Realtime Database is used for presence, commands, quality preferences and preview frames. Relevant paths:
 
 - `/devices/{phoneCode}`
-- `/commands/{phoneCode}/queue/{pushId}`
+- `/commandQueue/{phoneCode}/{pushId}`
+- `/touch/{phoneCode}` (latest pointer phase for live touch)
+- `/commands/{phoneCode}` (legacy command compatibility)
 - `/viewers/{phoneCode}/{viewerId}`
 - `/quality/{phoneCode}`
 - `/previews/{phoneCode}`
