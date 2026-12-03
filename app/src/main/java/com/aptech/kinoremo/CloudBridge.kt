@@ -60,8 +60,6 @@ object CloudBridge {
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ChildEventListener? = null
     private var touchListener: ChildEventListener? = null
-    @Volatile private var touchListenerPrimed = false
-    @Volatile private var lastTouchCommandKey: String? = null
     private val processedCommandIds = LinkedHashSet<String>()
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
@@ -135,8 +133,6 @@ object CloudBridge {
         } catch (_: Exception) {}
         cmdListener = null
         touchListener = null
-        touchListenerPrimed = false
-        lastTouchCommandKey = null
         synchronized(processedCommandIds) { processedCommandIds.clear() }
         viewersListener = null
         qualityListener = null
@@ -316,8 +312,8 @@ object CloudBridge {
     }
 
     /**
-     * Touch is a live pointer state, not a durable command. Each update replaces
-     * one small value; down/move/up are delivered without creating queue children.
+     * Touch uses a dedicated short-lived child queue. Push-key ordering preserves
+     * down/move/up, and each item is removed as soon as it reaches the main thread.
      */
     private fun listenTouchStream() {
         val pin = prefs?.pin ?: return
