@@ -267,11 +267,13 @@ function playRecording(code){
  if(recordings.has(code))stopRecording(code);
  if(isPlaying(code))return stopPlayback(code);
  const p={events:data.events,mode:data.mode||1,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
- playbacks.set(code,p);updatePlaybackUi(code);const playCard=document.querySelector(".phone-card[data-code=\\""+code+"\\"]");if(playCard){playCard.classList.remove("play-view-clear");const clearTimer=setTimeout(()=>{if(isPlaying(code))playCard.classList.add("play-view-clear")},10000);p.timers.push(clearTimer)}
+ playbacks.set(code,p);updatePlaybackUi(code);
+ const playCard=[...document.querySelectorAll(".phone-card")].find(card=>card.dataset.code===code);
+ if(playCard){playCard.classList.remove("play-view-clear");const clearTimer=setTimeout(()=>{if(isPlaying(code))playCard.classList.add("play-view-clear")},10000);p.timers.push(clearTimer)}
  const schedule=(fn,delay)=>{const id=setTimeout(fn,Math.max(0,delay));p.timers.push(id)};
  const runCycle=()=>{
   if(!isPlaying(code)||playbacks.get(code)!==p)return;
-  command(code,{action:"home"},true);
+  if(p.mode===1){command(code,{action:"home"},true);schedule(()=>command(code,{action:"home"},true),180)}
   schedule(()=>{
    if(!isPlaying(code)||playbacks.get(code)!==p)return;
    let index=0,previousAt=0;
