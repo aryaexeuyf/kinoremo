@@ -60,6 +60,7 @@ object CloudBridge {
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ChildEventListener? = null
     private var touchListener: ChildEventListener? = null
+    private val processedTouchIds = LinkedHashSet<String>()
     private val processedCommandIds = LinkedHashSet<String>()
     @Volatile private var boundPin: String? = null
     private var viewersListener: ValueEventListener? = null
@@ -161,6 +162,7 @@ object CloudBridge {
         cmdListener = null
         touchListener = null
         synchronized(processedCommandIds) { processedCommandIds.clear() }
+        synchronized(processedTouchIds) { processedTouchIds.clear() }
         viewersListener = null
         qualityListener = null
         clipboardListener = null
@@ -345,63 +347,60 @@ object CloudBridge {
      * Touch uses a dedicated short-lived child queue. Push-key ordering preserves
      * down/move/up, and each item is removed as soon as it reaches the main thread.
      */
+    /**
+     * Touch uses one replaceable child per browser session. Unlike push()+delete,
+     * this keeps Firebase's touch path bounded and removes one round-trip per move.
+     * Down/move/up are still distinct value changes and are consumed in callback order.
+     */
     private fun listenTouchStream() {
         val pin = prefs?.pin ?: return
         touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
         touchListener = object : ChildEventListener {
-            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
-                val map = snap.value as? Map<*, *>
-                val action = map?.get("action") as? String
-                val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshTouch(ts)) {
-                    snap.ref.removeValue()
-                    return
-                }
-                val x = (map["x"] as? Number)?.toInt()
-                val y = (map["y"] as? Number)?.toInt()
-                if (x == null || y == null) {
-                    snap.ref.removeValue()
-                    return
-                }
-                val kind = when (action) {
-                    "td" -> 0
-                    "tm" -> 1
-                    "tu" -> 2
-                    else -> {
-                        snap.ref.removeValue()
-                        return
-                    }
-                }
-                // ChildEventListener preserves push-key order, so down/move/up
-                // cannot be collapsed into a single last-value snapshot.
-                main.post {
-                    if (!running.get()) {
-                        snap.ref.removeValue()
-                        return@post
-                    }
-                    val svc = RemoteService.instance
-                    if (svc == null) {
-                        // Keep only fresh events; onServiceReady() reattaches the listener.
-                        if (!touchWaitReported) {
-                            touchWaitReported = true
-                            publishCommandStatus("touch", "Waiting for Accessibility service; recent touch events retained")
-                        }
-                        return@post
-                    }
-                    touchStream(svc, kind, x, y)
-                    snap.ref.removeValue()
-                }
-            }
-
-            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) = receiveTouchSnapshot(snap)
+            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) = receiveTouchSnapshot(snap)
             override fun onChildRemoved(snap: DataSnapshot) {}
             override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) {
-                Log.w(TAG, "touch queue cancelled: " + error.message)
-                publishCommandStatus("touch", "Firebase touch queue cancelled: " + error.message)
+                Log.w(TAG, "touch transport cancelled: " + error.message)
+                publishCommandStatus("touch", "Firebase touch transport cancelled: " + error.message)
             }
         }
         db.child("touchQueue").child(pin).addChildEventListener(touchListener!!)
+    }
+
+    private fun receiveTouchSnapshot(snap: DataSnapshot) {
+        val map = snap.value as? Map<*, *> ?: return
+        val action = map["action"] as? String ?: return
+        val ts = (map["ts"] as? Number)?.toLong() ?: 0L
+        val identity = (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
+            ?: snap.key + "|" + ts + "|" + action
+        if (action !in setOf("td", "tm", "tu") || !isFreshTouch(ts)) return
+        val x = (map["x"] as? Number)?.toInt() ?: return
+        val y = (map["y"] as? Number)?.toInt() ?: return
+        val kind = when (action) { "td" -> 0; "tm" -> 1; "tu" -> 2; else -> return }
+        val first = synchronized(processedTouchIds) {
+            if (!processedTouchIds.add(identity)) false
+            else {
+                while (processedTouchIds.size > 1024) {
+                    val iterator = processedTouchIds.iterator()
+                    if (iterator.hasNext()) { iterator.next(); iterator.remove() } else break
+                }
+                true
+            }
+        }
+        if (!first) return
+        main.post {
+            if (!running.get()) return@post
+            val svc = RemoteService.instance
+            if (svc == null) {
+                if (!touchWaitReported) {
+                    touchWaitReported = true
+                    publishCommandStatus("touch", "Waiting for Accessibility service")
+                }
+                return@post
+            }
+            touchStream(svc, kind, x, y)
+        }
     }
 
     private fun isFreshCommand(ts: Long): Boolean =
