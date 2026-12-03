@@ -344,10 +344,6 @@ object CloudBridge {
     }
 
     /**
-     * Touch uses a dedicated short-lived child queue. Push-key ordering preserves
-     * down/move/up, and each item is removed as soon as it reaches the main thread.
-     */
-    /**
      * Touch uses one replaceable child per browser session. Unlike push()+delete,
      * this keeps Firebase's touch path bounded and removes one round-trip per move.
      * Down/move/up are still distinct value changes and are consumed in callback order.
