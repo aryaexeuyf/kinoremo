@@ -333,7 +333,7 @@ object CloudBridge {
                     lastTouchCommandKey = if (map != null && action != null) commandIdentity(action, map) else null
                     return
                 }
-                if (map == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) return
+                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) return
                 val identity = commandIdentity(action, map)
                 if (identity == lastTouchCommandKey) return
                 lastTouchCommandKey = identity
