@@ -374,6 +374,7 @@ function ensureListeners(device){
  set(ref(db,"quality/"+code),{mode:quality,ts:Date.now()});
  off.push(onValue(ref(db,"devices/"+code),snap=>{
   const data=snap.val()||{},card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
+  card.dataset.touchStream=String(Number(data.sdk||0)>=26);
   const dot=card.querySelector(".device-dot");if(dot)dot.classList.toggle("online",!!data.status&&data.status!=="offline"&&data.status!=="standby");
   const name=card.querySelector(".device-name");if(name)name.textContent=data.info?.model||("Phone "+code);
   const meta=card.querySelector(".device-meta");if(meta)meta.textContent=(data.status||"waiting")+" · "+(data.info?.android||"Android")+" · "+(data.info?.screen||"screen info pending");
