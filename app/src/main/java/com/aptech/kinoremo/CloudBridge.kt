@@ -391,6 +391,9 @@ object CloudBridge {
             if (!running.get()) return@post
             val svc = RemoteService.instance
             if (svc == null) {
+                // Keep the latest Firebase value eligible for replay when the
+                // Accessibility service reconnects; do not consume its identity.
+                synchronized(processedTouchIds) { processedTouchIds.remove(identity) }
                 if (!touchWaitReported) {
                     touchWaitReported = true
                     publishCommandStatus("touch", "Waiting for Accessibility service")
