@@ -4,100 +4,118 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
 <title>KinoRemo</title>
-<meta name="theme-color" content="#05060a"/>
+<meta name="theme-color" content="#07080f"/>
 <link rel="manifest" href="manifest.json"/>
 <link rel="icon" type="image/svg+xml" href="icon.svg"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#05060a;--panel:#0b0d13;--card:#12151d;--line:#232836;--text:#eef1f7;--muted:#8a93a7;--acc:#8b5cf6;--acc2:#a78bfa;--ok:#22c55e;--danger:#ef4444;--warn:#f59e0b}
+:root{
+  --bg:#07080f;--panel:#0d0f18;--card:#141824;--line:#2a3042;
+  --text:#f1f3f9;--muted:#8b94a8;--acc:#7c6cff;--acc2:#a99bff;
+  --ok:#34d399;--danger:#f87171;--warn:#fbbf24;--glass:rgba(20,24,36,.85)
+}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
-.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:30}
-.brand{display:flex;gap:10px;align-items:center}
-.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#8b5cf6,#4f46e5);display:grid;place-items:center;font-weight:800}
-.brand h1{font-size:1rem}.brand small{display:block;font-size:.68rem;color:var(--muted)}
-.top-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-input,select{background:#090b11;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 11px;font:inherit;outline:none}
-button{font:inherit;font-weight:600;border:none;border-radius:10px;padding:8px 11px;cursor:pointer;background:#1a1f2d;color:var(--text)}
-.ba{background:linear-gradient(135deg,#8b5cf6,#6366f1);color:#fff}
-.chip{font-size:11px;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
-.main{padding:16px 14px 70px}
-.farm{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:22px;justify-items:center}
-.phone{width:100%;max-width:300px;display:flex;flex-direction:column;align-items:center;gap:8px}
+body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(1200px 600px at 10% -10%,#1a1430 0%,var(--bg) 55%);color:var(--text);min-height:100vh}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);position:sticky;top:0;z-index:40}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#8b5cf6,#4f46e5);display:grid;place-items:center;font-weight:800;box-shadow:0 8px 24px rgba(124,108,255,.35)}
+.brand h1{font-size:1.1rem;letter-spacing:-.02em}
+.brand small{display:block;font-size:.7rem;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+input,select{background:#0a0c14;border:1px solid var(--line);color:var(--text);border-radius:12px;padding:10px 12px;font:inherit;outline:none}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,108,255,.15)}
+button{font:inherit;font-weight:600;border:none;border-radius:12px;padding:10px 14px;cursor:pointer;background:#1c2130;color:var(--text);transition:.15s}
+button:hover{filter:brightness(1.08)}
+.ba{background:linear-gradient(135deg,#7c6cff,#5b4fe0);color:#fff}
+.chip{font-size:11px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted)}
+.main{padding:20px 16px 80px;max-width:1400px;margin:0 auto}
+.farm{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:28px;justify-items:center}
+.phone{width:100%;max-width:320px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .device{
   position:relative;width:100%;
-  background:linear-gradient(160deg,#2a2f3c 0%,#0c0e14 35%,#171b26 100%);
-  border-radius:36px;padding:12px 10px 18px;
-  box-shadow:0 18px 50px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.07);
+  background:linear-gradient(165deg,#2c3142 0%,#0a0c12 40%,#151926 100%);
+  border-radius:40px;padding:14px 12px 20px;
+  box-shadow:0 22px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.08);
 }
-.notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:34%;height:10px;background:#03040a;border-radius:10px;z-index:4;pointer-events:none}
-.side-btn{position:absolute;width:3px;background:#3a4154;border-radius:2px;z-index:5;cursor:pointer;opacity:.85}
-.side-btn:hover{background:var(--acc2)}
-.vol-up{right:-3px;top:28%;height:28px}
-.vol-down{right:-3px;top:40%;height:28px}
-.pwr{left:-3px;top:34%;height:36px}
-.screen-wrap{position:relative;width:100%;aspect-ratio:9/19.4;background:#03040a;border-radius:24px;overflow:hidden}
+.notch{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:32%;height:11px;background:#03040a;border-radius:12px;z-index:5;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+/* volume + power on RIGHT like many modern phones */
+.side{position:absolute;right:-4px;width:4px;border-radius:3px;background:#4a5166;z-index:6;cursor:pointer;transition:.15s}
+.side:hover{background:var(--acc2)}
+.vol-up{top:22%;height:32px}
+.vol-dn{top:34%;height:32px}
+.pwr{top:48%;height:42px;background:#5a6278}
+.screen-wrap{position:relative;width:100%;border-radius:28px;overflow:hidden;background:#03040a;aspect-ratio:9/19.5}
 .screen{width:100%;height:100%;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;cursor:crosshair;outline:none}
-.screen:focus{box-shadow:inset 0 0 0 2px rgba(139,92,246,.45)}
-.screen img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none;display:block}
-.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:800;letter-spacing:.12em;z-index:6;pointer-events:none}
-.overlay.on{display:flex}
-.overlay.off{background:rgba(0,0,0,.55);color:#ef4444;border:2px solid rgba(239,68,68,.5)}
-.overlay.offline{background:rgba(0,0,0,.65);color:#94a3b8;border:2px solid rgba(148,163,184,.35)}
-.overlay.play{background:rgba(0,0,0,.35);color:#fbbf24;font-size:11px;letter-spacing:.04em;font-weight:600}
-.badge{position:absolute;left:8px;top:8px;z-index:7;font-size:10px;background:rgba(0,0,0,.6);padding:3px 7px;border-radius:6px;color:#c4b5fd;font-family:JetBrains Mono,monospace;pointer-events:none}
-.meta{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted)}
-.dot{width:7px;height:7px;border-radius:50%;background:#555;display:inline-block;margin-right:5px}
-.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-.nav{display:flex;gap:6px;width:100%}
-.nav button{flex:1;font-size:11px;padding:8px 4px;background:var(--card);border:1px solid var(--line)}
-.tools-btn{width:100%;font-size:11px;background:var(--card);border:1px solid var(--line)}
-.panel{display:none;width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;gap:8px;flex-direction:column}
+.screen:focus{box-shadow:inset 0 0 0 2px rgba(124,108,255,.4)}
+.screen img{width:100%;height:100%;object-fit:contain;object-position:center;pointer-events:none;display:block;background:#03040a}
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:6px;z-index:8;pointer-events:none;font-weight:800;letter-spacing:.1em}
+.overlay.show{display:flex}
+.overlay.off{background:rgba(0,0,0,.55);color:var(--danger);border:2px solid rgba(248,113,113,.45)}
+.overlay.offline{background:rgba(0,0,0,.72);color:#94a3b8;border:2px solid rgba(148,163,184,.3)}
+.overlay.play{background:rgba(0,0,0,.4);color:var(--warn);font-size:11px;letter-spacing:.04em;font-weight:600;text-align:center;padding:12px}
+.badge{position:absolute;left:10px;top:10px;z-index:9;font-size:10px;background:rgba(0,0,0,.55);padding:4px 8px;border-radius:8px;color:var(--acc2);font-family:JetBrains Mono,monospace;pointer-events:none}
+.rec-ind{position:absolute;right:10px;top:10px;z-index:9;font-size:10px;background:rgba(239,68,68,.9);padding:4px 8px;border-radius:8px;color:#fff;font-weight:700;display:none}
+.rec-ind.on{display:block}
+.loop-ind{position:absolute;right:10px;bottom:10px;z-index:9;font-size:10px;background:rgba(251,191,36,.9);padding:4px 8px;border-radius:8px;color:#111;font-weight:700;display:none}
+.loop-ind.on{display:block}
+.meta{width:100%;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:#555;display:inline-block;margin-right:6px}
+.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+.nav button{font-size:11px;padding:9px 4px;background:var(--card);border:1px solid var(--line)}
+.tools-btn{width:100%;font-size:12px;background:linear-gradient(180deg,#1a1f2e,#141824);border:1px solid var(--line)}
+.panel{display:none;width:100%;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;flex-direction:column;gap:8px}
 .panel.open{display:flex}
 .panel .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.panel button{font-size:10px;padding:8px 6px}
-.panel input{font-size:12px;padding:8px;width:100%}
-.info{font-size:10px;color:var(--muted);line-height:1.5;display:none}
+.panel button{font-size:11px;padding:9px 6px}
+.panel input{width:100%;font-size:13px}
+.info{font-size:11px;color:var(--muted);line-height:1.55;display:none}
 .info.open{display:block}
 .info b{color:var(--text)}
-.clip{max-height:90px;overflow:auto;font-size:11px;color:var(--muted)}
-.clip div{padding:3px 0;border-bottom:1px solid var(--line);cursor:pointer}
-footer{position:fixed;bottom:0;left:0;right:0;padding:8px 14px;background:rgba(5,6,10,.94);border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:11px;color:var(--muted);z-index:20}
+footer{position:fixed;bottom:0;left:0;right:0;padding:10px 16px;background:rgba(7,8,15,.92);border-top:1px solid var(--line);display:flex;justify-content:space-between;font-size:11px;color:var(--muted);z-index:30;backdrop-filter:blur(10px)}
 .wm{color:var(--acc2);font-weight:600}
-.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-10px);background:var(--card);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;opacity:0;transition:.2s;z-index:50;pointer-events:none}
+.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%) translateY(-12px);background:var(--card);border:1px solid var(--line);padding:11px 18px;border-radius:12px;font-size:13px;opacity:0;transition:.2s;z-index:60;pointer-events:none;box-shadow:0 12px 40px rgba(0,0,0,.4)}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.settings{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;align-items:center;justify-content:center;padding:16px}
-.settings.open{display:flex}
-.sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 80px rgba(0,0,0,.5)}
 .tog{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
 .tog input{width:auto}
+.clip{max-height:120px;overflow:auto;font-size:12px;color:var(--muted)}
+.clip div{padding:5px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.clip div:hover{color:var(--text)}
 </style>
 </head>
 <body>
 <div class="top">
-  <div class="brand"><div class="logo">K</div><div><h1>KinoRemo</h1><small>by APTECH Dev</small></div></div>
-  <div class="top-actions">
-    <input id="codeIn" maxlength="6" inputmode="numeric" placeholder="Phone code" style="width:120px"/>
+  <div class="brand"><div class="logo">K</div><div><h1>KinoRemo</h1><small>Cloud Phone Farm · APTECH Dev</small></div></div>
+  <div class="actions">
+    <input id="codeIn" maxlength="6" inputmode="numeric" placeholder="Phone code" style="width:128px"/>
     <button class="ba" id="addBtn">Add</button>
-    <select id="quality"><option value="low">Low FPS</option><option value="mid" selected>Mid</option><option value="high">High</option></select>
+    <select id="quality">
+      <option value="low">Low · max FPS</option>
+      <option value="mid" selected>Mid · stable</option>
+      <option value="high">High · sharp</option>
+      <option value="ultra">Ultra · max res</option>
+    </select>
     <button class="chip" id="setBtn">Settings</button>
     <span class="chip" id="devCount">0</span>
   </div>
 </div>
 <div class="main"><div class="farm" id="farm"></div></div>
-<footer><div>KinoRemo Farm</div><div class="wm">by APTECH Dev</div></footer>
+<footer><div>KinoRemo</div><div class="wm">by APTECH Dev</div></footer>
 <div class="toast" id="toast"></div>
-<div class="settings" id="settings">
+<div class="modal" id="modal">
   <div class="sheet">
-    <strong>Settings</strong>
+    <strong style="font-size:16px">Settings</strong>
     <label class="tog"><span>Auto-restore devices</span><input type="checkbox" id="autoRestore" checked/></label>
-    <label class="tog"><span>Power-on all on refresh</span><input type="checkbox" id="powerOnRefresh" checked/></label>
-    <label class="tog"><span>Broadcast lock</span><input type="clipboard" id="broadcast"/></label>
+    <label class="tog"><span>Wake phones on refresh</span><input type="checkbox" id="powerOnRefresh" checked/></label>
+    <label class="tog"><span>Broadcast lock</span><input type="checkbox" id="broadcast"/></label>
     <label class="tog"><span>Clipboard HP → web</span><input type="checkbox" id="clipSync" checked/></label>
-    <div class="sec" style="font-size:11px;color:var(--muted)">Clipboard history</div>
+    <div style="font-size:12px;color:var(--muted)">Clipboard history (auto from phone)</div>
     <div class="clip" id="clipList">Empty</div>
-    <div class="top-actions">
-      <button id="clearClip">Clear history</button>
+    <div class="actions">
+      <button id="clearClip">Clear</button>
       <button class="ba" id="closeSet">Close</button>
     </div>
   </div>
@@ -106,7 +124,7 @@ footer{position:fixed;bottom:0;left:0;right:0;padding:8px 14px;background:rgba(5
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 
-const firebaseConfig = {
+const firebaseConfig={
   apiKey:"AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",
   authDomain:"xmiror-phone.firebaseapp.com",
   databaseURL:"https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -115,24 +133,26 @@ const firebaseConfig = {
   messagingSenderId:"1003210547375",
   appId:"1:1003210547375:web:c7e89faf1452665212f45a"
 };
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
+const app=initializeApp(firebaseConfig);
+const db=getDatabase(app);
 
 const DEV_KEY="kinoremo_devices_v3";
 const OLD=["kinoremo_farm_v2","kinoremo_devices_v1"];
-const CLIP_KEY="kinoremo_clip_v2";
+const CLIP_KEY="kinoremo_clip_v3";
 const REC_KEY="kinoremo_rec_v2";
 const viewerId="web_"+Math.random().toString(36).slice(2,10);
+const OFFLINE_MS=35000;
+const PREVIEW_STALE_MS=8000;
 
 function loadDevices(){
   try{
     let raw=localStorage.getItem(DEV_KEY);
-    if(!raw){for(const k of OLD){const o=localStorage.getItem(k); if(o){raw=o; localStorage.setItem(DEV_KEY,o); break;}}}
+    if(!raw){for(const k of OLD){const o=localStorage.getItem(k);if(o){raw=o;localStorage.setItem(DEV_KEY,o);break}}}
     const list=JSON.parse(raw||"[]");
     return Array.isArray(list)?list.filter(d=>d&&d.code):[];
-  }catch{return []}
+  }catch{return[]}
 }
-function saveDevices(list){try{localStorage.setItem(DEV_KEY,JSON.stringify(list)); localStorage.setItem("kinoremo_farm_v2",JSON.stringify(list));}catch{}}
+function saveDevices(list){try{localStorage.setItem(DEV_KEY,JSON.stringify(list));localStorage.setItem("kinoremo_farm_v2",JSON.stringify(list))}catch{}}
 function loadClip(){try{return JSON.parse(localStorage.getItem(CLIP_KEY)||"[]")}catch{return[]}}
 function saveClip(l){localStorage.setItem(CLIP_KEY,JSON.stringify(l.slice(0,50)))}
 function loadRec(){try{return JSON.parse(localStorage.getItem(REC_KEY)||"{}")}catch{return{}}}
@@ -145,34 +165,32 @@ let lockedCode=localStorage.getItem("kinoremo_lock")||"";
 let quality=localStorage.getItem("kinoremo_q")||"mid";
 const st={};
 let focusedCode=null;
+let lastClipTs={};
 
 const farm=document.getElementById("farm");
 const toastEl=document.getElementById("toast");
-function toast(m){toastEl.textContent=m;toastEl.classList.add("show");setTimeout(()=>toastEl.classList.remove("show"),1500)}
+function toast(m){toastEl.textContent=m;toastEl.classList.add("show");setTimeout(()=>toastEl.classList.remove("show"),1600)}
 
 function setViewer(code,on){
   const r=ref(db,`viewers/${code}/${viewerId}`);
-  if(on){set(r,{ts:serverTimestamp()}); onDisconnect(r).remove();}
+  if(on){set(r,{ts:serverTimestamp()});onDisconnect(r).remove()}
   else remove(r).catch(()=>{});
 }
-document.addEventListener("visibilitychange",()=>{
-  const on=document.visibilityState==="visible";
-  devices.forEach(d=>setViewer(d.code,on));
-});
+document.addEventListener("visibilitychange",()=>{const on=document.visibilityState==="visible";devices.forEach(d=>setViewer(d.code,on))});
 window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
 
 function targets(code){
-  if(document.getElementById("broadcast").checked && lockedCode) return [...new Set([lockedCode,...devices.map(d=>d.code)])];
+  if(document.getElementById("broadcast").checked&&lockedCode) return [...new Set([lockedCode,...devices.map(d=>d.code)])];
   return [code];
 }
 function cmd(code,payload,opts={}){
   const s=st[code];
-  if(s?.playing && !opts.replay) return;
+  if(s?.playing&&!opts.replay) return;
   const body={...payload,ts:Date.now(),from:viewerId};
-  targets(code).forEach(c=>set(ref(db,`commands/${c}`), body));
-  if(s?.recording && !opts.replay){
+  targets(code).forEach(c=>set(ref(db,`commands/${c}`),body));
+  if(s?.recording&&!opts.replay){
     const t0=s.recStart||Date.now();
-    if(Date.now()-t0>30*60*1000){ endRec(code,false); toast("record limit 30m"); return; }
+    if(Date.now()-t0>30*60*1000){endRec(code,false);toast("30m limit");return}
     s.events.push({t:Date.now()-t0,...payload});
   }
 }
@@ -181,35 +199,36 @@ function mapTouch(screen,e){
   const img=screen.querySelector("img");
   const sr=screen.getBoundingClientRect();
   let left=sr.left,top=sr.top,w=sr.width,h=sr.height;
-  if(img&&img.naturalWidth>0){const ir=img.getBoundingClientRect(); left=ir.left; top=ir.top; w=ir.width; h=ir.height;}
+  if(img&&img.naturalWidth>0){const ir=img.getBoundingClientRect();left=ir.left;top=ir.top;w=ir.width;h=ir.height}
   if(w<1||h<1) return null;
   const x=Math.round(((e.clientX-left)/w)*10000);
   const y=Math.round(((e.clientY-top)/h)*10000);
-  return [Math.max(0,Math.min(10000,x)), Math.max(0,Math.min(10000,y))];
+  return [Math.max(0,Math.min(10000,x)),Math.max(0,Math.min(10000,y))];
 }
 
+/** ONE continuous touch path — no separate long-press / tap modes */
 function bindScreen(screen,code){
-  let down=false,x0=0,y0=0,moved=false,longT=null,longF=false;
+  let down=false,x0=0,y0=0,lastMove=0;
   screen.tabIndex=0;
   screen.addEventListener("pointerdown",e=>{
-    focusedCode=code; screen.focus();
+    focusedCode=code;screen.focus();
     if(st[code]?.playing) return;
-    down=true; moved=false; longF=false;
+    down=true;
     try{screen.setPointerCapture(e.pointerId)}catch{}
-    const p=mapTouch(screen,e); if(!p) return;
+    const p=mapTouch(screen,e);if(!p) return;
     [x0,y0]=p;
     cmd(code,{action:"td",x:x0,y:y0});
-    longT=setTimeout(()=>{ if(down&&!moved){ longF=true; cmd(code,{action:"tap",x:x0,y:y0,long:true}); }},480);
   });
   screen.addEventListener("pointermove",e=>{
     if(!down||st[code]?.playing) return;
-    const p=mapTouch(screen,e); if(!p) return;
-    if(Math.hypot(p[0]-x0,p[1]-y0)>100){ moved=true; if(longT){clearTimeout(longT);longT=null;} }
+    const now=Date.now();
+    if(now-lastMove<16) return; // ~60hz max, reduces lag spam
+    lastMove=now;
+    const p=mapTouch(screen,e);if(!p) return;
     cmd(code,{action:"tm",x:p[0],y:p[1]});
   });
   const up=e=>{
-    if(!down) return; down=false;
-    if(longT){clearTimeout(longT);longT=null;}
+    if(!down) return;down=false;
     const p=mapTouch(screen,e)||[x0,y0];
     cmd(code,{action:"tu",x:p[0],y:p[1]});
   };
@@ -226,63 +245,76 @@ function bindScreen(screen,code){
   },{passive:false});
 }
 
-// Wireless keyboard when a phone screen is focused
 window.addEventListener("keydown",e=>{
   if(!focusedCode) return;
   if(st[focusedCode]?.playing) return;
   const tag=(e.target&&e.target.tagName||"").toLowerCase();
   if(tag==="input"||tag==="textarea"||tag==="select") return;
-  if(e.key==="Backspace"){ e.preventDefault(); cmd(focusedCode,{action:"key_backspace"}); return; }
-  if(e.key==="Enter"){ e.preventDefault(); cmd(focusedCode,{action:"key_enter"}); return; }
-  if(e.key.length===1 && !e.ctrlKey && !e.metaKey){
-    e.preventDefault();
-    cmd(focusedCode,{action:"key",text:e.key});
-  }
+  if(e.key==="Backspace"){e.preventDefault();cmd(focusedCode,{action:"key_backspace"});return}
+  if(e.key==="Enter"){e.preventDefault();cmd(focusedCode,{action:"key_enter"});return}
+  if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();cmd(focusedCode,{action:"key",text:e.key})}
 });
 
 function doubleHome(code){
   return new Promise(async r=>{
-    cmd(code,{action:"home"}, {replay:true});
+    cmd(code,{action:"home"},{replay:true});
     await new Promise(x=>setTimeout(x,350));
-    cmd(code,{action:"home"}, {replay:true});
+    cmd(code,{action:"home"},{replay:true});
     await new Promise(x=>setTimeout(x,350));
     r();
   });
 }
 
-async function startRec(code, mode){
-  // mode 1 = with double home, mode 2 = raw
-  const s=st[code]||(st[code]={});
-  if(s.recording){ endRec(code,false); return; }
-  s.recording=true; s.recMode=mode; s.events=[]; s.recStart=Date.now();
-  if(mode===1) await doubleHome(code);
-  toast(mode===1?"Gesture 1 recording":"Gesture 2 recording");
-  render();
-}
-
-async function endRec(code, save){
-  const s=st[code]; if(!s) return;
-  s.recording=false;
-  if(save && s.recMode===1) await doubleHome(code);
-  if(save && s.events?.length){
-    const key=s.recMode===1?`${code}_g1`:`${code}_g2`;
-    recMap[key]={events:s.events, mode:s.recMode, savedAt:Date.now()};
-    saveRec(recMap);
-    toast("saved");
+function tickRec(code){
+  const s=st[code];if(!s?.recording) return;
+  const el=document.getElementById(`rec-${code}`);
+  if(el){
+    const sec=Math.floor((Date.now()-(s.recStart||Date.now()))/1000);
+    const m=String(Math.floor(sec/60)).padStart(2,"0");
+    const ss=String(sec%60).padStart(2,"0");
+    el.textContent=`REC ${m}:${ss}`;
+    el.classList.add("on");
   }
-  s.events=[];
-  render();
+  if(s.recording) s.recTimer=setTimeout(()=>tickRec(code),500);
 }
 
-async function playRec(code, mode, loop){
+async function startRec(code,mode){
+  const s=st[code]||(st[code]={});
+  if(s.recording){endRec(code,false);return}
+  s.recording=true;s.recMode=mode;s.events=[];s.recStart=Date.now();
+  if(mode===1) await doubleHome(code);
+  toast(mode===1?"Gesture 1 REC":"Gesture 2 REC");
+  render();tickRec(code);
+}
+
+async function endRec(code,save){
+  const s=st[code];if(!s) return;
+  s.recording=false;if(s.recTimer) clearTimeout(s.recTimer);
+  if(save&&s.recMode===1) await doubleHome(code);
+  if(save&&s.events?.length){
+    const key=s.recMode===1?`${code}_g1`:`${code}_g2`;
+    recMap[key]={events:s.events,mode:s.recMode,savedAt:Date.now()};
+    saveRec(recMap);toast("saved");
+  }
+  s.events=[];render();
+}
+
+async function playRec(code,mode,loop){
   const key=mode===1?`${code}_g1`:`${code}_g2`;
   const data=recMap[key];
-  if(!data?.events?.length){ toast("no recording"); return; }
+  if(!data?.events?.length){toast("no recording");return}
   const s=st[code]||(st[code]={});
-  if(s.playing){ s.playing=false; toast("stopped"); render(); return; }
-  s.playing=true; s.loop=!!loop; s.playClear=false; render();
-  // 10s dim overlay then clear label but keep block
-  setTimeout(()=>{ if(s.playing){ s.playClear=true; render(); } },10000);
+  if(s.playing){s.playing=false;s.loop=false;toast("stopped");render();return}
+  s.playing=true;s.loop=!!loop;s.playClear=false;s.countdown=3;render();
+  // countdown preview
+  for(let i=3;i>=1;i--){
+    if(!s.playing) break;
+    s.countdown=i;render();
+    await new Promise(r=>setTimeout(r,700));
+  }
+  if(!s.playing){render();return}
+  s.countdown=0;
+  setTimeout(()=>{if(s.playing){s.playClear=true;render()}},10000);
   if(mode===1) await doubleHome(code);
   do{
     const t0=Date.now();
@@ -292,44 +324,46 @@ async function playRec(code, mode, loop){
       if(wait>0) await new Promise(r=>setTimeout(r,wait));
       if(!s.playing) break;
       const {t,...payload}=ev;
-      set(ref(db,`commands/${code}`), {...payload, ts:Date.now(), from:viewerId, _replay:true});
+      set(ref(db,`commands/${code}`),{...payload,ts:Date.now(),from:viewerId,_replay:true});
     }
   }while(s.playing&&s.loop);
-  s.playing=false; s.playClear=false; render();
+  s.playing=false;s.loop=false;s.playClear=false;render();
 }
 
-function fmtBytes(n){ if(!n||n<0) return "—"; if(n>1e9) return (n/1e9).toFixed(1)+" GB"; return Math.round(n/1e6)+" MB"; }
+function fmtBytes(n){if(!n||n<0)return"—";if(n>1e9)return(n/1e9).toFixed(1)+" GB";return Math.round(n/1e6)+" MB"}
 
 function renderClip(){
   const el=document.getElementById("clipList");
-  if(!clips.length){el.textContent="Empty";return;}
-  el.innerHTML=clips.map((c,i)=>`<div data-i="${i}">${String(c).slice(0,100)}</div>`).join("");
-  el.querySelectorAll("[data-i]").forEach(n=>n.onclick=()=>{navigator.clipboard?.writeText(clips[+n.dataset.i]); toast("copied");});
+  if(!clips.length){el.textContent="Empty";return}
+  el.innerHTML=clips.map((c,i)=>`<div data-i="${i}">${String(c).slice(0,110)}</div>`).join("");
+  el.querySelectorAll("[data-i]").forEach(n=>n.onclick=()=>{navigator.clipboard?.writeText(clips[+n.dataset.i]);toast("copied")});
 }
 
 function render(){
   if(document.getElementById("autoRestore").checked) saveDevices(devices);
   farm.innerHTML="";
   document.getElementById("devCount").textContent=devices.length+" devices";
-  if(!devices.length){ farm.innerHTML=`<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px">Add a phone code</div>`; return; }
+  if(!devices.length){farm.innerHTML=`<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:48px">Add a phone code to start</div>`;return}
 
   devices.forEach(d=>{
-    if(!st[d.code]) st[d.code]={recording:false,playing:false,events:[],online:false,screenOn:true,fps:0,lastTs:0,info:{}};
+    if(!st[d.code]) st[d.code]={recording:false,playing:false,events:[],online:false,screenOn:true,fps:0,lastSeen:0,lastPreview:0,info:{}};
     const s=st[d.code];
     const card=document.createElement("div");
     card.className="phone";
     card.innerHTML=`
       <div class="device">
         <div class="notch"></div>
-        <div class="side-btn vol-up" data-a="vol_up" title="Vol+"></div>
-        <div class="side-btn vol-down" data-a="vol_down" title="Vol-"></div>
-        <div class="side-btn pwr" data-a="power" title="Power"></div>
+        <div class="side vol-up" data-a="vol_up" title="Volume +"></div>
+        <div class="side vol-dn" data-a="vol_down" title="Volume −"></div>
+        <div class="side pwr" data-a="power" title="Power"></div>
         <div class="screen-wrap">
           <div class="badge" id="fps-${d.code}">— fps</div>
-          <div class="screen" id="sc-${d.code}"><div style="color:var(--muted);font-size:11px">Connecting…</div></div>
+          <div class="rec-ind" id="rec-${d.code}">REC</div>
+          <div class="loop-ind" id="loop-${d.code}">LOOP</div>
+          <div class="screen" id="sc-${d.code}"><div style="color:var(--muted);font-size:12px">Connecting…</div></div>
           <div class="overlay off" id="off-${d.code}">OFF</div>
           <div class="overlay offline" id="offline-${d.code}">OFFLINE</div>
-          <div class="overlay play" id="play-${d.code}">GESTURE PLAYBACK · CONTROL LOCKED</div>
+          <div class="overlay play" id="play-${d.code}"></div>
         </div>
       </div>
       <div class="meta"><span><span class="dot" id="dot-${d.code}"></span>${d.code}</span><span id="st-${d.code}">…</span></div>
@@ -339,26 +373,26 @@ function render(){
         <button data-a="recents">Recent</button>
         <button data-a="power">Power</button>
       </div>
-      <button class="tools-btn" data-a="tools">Tools ▾</button>
+      <button class="tools-btn" data-a="tools">Tools</button>
       <div class="panel" id="panel-${d.code}">
         <div class="grid">
-          <button data-a="vol_down">Vol −</button>
-          <button data-a="vol_up">Vol +</button>
           <button data-a="hide_app">Hide app</button>
           <button data-a="unhide_app">Unhide</button>
           <button data-a="uninstall">Uninstall self</button>
           <button data-a="lock">${lockedCode===d.code?"Unlock":"Lock lead"}</button>
+          <button data-a="capture_on">Capture ON</button>
+          <button data-a="capture_off">Capture OFF</button>
           <button data-a="info">Device info</button>
           <button data-a="remove" style="color:#fca5a5">Remove</button>
         </div>
-        <input id="paste-${d.code}" placeholder="Paste / type to phone…"/>
+        <input id="paste-${d.code}" placeholder="Type or paste to phone…"/>
         <button data-a="sendpaste" class="ba">Send to phone</button>
         <div class="grid">
-          <button data-a="rec1">Rec Gesture 1</button>
+          <button data-a="rec1">Rec G1</button>
           <button data-a="save1">Save G1</button>
           <button data-a="play1">Play G1</button>
           <button data-a="loop1">Loop G1</button>
-          <button data-a="rec2">Rec Gesture 2</button>
+          <button data-a="rec2">Rec G2</button>
           <button data-a="save2">Save G2</button>
           <button data-a="play2">Play G2</button>
           <button data-a="loop2">Loop G2</button>
@@ -368,26 +402,34 @@ function render(){
     farm.appendChild(card);
     const screen=card.querySelector(`#sc-${d.code}`);
     bindScreen(screen,d.code);
+    card.querySelectorAll(".side").forEach(b=>b.onclick=()=>cmd(d.code,{action:b.dataset.a}));
 
-    // side physical buttons
-    card.querySelectorAll(".side-btn").forEach(b=>b.onclick=()=>cmd(d.code,{action:b.dataset.a}));
+    // rec/loop indicators
+    if(s.recording){const el=card.querySelector(`#rec-${d.code}`);el.classList.add("on");tickRec(d.code)}
+    if(s.playing&&s.loop) card.querySelector(`#loop-${d.code}`).classList.add("on");
+    const playOv=card.querySelector(`#play-${d.code}`);
+    if(s.playing){
+      playOv.classList.add("show");
+      if(s.countdown>0) playOv.textContent=`PLAY IN ${s.countdown}`;
+      else if(s.playClear){playOv.style.opacity="0"}
+      else playOv.textContent="GESTURE PLAYBACK · CONTROL LOCKED";
+    }
 
     card.querySelectorAll("[data-a]").forEach(btn=>{
-      btn.onclick=async ()=>{
+      btn.onclick=async()=>{
         const a=btn.dataset.a;
-        if(a==="tools"){ card.querySelector(`#panel-${d.code}`).classList.toggle("open"); return; }
-        if(a==="remove"){ devices=devices.filter(x=>x.code!==d.code); if(lockedCode===d.code)lockedCode=""; saveDevices(devices); setViewer(d.code,false); render(); return; }
-        if(a==="lock"){ lockedCode=lockedCode===d.code?"":d.code; localStorage.setItem("kinoremo_lock",lockedCode); render(); return; }
-        if(a==="info"){ card.querySelector(`#info-${d.code}`).classList.toggle("open"); return; }
+        if(a==="tools"){card.querySelector(`#panel-${d.code}`).classList.toggle("open");return}
+        if(a==="remove"){devices=devices.filter(x=>x.code!==d.code);if(lockedCode===d.code)lockedCode="";saveDevices(devices);setViewer(d.code,false);render();return}
+        if(a==="lock"){lockedCode=lockedCode===d.code?"":d.code;localStorage.setItem("kinoremo_lock",lockedCode);render();return}
+        if(a==="info"){card.querySelector(`#info-${d.code}`).classList.toggle("open");return}
         if(a==="sendpaste"){
           const inp=card.querySelector(`#paste-${d.code}`);
-          const text=inp.value; if(!text) return;
-          cmd(d.code,{action:"paste",text});
-          inp.value=""; toast("sent"); return;
+          const text=inp.value;if(!text) return;
+          cmd(d.code,{action:"paste",text});inp.value="";toast("sent");return;
         }
         if(a==="rec1") return startRec(d.code,1);
         if(a==="rec2") return startRec(d.code,2);
-        if(a==="save1"||a==="save2"){ s.recMode=a==="save1"?1:2; return endRec(d.code,true); }
+        if(a==="save1"||a==="save2"){s.recMode=a==="save1"?1:2;return endRec(d.code,true)}
         if(a==="play1") return playRec(d.code,1,false);
         if(a==="loop1") return playRec(d.code,1,true);
         if(a==="play2") return playRec(d.code,2,false);
@@ -396,29 +438,36 @@ function render(){
       };
     });
 
-    // overlays for play state
-    const playOv=card.querySelector(`#play-${d.code}`);
-    if(s.playing){ playOv.classList.add("on"); if(s.playClear) playOv.style.opacity="0"; else playOv.style.opacity="1"; }
-    else playOv.classList.remove("on");
-
-    onValue(ref(db,`devices/${d.code}`), snap=>{
+    onValue(ref(db,`devices/${d.code}`),snap=>{
       const data=snap.val();
       const dot=card.querySelector(`#dot-${d.code}`);
       const stEl=card.querySelector(`#st-${d.code}`);
       const off=card.querySelector(`#off-${d.code}`);
       const offline=card.querySelector(`#offline-${d.code}`);
-      if(!data){
-        s.online=false; dot.classList.remove("on"); stEl.textContent="offline";
-        offline.classList.add("on"); off.classList.remove("on");
+      const now=Date.now();
+      // Firebase server ts can be object; prefer info.lastSeen
+      const seen=data?.info?.lastSeen || data?.ts || 0;
+      const age=seen? (now-seen) : 999999;
+      if(!data || age>OFFLINE_MS){
+        s.online=false;dot.classList.remove("on");stEl.textContent="offline";
+        offline.classList.add("show");off.classList.remove("show");
+        // clear frozen frame
+        const img=screen.querySelector("img");
+        if(img) img.remove();
+        if(!screen.querySelector("div")) screen.innerHTML=`<div style="color:var(--muted);font-size:12px">Offline</div>`;
         return;
       }
-      s.online=true; offline.classList.remove("on");
-      dot.classList.add("on"); stEl.textContent=data.status||"online";
-      s.screenOn=!!data.screenOn;
-      if(!data.screenOn) off.classList.add("on"); else off.classList.remove("on");
-      if(typeof data.fps==="number"){ const b=card.querySelector(`#fps-${d.code}`); if(b) b.textContent=data.fps+" fps"; }
+      s.online=true;s.lastSeen=seen;offline.classList.remove("show");
+      dot.classList.add("on");stEl.textContent=data.status||"online";
+      // screen on/off with less sticky delay
+      if(data.screenOn===false) off.classList.add("show");
+      else off.classList.remove("show");
+      if(typeof data.fps==="number"){const b=card.querySelector(`#fps-${d.code}`);if(b)b.textContent=data.fps+" fps"}
+      // aspect from device
+      if(data.sw&&data.sh){
+        card.querySelector(".screen-wrap").style.aspectRatio=`${data.sw}/${data.sh}`;
+      }
       if(data.info){
-        s.info=data.info;
         const i=data.info;
         card.querySelector(`#info-${d.code}`).innerHTML=
           `<div><b>Model</b> ${i.model||"—"}</div>
@@ -431,27 +480,36 @@ function render(){
       }
     });
 
-    onValue(ref(db,`previews/${d.code}`), snap=>{
-      const data=snap.val(); if(!data?.img) return;
+    onValue(ref(db,`previews/${d.code}`),snap=>{
+      const data=snap.val();
+      if(!data||data.alive===false||!data.img){
+        // stale / stopped stream — don't keep old frame forever
+        if(data&&data.ts&&Date.now()-data.ts>PREVIEW_STALE_MS){
+          const img=screen.querySelector("img");if(img) img.remove();
+        }
+        return;
+      }
+      if(data.ts&&Date.now()-data.ts>PREVIEW_STALE_MS) return;
+      s.lastPreview=data.ts||Date.now();
       let img=screen.querySelector("img");
-      if(!img){ screen.innerHTML=""; img=document.createElement("img"); img.draggable=false; screen.appendChild(img); }
+      if(!img){screen.innerHTML="";img=document.createElement("img");img.draggable=false;screen.appendChild(img)}
       img.src="data:image/jpeg;base64,"+data.img;
-      const now=Date.now();
-      if(s.lastTs){ const inst=1000/Math.max(1,now-s.lastTs); s.fps=Math.round(s.fps?s.fps*.7+inst*.3:inst); }
-      s.lastTs=now;
       const b=card.querySelector(`#fps-${d.code}`);
-      if(b) b.textContent=(data.fps||s.fps)+" fps";
+      if(b&&data.fps!=null) b.textContent=data.fps+" fps";
     });
 
     if(document.getElementById("clipSync").checked){
-      onValue(ref(db,`clipboard/${d.code}`), snap=>{
-        const data=snap.val(); if(!data?.text) return;
+      onValue(ref(db,`clipboard/${d.code}`),snap=>{
+        const data=snap.val();
+        if(!data?.text||data.from==="web") return;
+        if(lastClipTs[d.code]===data.ts) return;
+        lastClipTs[d.code]=data.ts;
         if(clips[0]===data.text) return;
-        clips.unshift(data.text); saveClip(clips); renderClip();
+        clips.unshift(data.text);saveClip(clips);renderClip();
       });
     }
 
-    setViewer(d.code, document.visibilityState==="visible");
+    setViewer(d.code,document.visibilityState==="visible");
     set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()});
   });
 }
@@ -460,34 +518,32 @@ document.getElementById("addBtn").onclick=()=>{
   const code=document.getElementById("codeIn").value.replace(/\D/g,"").slice(0,6);
   if(code.length!==6) return toast("6-digit code");
   if(devices.some(d=>d.code===code)) return toast("already added");
-  devices.push({code,addedAt:Date.now()}); saveDevices(devices);
-  document.getElementById("codeIn").value=""; render(); toast("added");
+  devices.push({code,addedAt:Date.now()});saveDevices(devices);
+  document.getElementById("codeIn").value="";render();toast("added");
 };
-document.getElementById("quality").onchange=e=>{ quality=e.target.value; localStorage.setItem("kinoremo_q",quality); devices.forEach(d=>set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()})); };
-document.getElementById("setBtn").onclick=()=>document.getElementById("settings").classList.add("open");
-document.getElementById("closeSet").onclick=()=>document.getElementById("settings").classList.remove("open");
-document.getElementById("clearClip").onclick=()=>{clips=[];saveClip(clips);renderClip();};
-
-// Fix broadcast checkbox type
-document.getElementById("broadcast").type="checkbox";
-
+document.getElementById("quality").onchange=e=>{
+  quality=e.target.value;localStorage.setItem("kinoremo_q",quality);
+  devices.forEach(d=>set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()}));
+};
+document.getElementById("setBtn").onclick=()=>document.getElementById("modal").classList.add("open");
+document.getElementById("closeSet").onclick=()=>document.getElementById("modal").classList.remove("open");
+document.getElementById("clearClip").onclick=()=>{clips=[];saveClip(clips);renderClip()};
 document.getElementById("quality").value=quality;
-renderClip(); render();
+renderClip();render();
 
-// Power-on all devices after refresh (default on)
+// Wake only on refresh (does NOT toggle power off)
 if(document.getElementById("powerOnRefresh").checked){
   setTimeout(()=>{
-    devices.forEach(d=>{
-      set(ref(db,`commands/${d.code}`),{action:"wake",ts:Date.now(),from:viewerId});
-      setTimeout(()=>set(ref(db,`commands/${d.code}`),{action:"power",ts:Date.now(),from:viewerId}),400);
-    });
-  },1200);
+    devices.forEach(d=>set(ref(db,`commands/${d.code}`),{action:"wake",ts:Date.now(),from:viewerId}));
+  },800);
 }
 
 setInterval(()=>{
   if(document.visibilityState==="visible") devices.forEach(d=>setViewer(d.code,true));
   if(document.getElementById("autoRestore").checked) saveDevices(devices);
-},12000);
+  // force offline UI refresh for stale devices
+  render();
+},15000);
 
 if("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
