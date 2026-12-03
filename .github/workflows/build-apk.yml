@@ -45,16 +45,16 @@ jobs:
       - name: Setup Android SDK packages
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la $ANDROID_HOME || true
-          ls -la $ANDROID_HOME/cmdline-tools || true
+          if [ -d "$ANDROID_HOME/platforms/android-35" ] && [ -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            echo "Required Android SDK packages are already installed"
+            exit 0
+          fi
 
-          # Find sdkmanager
-          SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager -type f 2>/dev/null | head -n 1)
+          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | head -n 1)
           echo "sdkmanager = $SDKMANAGER"
-
           if [ -n "$SDKMANAGER" ]; then
-            yes | $SDKMANAGER --licenses || true
-            $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
+            yes | timeout 90s "$SDKMANAGER" --licenses || true
+            timeout 180s "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
           else
             echo "sdkmanager not found, relying on preinstalled packages"
           fi
