@@ -59,7 +59,7 @@ object CloudBridge {
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ChildEventListener? = null
-    private var touchListener: ChildEventListener? = null
+    private var touchListener: ValueEventListener? = null
     private val processedTouchIds = LinkedHashSet<String>()
     private val processedCommandIds = LinkedHashSet<String>()
     @Volatile private var boundPin: String? = null
@@ -69,9 +69,9 @@ object CloudBridge {
     @Volatile private var lastRemoteClipboardText: String? = null
 
     // Adaptive quality (changed from web)
-    @Volatile private var previewW = 360
-    @Volatile private var jpegQ = 38
-    @Volatile private var frameMs = 85L
+    @Volatile private var previewW = 280
+    @Volatile private var jpegQ = 32
+    @Volatile private var frameMs = 110L
     private val previewLock = Any()
     private var previewWriteInFlight = false
     private var pendingPreview: String? = null
@@ -189,10 +189,12 @@ object CloudBridge {
         // Firebase JPEG mode is deliberately conservative; latest-frame-only publishing
         // prevents a slow connection from building an ever-growing stale-frame backlog.
         when (mode) {
-            "low" -> { previewW = 280; jpegQ = 30; frameMs = 70L }
-            "mid" -> { previewW = 360; jpegQ = 38; frameMs = 85L }
-            "high" -> { previewW = 480; jpegQ = 48; frameMs = 120L }
-            else -> { previewW = 360; jpegQ = 38; frameMs = 85L }
+            // These are the pre-upgrade cloud presets: smaller JPEG payloads
+            // keep Firebase throughput predictable on slower mobile networks.
+            "low" -> { previewW = 200; jpegQ = 22; frameMs = 70L }
+            "mid" -> { previewW = 280; jpegQ = 32; frameMs = 110L }
+            "high" -> { previewW = 420; jpegQ = 48; frameMs = 220L }
+            else -> { previewW = 280; jpegQ = 32; frameMs = 110L }
         }
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
     }
@@ -344,36 +346,35 @@ object CloudBridge {
     }
 
     /**
-     * Touch uses one replaceable child per browser session. Unlike push()+delete,
-     * this keeps Firebase's touch path bounded and removes one round-trip per move.
-     * Down/move/up are still distinct value changes and are consumed in callback order.
+     * Single-value live touch channel, matching the stable pre-upgrade RTDB model.
+     * Each new pointer phase replaces the previous value; no push-key backlog or
+     * per-event delete round-trip is created. The current gesture engine still
+     * handles continuation, quick successive taps and Android callback timing.
      */
     private fun listenTouchStream() {
         val pin = prefs?.pin ?: return
         touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
-        touchListener = object : ChildEventListener {
-            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) = receiveTouchSnapshot(snap)
-            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) = receiveTouchSnapshot(snap)
-            override fun onChildRemoved(snap: DataSnapshot) {}
-            override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
+        touchListener = object : ValueEventListener {
+            override fun onDataChange(snap: DataSnapshot) {
+                receiveTouchSnapshot(snap)
+            }
             override fun onCancelled(error: DatabaseError) {
-                Log.w(TAG, "touch transport cancelled: " + error.message)
-                publishCommandStatus("touch", "Firebase touch transport cancelled: " + error.message)
+                Log.w(TAG, "touch value listener cancelled: " + error.message)
+                publishCommandStatus("touch", "Firebase touch listener cancelled: " + error.message)
             }
         }
-        db.child("touchQueue").child(pin).addChildEventListener(touchListener!!)
+        db.child("touchQueue").child(pin).addValueEventListener(touchListener!!)
     }
 
     private fun receiveTouchSnapshot(snap: DataSnapshot) {
         val map = snap.value as? Map<*, *> ?: return
         val action = map["action"] as? String ?: return
         val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-        val identity = (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
-            ?: snap.key + "|" + ts + "|" + action
-        if (action !in setOf("td", "tm", "tu") || !isFreshTouch(ts)) return
+        if (action !in setOf("td", "tm", "tu") || !isFreshTouch(ts, action)) return
         val x = (map["x"] as? Number)?.toInt() ?: return
         val y = (map["y"] as? Number)?.toInt() ?: return
-        val kind = when (action) { "td" -> 0; "tm" -> 1; "tu" -> 2; else -> return }
+        val identity = (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
+            ?: listOf(snap.key, action, ts, x, y).joinToString("|")
         val first = synchronized(processedTouchIds) {
             if (!processedTouchIds.add(identity)) false
             else {
@@ -385,6 +386,7 @@ object CloudBridge {
             }
         }
         if (!first) return
+        val kind = when (action) { "td" -> 0; "tm" -> 1; "tu" -> 2; else -> return }
         main.post {
             if (!running.get()) return@post
             val svc = RemoteService.instance
@@ -402,8 +404,12 @@ object CloudBridge {
     private fun isFreshCommand(ts: Long): Boolean =
         ts > 0L && System.currentTimeMillis() - ts in 0L..30_000L
 
-    private fun isFreshTouch(ts: Long): Boolean =
-        ts > 0L && System.currentTimeMillis() - ts in 0L..1_500L
+    // Match the legacy command window, but give UP more room so a delayed release
+    // cannot leave Android holding a virtual finger after a brief network stall.
+    private fun isFreshTouch(ts: Long, action: String): Boolean {
+        val maxAge = if (action == "tu") 15_000L else 5_000L
+        return ts > 0L && System.currentTimeMillis() - ts in 0L..maxAge
+    }
 
     private fun commandIdentity(action: String, map: Map<*, *>): String =
         (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
@@ -909,7 +915,7 @@ object CloudBridge {
         gLastY = py
         gSegAt = SystemClock.uptimeMillis()
         val path = Path().apply { moveTo(px, py); lineTo(px + 0.1f, py + 0.1f) }
-        dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0L, 16L, true))
+        dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0L, 1L, true))
     }
 
     private fun drainDeferredTouch(svc: AccessibilityService) {
@@ -962,7 +968,7 @@ object CloudBridge {
 
         // continueStroke creates a segment in a new GestureDescription; its start
         // time is relative to that new gesture, so it must begin at zero.
-        val duration = (SystemClock.uptimeMillis() - gSegAt).coerceIn(16L, 120L)
+        val duration = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8L, 180L)
         val keepGoing = !gUp
         val stroke = try {
             gStroke?.continueStroke(path, 0L, duration, keepGoing)
