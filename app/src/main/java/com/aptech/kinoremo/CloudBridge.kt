@@ -80,6 +80,7 @@ object CloudBridge {
     // Continuous gesture state (emulator-like)
     private var gActive = false
     private var gInFlight = false
+    private var touchWaitReported = false
     private var gUp = false
     private var gLastX = 0f
     private var gLastY = 0f
@@ -100,7 +101,8 @@ object CloudBridge {
             if (!running.get()) {
                 start()
             } else {
-                // Replay touch events retained while Accessibility was unavailable.
+                touchWaitReported = false
+                // Replay only recent touch events retained while Accessibility was unavailable.
                 listenTouchStream()
                 pushStatus("service_ready")
             }
@@ -132,6 +134,7 @@ object CloudBridge {
         streaming.set(false)
         resetTouch()
         gDeferredTouch.clear()
+        touchWaitReported = false
         val pin = prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commandQueue").child(pin).removeEventListener(it) }
@@ -335,7 +338,7 @@ object CloudBridge {
                 val map = snap.value as? Map<*, *>
                 val action = map?.get("action") as? String
                 val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) {
+                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshTouch(ts)) {
                     snap.ref.removeValue()
                     return
                 }
@@ -363,9 +366,11 @@ object CloudBridge {
                     }
                     val svc = RemoteService.instance
                     if (svc == null) {
-                        // Keep this event in Firebase. onServiceReady() reattaches the
-                        // child listener and replays it when Accessibility comes online.
-                        publishCommandStatus("touch", "Waiting for Accessibility service; touch event retained")
+                        // Keep only fresh events; onServiceReady() reattaches the listener.
+                        if (!touchWaitReported) {
+                            touchWaitReported = true
+                            publishCommandStatus("touch", "Waiting for Accessibility service; recent touch events retained")
+                        }
                         return@post
                     }
                     touchStream(svc, kind, x, y)
@@ -386,6 +391,9 @@ object CloudBridge {
 
     private fun isFreshCommand(ts: Long): Boolean =
         ts > 0L && System.currentTimeMillis() - ts in 0L..30_000L
+
+    private fun isFreshTouch(ts: Long): Boolean =
+        ts > 0L && System.currentTimeMillis() - ts in 0L..1_500L
 
     private fun commandIdentity(action: String, map: Map<*, *>): String =
         (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
