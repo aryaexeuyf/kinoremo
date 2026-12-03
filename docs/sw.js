@@ -1,4 +1,4 @@
-const CACHE = "kinoremo-v11";
+const CACHE = "kinoremo-v12";
 const ASSETS = [
   "./",
   "./index.html",
