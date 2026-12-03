@@ -97,7 +97,13 @@ object CloudBridge {
 
     fun onServiceReady() {
         if (prefs?.cloudEnabled == true) {
-            if (!running.get()) start() else pushStatus("service_ready")
+            if (!running.get()) {
+                start()
+            } else {
+                // Replay touch events retained while Accessibility was unavailable.
+                listenTouchStream()
+                pushStatus("service_ready")
+            }
         }
     }
 
@@ -144,6 +150,8 @@ object CloudBridge {
         try {
             db.child("devices").child(pin).removeValue()
             db.child("previews").child(pin).removeValue()
+            db.child("commandQueue").child(pin).removeValue()
+            db.child("touchQueue").child(pin).removeValue()
         } catch (_: Exception) {}
     }
 
@@ -321,6 +329,7 @@ object CloudBridge {
      */
     private fun listenTouchStream() {
         val pin = prefs?.pin ?: return
+        touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
         touchListener = object : ChildEventListener {
             override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
                 val map = snap.value as? Map<*, *>
@@ -348,10 +357,18 @@ object CloudBridge {
                 // ChildEventListener preserves push-key order, so down/move/up
                 // cannot be collapsed into a single last-value snapshot.
                 main.post {
-                    if (running.get()) {
-                        val svc = RemoteService.instance
-                        if (svc != null) touchStream(svc, kind, x, y)
+                    if (!running.get()) {
+                        snap.ref.removeValue()
+                        return@post
                     }
+                    val svc = RemoteService.instance
+                    if (svc == null) {
+                        // Keep this event in Firebase. onServiceReady() reattaches the
+                        // child listener and replays it when Accessibility comes online.
+                        publishCommandStatus("touch", "Waiting for Accessibility service; touch event retained")
+                        return@post
+                    }
+                    touchStream(svc, kind, x, y)
                     snap.ref.removeValue()
                 }
             }
