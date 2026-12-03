@@ -43,7 +43,9 @@ A GitHub Actions workflow builds the APK and runs a JavaScript syntax check for 
 Firebase Realtime Database is used for presence, commands, quality preferences and preview frames. Relevant paths:
 
 - `/devices/{phoneCode}`
-- `/commands/{phoneCode}/queue/{pushId}`
+- `/commandQueue/{phoneCode}/{pushId}`
+- `/touchQueue/{phoneCode}/{pushId}` (ordered pointer phases for live touch)
+- `/commands/{phoneCode}` (legacy command compatibility)
 - `/viewers/{phoneCode}/{viewerId}`
 - `/quality/{phoneCode}`
 - `/previews/{phoneCode}`
@@ -57,6 +59,6 @@ KinoRemo contains modifications based on [vitRemote](https://github.com/vitvu/vi
 **by APTECH Dev**
 
 
-## Compatibility note
+## Transport compatibility note
 
-The dashboard keeps the ordered `commands/{phoneCode}/queue` stream for current APK builds and also updates the legacy `commands/{phoneCode}` command value without replacing the queue. This keeps older installed APK builds compatible with basic navigation and pointer gestures while users update the app.
+Current builds use `commandQueue/{phoneCode}` for ordered navigation/tool commands and `touchQueue/{phoneCode}/{pushId}` as an ordered child queue for live pointer phases. The dashboard also updates the legacy `commands/{phoneCode}` value for older APKs' basic command compatibility. Live touch through the dedicated `touchQueue` path requires the matching current Android APK.

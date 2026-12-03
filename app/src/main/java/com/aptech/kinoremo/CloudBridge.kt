@@ -59,9 +59,7 @@ object CloudBridge {
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ChildEventListener? = null
-    private var rootCmdListener: ValueEventListener? = null
-    @Volatile private var rootListenerPrimed = false
-    @Volatile private var lastRootCommandKey: String? = null
+    private var touchListener: ChildEventListener? = null
     private val processedCommandIds = LinkedHashSet<String>()
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
@@ -114,6 +112,7 @@ object CloudBridge {
         Log.i(TAG, "start")
         pushStatus("started")
         listenCommands()
+        listenTouchStream()
         listenViewers()
         listenQuality()
         listenClipboard()
@@ -125,17 +124,15 @@ object CloudBridge {
         streaming.set(false)
         val pin = prefs?.pin ?: return
         try {
-            cmdListener?.let { db.child("commands").child(pin).child("queue").removeEventListener(it) }
-            rootCmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
+            cmdListener?.let { db.child("commandQueue").child(pin).removeEventListener(it) }
+            touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
             val clipboard = appCtx?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             clipboardListener?.let { clipboard?.removePrimaryClipChangedListener(it) }
         } catch (_: Exception) {}
         cmdListener = null
-        rootCmdListener = null
-        rootListenerPrimed = false
-        lastRootCommandKey = null
+        touchListener = null
         synchronized(processedCommandIds) { processedCommandIds.clear() }
         viewersListener = null
         qualityListener = null
@@ -289,9 +286,6 @@ object CloudBridge {
      */
     private fun listenCommands() {
         val pin = prefs?.pin ?: return
-        rootListenerPrimed = false
-        lastRootCommandKey = null
-
         cmdListener = object : ChildEventListener {
             override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
                 val map = snap.value as? Map<*, *>
@@ -311,33 +305,62 @@ object CloudBridge {
                 publishCommandStatus("queue", "Firebase queue listener cancelled: " + error.message)
             }
         }
-        db.child("commands").child(pin).child("queue").addChildEventListener(cmdListener!!)
+        // Durable actions are kept outside /commands/{pin}. A value listener on
+        // the parent would download the entire queue whenever any child changed.
+        db.child("commandQueue").child(pin).addChildEventListener(cmdListener!!)
+        publishCommandStatus("ready", "Listening for ordered commands and live touch")
+    }
 
-        // Compatibility path for legacy web pages and installed APK generations.
-        // Ignore the first snapshot so an old persisted command cannot replay on connect.
-        rootCmdListener = object : ValueEventListener {
-            override fun onDataChange(snap: DataSnapshot) {
+    /**
+     * Touch uses a dedicated short-lived child queue. Push-key ordering preserves
+     * down/move/up, and each item is removed as soon as it reaches the main thread.
+     */
+    private fun listenTouchStream() {
+        val pin = prefs?.pin ?: return
+        touchListener = object : ChildEventListener {
+            override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
                 val map = snap.value as? Map<*, *>
                 val action = map?.get("action") as? String
                 val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (!rootListenerPrimed) {
-                    rootListenerPrimed = true
-                    lastRootCommandKey = if (map != null && action != null) commandIdentity(action, map) else null
+                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) {
+                    snap.ref.removeValue()
                     return
                 }
-                if (map == null || action == null || !isFreshCommand(ts)) return
-                val key = commandIdentity(action, map)
-                if (key == lastRootCommandKey) return
-                lastRootCommandKey = key
-                receiveCommand(action, map, ts, null)
+                val x = (map["x"] as? Number)?.toInt()
+                val y = (map["y"] as? Number)?.toInt()
+                if (x == null || y == null) {
+                    snap.ref.removeValue()
+                    return
+                }
+                val kind = when (action) {
+                    "td" -> 0
+                    "tm" -> 1
+                    "tu" -> 2
+                    else -> {
+                        snap.ref.removeValue()
+                        return
+                    }
+                }
+                // ChildEventListener preserves push-key order, so down/move/up
+                // cannot be collapsed into a single last-value snapshot.
+                main.post {
+                    if (running.get()) {
+                        val svc = RemoteService.instance
+                        if (svc != null) touchStream(svc, kind, x, y)
+                    }
+                    snap.ref.removeValue()
+                }
             }
+
+            override fun onChildChanged(snap: DataSnapshot, previousChildName: String?) {}
+            override fun onChildRemoved(snap: DataSnapshot) {}
+            override fun onChildMoved(snap: DataSnapshot, previousChildName: String?) {}
             override fun onCancelled(error: DatabaseError) {
-                Log.w(TAG, "legacy command listener cancelled: " + error.message)
-                publishCommandStatus("root", "Firebase legacy listener cancelled: " + error.message)
+                Log.w(TAG, "touch queue cancelled: " + error.message)
+                publishCommandStatus("touch", "Firebase touch queue cancelled: " + error.message)
             }
         }
-        db.child("commands").child(pin).addValueEventListener(rootCmdListener!!)
-        publishCommandStatus("ready", "Listening for queue and legacy commands")
+        db.child("touchQueue").child(pin).addChildEventListener(touchListener!!)
     }
 
     private fun isFreshCommand(ts: Long): Boolean =
