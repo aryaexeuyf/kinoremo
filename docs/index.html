@@ -167,52 +167,46 @@ function addRecordedEvent(code,payload){
  const elapsed=performance.now()-state.started;
  if(elapsed>MAX_RECORD_MS){stopRecording(code);toast("Batas rekam 30 menit tercapai");return}
  if(state.events.length>=MAX_EVENTS){stopRecording(code);toast("Batas jumlah gerakan tercapai");return}
- state.events.push([Math.round(elapsed),payload.action,payload.x??0,payload.y??0,payload.x2??0,payload.y2??0,payload.dur??0,!!payload.long]);
+ state.events.push([Math.round(elapsed),payload.action,payload.x??0,payload.y??0,payload.x2??0,payload.y2??0,payload.dur??0,!!payload.long,payload.points||null]);
  updateRecordStatus(code);
 }
 function bindScreen(screen,code){
  let active=null;
- const moveThreshold=125;
  screen.addEventListener("contextmenu",e=>e.preventDefault());
  screen.addEventListener("dragstart",e=>e.preventDefault());
  screen.addEventListener("pointerdown",e=>{
   if(isPlaying(code)||active||e.isPrimary===false||(e.pointerType==="mouse"&&e.button!==0))return;
-  e.preventDefault();
-  const [x,y]=pointInScreen(screen,e);
-  active={pointerId:e.pointerId,x0:x,y0:y,x,y,started:performance.now(),moved:false};
-  try{screen.setPointerCapture(e.pointerId)}catch(error){console.debug("Pointer capture unavailable",error)}
+  const box=visibleScreenRect(screen);
+  if(e.clientX<box.left||e.clientX>box.left+box.width||e.clientY<box.top||e.clientY>box.top+box.height)return;
+  e.preventDefault();const [x,y]=pointInScreen(screen,e);
+  active={pointerId:e.pointerId,started:performance.now(),points:[[x,y]],lastClientX:e.clientX,lastClientY:e.clientY};
+  try{screen.setPointerCapture(e.pointerId)}catch{}
  });
  screen.addEventListener("pointermove",e=>{
   if(!active||active.pointerId!==e.pointerId||isPlaying(code))return;
-  const [x,y]=pointInScreen(screen,e);active.x=x;active.y=y;
-  if(Math.hypot(x-active.x0,y-active.y0)>=moveThreshold)active.moved=true;
- });
- const finish=e=>{
-  if(!active||active.pointerId!==e.pointerId)return;
-  const gesture=active;active=null;
-  if(e.type==="pointercancel"||isPlaying(code))return;
-  const [x,y]=pointInScreen(screen,e);
-  const elapsed=Math.max(1,performance.now()-gesture.started);
-  let payload;
-  if(gesture.moved||Math.hypot(x-gesture.x0,y-gesture.y0)>=moveThreshold){
-   payload={action:"swipe",x:gesture.x0,y:gesture.y0,x2:x,y2:y,dur:Math.max(90,Math.min(1200,Math.round(elapsed)))};
-  }else{
-   payload={action:"tap",x:gesture.x0,y:gesture.y0,long:elapsed>=480};
+  const events=typeof e.getCoalescedEvents==="function"?e.getCoalescedEvents():[e];
+  for(const point of events){
+   if(active.points.length>=240)break;
+   if(Math.hypot(point.clientX-active.lastClientX,point.clientY-active.lastClientY)<2)continue;
+   const [x,y]=pointInScreen(screen,point);active.points.push([x,y]);active.lastClientX=point.clientX;active.lastClientY=point.clientY;
   }
-  command(code,payload);
-  addRecordedEvent(code,payload);
- };
- screen.addEventListener("pointerup",finish);
- screen.addEventListener("pointercancel",finish);
- screen.addEventListener("lostpointercapture",finish);
+ });
+ screen.addEventListener("pointerup",e=>{
+  if(!active||active.pointerId!==e.pointerId)return;
+  const stroke=active;active=null;if(isPlaying(code))return;
+  const [x,y]=pointInScreen(screen,e),last=stroke.points[stroke.points.length-1];
+  if(last[0]!==x||last[1]!==y){if(stroke.points.length<240)stroke.points.push([x,y]);else stroke.points[stroke.points.length-1]=[x,y]}
+  const payload={action:"stroke",points:stroke.points,dur:Math.max(1,Math.min(60000,Math.round(performance.now()-stroke.started)))};
+  command(code,payload);addRecordedEvent(code,payload);
+ });
+ screen.addEventListener("pointercancel",e=>{if(active&&active.pointerId===e.pointerId)active=null});
+ screen.addEventListener("lostpointercapture",e=>{if(active&&active.pointerId===e.pointerId)active=null});
  screen.addEventListener("wheel",e=>{
-  if(isPlaying(code))return;
-  e.preventDefault();
+  if(isPlaying(code))return;e.preventDefault();
   const [x,y]=pointInScreen(screen,e),box=visibleScreenRect(screen);
-  const delta=Math.max(-220,Math.min(220,-e.deltaY*1.25));
-  if(Math.abs(delta)<1)return;
+  const delta=Math.max(-260,Math.min(260,-e.deltaY*1.25));if(Math.abs(delta)<1)return;
   const y2=Math.max(0,Math.min(10000,Math.round(y+delta/Math.max(1,box.height)*10000)));
-  const payload={action:"swipe",x,y:Math.max(0,Math.min(10000,y)),x2:x,y2,dur:Math.max(100,Math.min(300,Math.round(Math.abs(delta)*.9)))};
+  const payload={action:"swipe",x,y,x2:x,y2,dur:Math.max(100,Math.min(350,Math.round(Math.abs(delta)*.9)))};
   command(code,payload);addRecordedEvent(code,payload);
  },{passive:false});
 }
@@ -232,15 +226,12 @@ function updateRecordStatus(code){
  const state=recordings.get(code);
  if(state){el.textContent="Recording · "+Math.floor((performance.now()-state.started)/1000)+"s · "+state.events.length+" events";el.classList.add("active")}
 }
-function startRecording(code){
+function startRecording(code,mode=1){
  if(isPlaying(code))return toast("Stop playback first");
  if(recordings.has(code))return toast("Recording is already running");
  recordingDrafts.delete(code);
- command(code,{action:"home"},true);
- recordings.set(code,{started:performance.now(),events:[]});
- const timer=setTimeout(()=>{stopRecording(code);toast("Recording stopped at 30 minutes")},MAX_RECORD_MS);
- recordings.get(code).timer=timer;
- updateRecordStatus(code);toast("Recording started · device moved to Home");
+ const begin=()=>{recordings.set(code,{started:performance.now(),events:[],mode});const timer=setTimeout(()=>{stopRecording(code);toast("Recording stopped at 30 minutes")},MAX_RECORD_MS);recordings.get(code).timer=timer;updateRecordStatus(code);toast(mode===1?"Gesture 1 recording · Home mode":"Gesture 2 recording · direct mode")};
+ if(mode===1){command(code,{action:"home"},true);setTimeout(()=>{command(code,{action:"home"},true);setTimeout(begin,260)},180)}else begin();
 }
 function stopRecording(code){
  const s=recordings.get(code);if(!s)return;
@@ -252,9 +243,12 @@ function saveRecording(code){
  const active=recordings.get(code);if(active)stopRecording(code);
  const done=active||recordingDrafts.get(code);if(!done)return toast("Ora ono recording anyar sing kudu disimpen");
  if(!done.events.length)return toast("Recording kosong");
- const data={version:1,duration:Math.min(MAX_RECORD_MS,Math.round(performance.now()-done.started)),events:done.events};
- try{localStorage.setItem(gestureKey(code),JSON.stringify(data));recordingDrafts.delete(code);toast("Recording disimpen lokal kanggo "+code);renderRecordStatus(code)}
- catch(e){toast("Storage browser penuh · rekaman ora kesimpen")}
+ const finish=()=>{
+  const data={version:2,mode:done.mode||1,duration:Math.min(MAX_RECORD_MS,Math.round(performance.now()-done.started)),events:done.events};
+  try{localStorage.setItem(gestureKey(code),JSON.stringify(data));recordingDrafts.delete(code);toast("Recording disimpen lokal kanggo "+code);renderRecordStatus(code)}
+  catch(e){toast("Storage browser penuh · rekaman ora kesimpen")}
+ };
+ if((done.mode||1)===1){command(code,{action:"home"},true);setTimeout(()=>{command(code,{action:"home"},true);setTimeout(finish,260)},180)}else finish();
 }
 function renderRecordStatus(code){
  const card=document.querySelector('.phone-card[data-code="'+code+'"]');if(!card)return;
@@ -265,14 +259,14 @@ function stopPlayback(code){
  const p=playbacks.get(code);if(!p)return;
  p.timers.forEach(clearTimeout);playbacks.delete(code);
  const last=p.events[p.events.length-1];
- if(last&&(last[1]==="td"||last[1]==="tm"))command(code,{action:"tu",x:last[2],y:last[3]},true);
+ 
  updatePlaybackUi(code);toast("Playback stopped");
 }
 function playRecording(code){
  const data=getSavedRecording(code);if(!data||!data.events.length)return toast("Durung ana recording kanggo HP iki");
  if(recordings.has(code))stopRecording(code);
  if(isPlaying(code))return stopPlayback(code);
- const p={events:data.events,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
+ const p={events:data.events,mode:data.mode||1,loop:!!document.querySelector('[data-loop="'+code+'"]')?.checked,timers:[]};
  playbacks.set(code,p);updatePlaybackUi(code);
  const schedule=(fn,delay)=>{const id=setTimeout(fn,Math.max(0,delay));p.timers.push(id)};
  const runCycle=()=>{
@@ -287,10 +281,10 @@ function playRecording(code){
      schedule(()=>{if(p.loop){p.timers=[];runCycle()}else{playbacks.delete(code);updatePlaybackUi(code);toast("Playback selesai")}},400);return;
     }
     const ev=data.events[index++],delay=Math.max(0,ev[0]-previousAt);previousAt=ev[0];
-    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7]},true);next()},delay);
+    schedule(()=>{if(!isPlaying(code)||playbacks.get(code)!==p)return;command(code,{action:ev[1],x:ev[2],y:ev[3],x2:ev[4],y2:ev[5],dur:ev[6],long:!!ev[7],points:ev[8]||undefined},true);next()},delay);
    };
    next();
-  },650);
+  },p.mode===1?420:0);
  };
  runCycle();toast(p.loop?"Playback + loop aktif":"Playback started · controls locked");
 }
@@ -374,14 +368,14 @@ function render(){
    '<div class="type-row"><input class="type-input" placeholder="Type into focused phone field"><button data-action="send-type">Send</button></div>'+
    '<section class="tool-panel"><div class="tool-head"><span class="tool-title">Clipboard bridge</span><span class="tool-sub">Sync default ON</span></div><textarea class="clip-area" rows="2" placeholder="Text to send to phone"></textarea><div class="tool-actions"><button data-action="web-to-phone">Web → phone</button><button data-action="phone-to-web">Phone → web</button><button data-action="copy-phone">Copy phone text</button></div></section>'+
    '<section class="tool-panel"><div class="tool-head"><span class="tool-title">App manager</span><span class="tool-sub">Per device</span></div><div class="tool-actions"><button data-action="load-apps">Load installed apps</button></div><div class="app-list"><div class="app-empty">Load installed apps to manage this device.</div></div></section>'+
-   '<section class="tool-panel"><div class="tool-head"><span class="tool-title">Gesture studio</span><span class="tool-sub">Local · max 30 min</span></div><div class="record-row"><button data-action="record" class="primary">● Record</button><button data-action="save-record">Save</button><button data-action="play-record">Play</button><button data-action="stop-play" disabled>Stop</button><label class="loop-setting"><input type="checkbox" data-loop="'+d.code+'"> Loop</label></div><div class="record-status">No saved recording</div></section>';
+   '<section class="tool-panel"><div class="tool-head"><span class="tool-title">Gesture studio</span><span class="tool-sub">Local · max 30 min</span></div><div class="record-row"><button data-action="record" data-mode="1" class="primary">● Gesture 1</button><button data-action="record" data-mode="2">Gesture 2</button><button data-action="save-record">Save</button><button data-action="play-record">Play</button><button data-action="stop-play" disabled>Stop</button><label class="loop-setting"><input type="checkbox" data-loop="'+d.code+'"> Loop</label></div><div class="record-status">No saved recording</div></section>';
   $("farm").appendChild(card);
   const screen=card.querySelector(".screen");bindScreen(screen,d.code);
   card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{
    const action=b.dataset.action;
    if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code)lockedCode=null;render();return}
    if(action==="focus"){lockedCode=lockedCode===d.code?null:d.code;safeSet("kinoremo_lock",lockedCode||"");render();return}
-   if(action==="record")return startRecording(d.code);
+   if(action==="record")return startRecording(d.code,Number(b.dataset.mode)||1);
    if(action==="save-record")return saveRecording(d.code);
    if(action==="play-record")return playRecording(d.code);
    if(action==="stop-play")return stopPlayback(d.code);
@@ -400,7 +394,7 @@ function render(){
    }
    if(action==="load-apps"){command(d.code,{action:"apps_list"},true);toast("Loading app list");return}
    if(action==="app_hide"||action==="app_unhide"||action==="app_uninstall")return;
-   command(d.code,{action},false);if(action!=="send-type")toast(action);
+   command(d.code,{action},false);if(["back","home","recents","notif"].includes(action))addRecordedEvent(d.code,{action});if(action!=="send-type")toast(action);
   }));
   renderRecordStatus(d.code);
  });
