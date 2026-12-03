@@ -62,6 +62,8 @@ object CloudBridge {
     private val processedCommandIds = LinkedHashSet<String>()
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
+    private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
+    @Volatile private var lastRemoteClipboardText: String? = null
 
     // Adaptive quality (changed from web)
     @Volatile private var previewW = 360
@@ -111,6 +113,7 @@ object CloudBridge {
         listenCommands()
         listenViewers()
         listenQuality()
+        listenClipboard()
         scheduleHeartbeat()
     }
 
@@ -123,6 +126,8 @@ object CloudBridge {
             rootCmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
             viewersListener?.let { db.child("viewers").child(pin).removeEventListener(it) }
             qualityListener?.let { db.child("quality").child(pin).removeEventListener(it) }
+            val clipboard = appCtx?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboardListener?.let { clipboard?.removePrimaryClipChangedListener(it) }
         } catch (_: Exception) {}
         cmdListener = null
         rootCmdListener = null
@@ -131,6 +136,7 @@ object CloudBridge {
         synchronized(processedCommandIds) { processedCommandIds.clear() }
         viewersListener = null
         qualityListener = null
+        clipboardListener = null
         try {
             db.child("devices").child(pin).removeValue()
             db.child("previews").child(pin).removeValue()
@@ -170,6 +176,28 @@ object CloudBridge {
             override fun onCancelled(error: DatabaseError) {}
         }
         db.child("quality").child(pin).addValueEventListener(qualityListener!!)
+    }
+
+    private fun listenClipboard() {
+        val ctx = appCtx ?: return
+        val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboardListener?.let { clipboard.removePrimaryClipChangedListener(it) }
+        clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+            try {
+                val clip = clipboard.primaryClip ?: return@OnPrimaryClipChangedListener
+                if (clip.itemCount == 0) return@OnPrimaryClipChangedListener
+                val text = clip.getItemAt(0).coerceToText(ctx)?.toString() ?: return@OnPrimaryClipChangedListener
+                if (text.isBlank() || text.length > 100_000 || text == lastRemoteClipboardText) return@OnPrimaryClipChangedListener
+                val pin = prefs?.pin ?: return@OnPrimaryClipChangedListener
+                db.child("devices").child(pin).child("clipboard").setValue(
+                    mapOf("text" to text, "ts" to System.currentTimeMillis())
+                )
+                publishActionResult("Phone clipboard synced to web")
+            } catch (e: Exception) {
+                Log.d(TAG, "clipboard watcher unavailable: ${e.message}")
+            }
+        }
+        clipboard.addPrimaryClipChangedListener(clipboardListener!!)
     }
 
     private fun pushStatus(note: String?) {
@@ -507,6 +535,7 @@ object CloudBridge {
         if (text.length > 100_000) return publishActionResult("Clipboard rejected: text is too large")
         try {
             val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            lastRemoteClipboardText = text
             clipboard.setPrimaryClip(ClipData.newPlainText("KinoRemo", text))
             publishActionResult("Text copied to phone clipboard")
         } catch (e: Exception) {
