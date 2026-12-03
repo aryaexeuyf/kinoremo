@@ -2,6 +2,7 @@ package com.aptech.kinoremo
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -13,6 +14,8 @@ import android.graphics.Bitmap
 import android.graphics.Path
 import android.media.AudioManager
 import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
@@ -200,6 +203,8 @@ object CloudBridge {
         clipboard.addPrimaryClipChangedListener(clipboardListener!!)
     }
 
+    private fun Double.formatOne(): String = String.format(java.util.Locale.US, "%.1f", this)
+
     private fun pushStatus(note: String?) {
         val p = prefs ?: return
         val pin = p.pin
@@ -207,6 +212,10 @@ object CloudBridge {
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
         val svc = RemoteService.instance
         val screen = DeviceInfo.screenSize(ctx)
+        val memory = ActivityManager.MemoryInfo().also {
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
+        }
+        val storage = StatFs(Environment.getDataDirectory().path)
         val data = hashMapOf<String, Any?>(
             "status" to when {
                 streaming.get() && svc != null -> "streaming"
@@ -226,7 +235,9 @@ object CloudBridge {
                 "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
                 "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
                 "screen" to "${screen.x}x${screen.y}",
-                "lastSeen" to System.currentTimeMillis()
+                "lastSeen" to System.currentTimeMillis(),
+                "ram" to "${((memory.totalMem - memory.availMem) / 1_000_000_000.0).formatOne()} / ${(memory.totalMem / 1_000_000_000.0).formatOne()} GB",
+                "storage" to "${((storage.totalBytes - storage.availableBytes) / 1_000_000_000.0).formatOne()} / ${(storage.totalBytes / 1_000_000_000.0).formatOne()} GB"
             ),
             "ts" to ServerValue.TIMESTAMP
         )
