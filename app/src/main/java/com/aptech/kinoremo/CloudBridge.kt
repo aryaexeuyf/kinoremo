@@ -391,6 +391,7 @@ object CloudBridge {
             "recents" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
             "notif" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
             "power" -> handlePower(svc)
+            "wake" -> wakeScreen()
             "vol_up" -> volume(AudioManager.ADJUST_RAISE)
             "vol_down" -> volume(AudioManager.ADJUST_LOWER)
             "vol_mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
@@ -645,6 +646,25 @@ object CloudBridge {
             (ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager)
                 .adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI)
         } catch (_: Exception) {}
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wakeScreen() {
+        val ctx = appCtx ?: return
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive) return
+        try {
+            val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE
+            val wakeLock = pm.newWakeLock(flags, "kinoremo:wake-refresh")
+            wakeLock.acquire(3000L)
+            main.postDelayed({
+                try { if (wakeLock.isHeld) wakeLock.release() } catch (_: Exception) {}
+            }, 2500L)
+            publishActionResult("Wake requested")
+        } catch (e: Exception) {
+            publishActionResult("Wake blocked by Android: " + (e.message ?: "unknown"))
+        }
     }
 
     @Suppress("DEPRECATION")
