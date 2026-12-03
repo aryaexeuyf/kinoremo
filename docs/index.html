@@ -158,9 +158,10 @@ function touchCommand(code,action,x,y){
  [...new Set(targets)].forEach(target=>{
   const ts=Date.now();
   const body={action,x,y,ts,from:viewerId,commandId:viewerId+"_"+ts.toString(36)+"_"+(++commandSequence).toString(36)};
-  // Latest pointer phase replaces the previous one: no push/remove/ack storm.
-  set(ref(db,"touch/"+target),body).catch(error=>{
-   console.warn("KinoRemo live touch:",error);
+  // Small ordered queue dedicated to touch; separate from navigation commands
+  // so touch cannot trigger parent snapshots of the durable command queue.
+  push(ref(db,"touchQueue/"+target),body).catch(error=>{
+   console.warn("KinoRemo touch queue:",error);
    toast("Touch ora iso dikirim menyang HP");
   });
  });
@@ -204,7 +205,14 @@ function bindScreen(screen,code){
   const state=active;active=null;
   if(state.moveTimer)clearTimeout(state.moveTimer);
   const [x,y]=event&&Number.isFinite(event.clientX)?pointInScreen(screen,event):state.latest;
-  if(state.continuous)sendPhase("tu",x,y);
+  if(state.continuous){
+   // Flush the last sampled move before touch-up, preserving the final point.
+   if(state.lastSentX!==state.latest[0]||state.lastSentY!==state.latest[1]){
+    state.lastSentX=state.latest[0];state.lastSentY=state.latest[1];
+    sendPhase("tm",state.latest[0],state.latest[1]);
+   }
+   sendPhase("tu",x,y);
+  }
   else{
    const elapsed=performance.now()-state.started;
    const moved=Math.hypot((event?.clientX??state.lastClientX)-state.startClientX,(event?.clientY??state.lastClientY)-state.startClientY)>8;
@@ -230,7 +238,10 @@ function bindScreen(screen,code){
   const continuous=card?.dataset.touchStream!=="false";
   active={pointerId:e.pointerId,started:performance.now(),start:[x,y],latest:[x,y],startClientX:e.clientX,startClientY:e.clientY,lastClientX:e.clientX,lastClientY:e.clientY,continuous,moveTimer:0};
   try{screen.setPointerCapture(e.pointerId)}catch{}
-  if(continuous)sendPhase("td",x,y);
+  if(continuous){
+   active.lastSentX=x;active.lastSentY=y;
+   sendPhase("td",x,y);
+  }
  });
  screen.addEventListener("pointermove",e=>{
   if(!active||active.pointerId!==e.pointerId||isPlaying(code))return;
@@ -255,7 +266,11 @@ function bindScreen(screen,code){
   if(!active||active.pointerId!==e.pointerId)return;
   const state=active;active=null;
   if(state.moveTimer)clearTimeout(state.moveTimer);
-  if(state.continuous)sendPhase("tu",state.latest[0],state.latest[1]);
+  if(state.continuous){
+   if(state.lastSentX!==state.latest[0]||state.lastSentY!==state.latest[1])
+    sendPhase("tm",state.latest[0],state.latest[1]);
+   sendPhase("tu",state.latest[0],state.latest[1]);
+  }
  });
  screen.addEventListener("wheel",e=>{
   if(isPlaying(code))return;
