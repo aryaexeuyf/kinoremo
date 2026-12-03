@@ -404,7 +404,7 @@ function ensureListeners(device){
     action.textContent="Phone status · "+data.commandStatus.message;
    }else if(data.actionResult)action.textContent=data.actionResult;
   }
-  const clip=data.clipboard;if(clip&&clip.ts){const area=card.querySelector(".clip-area");if(area&&Number(area.dataset.clipTs||0)<Number(clip.ts)){area.value=clip.text||"";area.dataset.clipTs=clip.ts;if(clip.text){clips=clips.filter(x=>x!==clip.text);clips.unshift(clip.text);clips=clips.slice(0,30);saveClips();renderClips();try{navigator.clipboard?.writeText(clip.text).catch(()=>{})}catch{}}}}
+  const clip=data.clipboard;if($("clipboardEnabled").checked&&clip&&clip.ts){const area=card.querySelector(".clip-area");if(area&&Number(area.dataset.clipTs||0)<Number(clip.ts)){area.value=clip.text||"";area.dataset.clipTs=clip.ts;if(clip.text){clips=clips.filter(x=>x!==clip.text);clips.unshift(clip.text);clips=clips.slice(0,30);saveClips();renderClips();try{navigator.clipboard?.writeText(clip.text).catch(()=>{})}catch{}}}}
  }));
  off.push(onValue(ref(db,"previews/"+code),snap=>{
   const data=snap.val();if(!data?.img)return;
@@ -451,7 +451,7 @@ function render(){
   card.querySelectorAll("[data-action]").forEach(b=>b.addEventListener("click",async()=>{
    const action=b.dataset.action;
    if(action==="tools"){const panel=card.querySelector(".device-tools");panel.hidden=!panel.hidden;b.setAttribute("aria-expanded",String(!panel.hidden));return}
-   if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code)lockedCode=null;render();return}
+   if(action==="remove"){if(!confirm("Remove phone "+d.code+" saka dashboard iki?"))return;stopPlayback(d.code);if(recordings.has(d.code))stopRecording(d.code);devices=devices.filter(x=>x.code!==d.code);saveDevices();if(lockedCode===d.code){lockedCode=null;safeSet("kinoremo_lock","")}if(keyboardTargetCode===d.code)keyboardTargetCode=null;render();return}
    if(action==="focus"){lockedCode=lockedCode===d.code?null:d.code;safeSet("kinoremo_lock",lockedCode||"");render();return}
    if(action==="record")return startRecording(d.code,Number(b.dataset.mode)||1);
    if(action==="save-record")return saveRecording(d.code);

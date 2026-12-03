@@ -61,6 +61,7 @@ object CloudBridge {
     private var cmdListener: ChildEventListener? = null
     private var touchListener: ChildEventListener? = null
     private val processedCommandIds = LinkedHashSet<String>()
+    @Volatile private var boundPin: String? = null
     private var viewersListener: ValueEventListener? = null
     private var qualityListener: ValueEventListener? = null
     private var clipboardListener: ClipboardManager.OnPrimaryClipChangedListener? = null
@@ -80,10 +81,13 @@ object CloudBridge {
     // Continuous gesture state (emulator-like)
     private var gActive = false
     private var gInFlight = false
+    private var touchWaitReported = false
     private var gUp = false
     private var gLastX = 0f
     private var gLastY = 0f
     private var gSegAt = 0L
+    // Preserve a complete next gesture if it arrives before the previous UP callback.
+    private val gDeferredTouch = java.util.ArrayDeque<Triple<Int, Int, Int>>()
     private val gPending = ArrayList<Float>()
     private var gStroke: GestureDescription.StrokeDescription? = null
 
@@ -95,7 +99,14 @@ object CloudBridge {
 
     fun onServiceReady() {
         if (prefs?.cloudEnabled == true) {
-            if (!running.get()) start() else pushStatus("service_ready")
+            if (!running.get()) {
+                start()
+            } else {
+                touchWaitReported = false
+                // Replay only recent touch events retained while Accessibility was unavailable.
+                listenTouchStream()
+                pushStatus("service_ready")
+            }
         }
     }
 
@@ -104,11 +115,24 @@ object CloudBridge {
     }
 
     fun forceUpdatePresence() {
-        if (running.get()) pushStatus(null)
+        if (!running.get()) return
+        if (prefs?.pin != boundPin) {
+            // A regenerated Phone Code changes every Firebase path. Rebind all listeners
+            // instead of leaving the bridge subscribed to the previous code forever.
+            stop()
+            if (prefs?.cloudEnabled == true) start()
+        } else {
+            pushStatus(null)
+        }
     }
 
     private fun start() {
         if (!running.compareAndSet(false, true)) return
+        boundPin = prefs?.pin
+        if (boundPin == null) {
+            running.set(false)
+            return
+        }
         Log.i(TAG, "start")
         pushStatus("started")
         listenCommands()
@@ -122,7 +146,10 @@ object CloudBridge {
     private fun stop() {
         if (!running.compareAndSet(true, false)) return
         streaming.set(false)
-        val pin = prefs?.pin ?: return
+        resetTouch()
+        gDeferredTouch.clear()
+        touchWaitReported = false
+        val pin = boundPin ?: prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commandQueue").child(pin).removeEventListener(it) }
             touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
@@ -137,9 +164,12 @@ object CloudBridge {
         viewersListener = null
         qualityListener = null
         clipboardListener = null
+        boundPin = null
         try {
             db.child("devices").child(pin).removeValue()
             db.child("previews").child(pin).removeValue()
+            db.child("commandQueue").child(pin).removeValue()
+            db.child("touchQueue").child(pin).removeValue()
         } catch (_: Exception) {}
     }
 
@@ -317,12 +347,13 @@ object CloudBridge {
      */
     private fun listenTouchStream() {
         val pin = prefs?.pin ?: return
+        touchListener?.let { db.child("touchQueue").child(pin).removeEventListener(it) }
         touchListener = object : ChildEventListener {
             override fun onChildAdded(snap: DataSnapshot, previousChildName: String?) {
                 val map = snap.value as? Map<*, *>
                 val action = map?.get("action") as? String
                 val ts = (map?.get("ts") as? Number)?.toLong() ?: 0L
-                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshCommand(ts)) {
+                if (map == null || action == null || action !in setOf("td", "tm", "tu") || !isFreshTouch(ts)) {
                     snap.ref.removeValue()
                     return
                 }
@@ -344,10 +375,20 @@ object CloudBridge {
                 // ChildEventListener preserves push-key order, so down/move/up
                 // cannot be collapsed into a single last-value snapshot.
                 main.post {
-                    if (running.get()) {
-                        val svc = RemoteService.instance
-                        if (svc != null) touchStream(svc, kind, x, y)
+                    if (!running.get()) {
+                        snap.ref.removeValue()
+                        return@post
                     }
+                    val svc = RemoteService.instance
+                    if (svc == null) {
+                        // Keep only fresh events; onServiceReady() reattaches the listener.
+                        if (!touchWaitReported) {
+                            touchWaitReported = true
+                            publishCommandStatus("touch", "Waiting for Accessibility service; recent touch events retained")
+                        }
+                        return@post
+                    }
+                    touchStream(svc, kind, x, y)
                     snap.ref.removeValue()
                 }
             }
@@ -365,6 +406,9 @@ object CloudBridge {
 
     private fun isFreshCommand(ts: Long): Boolean =
         ts > 0L && System.currentTimeMillis() - ts in 0L..30_000L
+
+    private fun isFreshTouch(ts: Long): Boolean =
+        ts > 0L && System.currentTimeMillis() - ts in 0L..1_500L
 
     private fun commandIdentity(action: String, map: Map<*, *>): String =
         (map["commandId"] as? String)?.takeIf { it.isNotBlank() }
@@ -823,63 +867,160 @@ object CloudBridge {
         }
     }
 
-    /** Continuous finger stream like local vitRemote (down/move/up) */
+    /** Continuous finger stream like local vitRemote (down/move/up). */
     private fun touchStream(svc: AccessibilityService, kind: Int, x: Int, y: Int) {
         if (Build.VERSION.SDK_INT < 26) {
             if (kind == 0) gestureTap(svc, x, y, 45)
             return
         }
+
+        // The prior finger-up has been dispatched but its callback has not arrived.
+        // Queue the next gesture's phases in order instead of dropping its down/move/up.
+        if (gInFlight && !gActive) {
+            if (gDeferredTouch.size < 256) gDeferredTouch.addLast(Triple(kind, x, y))
+            return
+        }
+
         val (px, py) = toPx(x, y)
         if (kind == 0) {
-            gActive = true; gUp = false; gPending.clear()
-            gLastX = px; gLastY = py
-            val path = Path().apply { moveTo(px, py); lineTo(px, py) }
-            dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0, 1, true))
+            // A second down during an active stroke is invalid unless UP is already queued.
+            if (gActive && !gUp) return
+            if (gInFlight) {
+                if (gDeferredTouch.size < 256) gDeferredTouch.addLast(Triple(kind, x, y))
+                return
+            }
+            beginTouch(svc, px, py)
         } else {
             if (!gActive) return
-            gPending.add(px); gPending.add(py)
+            // Only retain the newest move while Android is completing a segment.
+            if (gPending.size >= 2) {
+                gPending[0] = px
+                gPending[1] = py
+            } else {
+                gPending.add(px)
+                gPending.add(py)
+            }
             if (kind == 2) gUp = true
             if (!gInFlight) pump(svc)
+        }
+    }
+
+    private fun beginTouch(svc: AccessibilityService, px: Float, py: Float) {
+        gActive = true
+        gUp = false
+        gPending.clear()
+        gStroke = null
+        gLastX = px
+        gLastY = py
+        gSegAt = SystemClock.uptimeMillis()
+        val path = Path().apply { moveTo(px, py); lineTo(px + 0.1f, py + 0.1f) }
+        dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0L, 16L, true))
+    }
+
+    private fun drainDeferredTouch(svc: AccessibilityService) {
+        // Drain only while no previous final segment is in flight. touchStream()
+        // will naturally pause again if a queued UP starts another async segment.
+        while (gDeferredTouch.isNotEmpty() && !gInFlight) {
+            val event = gDeferredTouch.removeFirst()
+            touchStream(svc, event.first, event.second, event.third)
         }
     }
 
     private val gCallback = object : AccessibilityService.GestureResultCallback() {
         override fun onCompleted(gestureDescription: GestureDescription?) {
             gInFlight = false
-            val svc = RemoteService.instance ?: return
-            pump(svc)
+            val svc = RemoteService.instance
+            if (svc == null) {
+                resetTouch()
+                gDeferredTouch.clear()
+                return
+            }
+            if (gActive || gUp) {
+                pump(svc)
+            } else {
+                gStroke = null
+                gPending.clear()
+            }
+            // If the current stroke is idle between segments, feed queued events now.
+            drainDeferredTouch(svc)
         }
+
         override fun onCancelled(gestureDescription: GestureDescription?) {
-            gInFlight = false; gActive = false
+            Log.w(TAG, "continuous touch stroke cancelled by Android")
+            resetTouch()
+            val svc = RemoteService.instance
+            if (svc != null) drainDeferredTouch(svc) else gDeferredTouch.clear()
         }
     }
 
     private fun pump(svc: AccessibilityService) {
-        if (!gActive || (gPending.isEmpty() && !gUp)) return
+        if (!gActive || gInFlight || (gPending.isEmpty() && !gUp)) return
         val path = Path().apply { moveTo(gLastX, gLastY) }
-        if (gPending.isEmpty()) path.lineTo(gLastX, gLastY)
-        var i = 0
-        while (i < gPending.size) {
-            path.lineTo(gPending[i], gPending[i + 1]); i += 2
-        }
-        if (gPending.isNotEmpty()) {
-            gLastX = gPending[gPending.size - 2]
-            gLastY = gPending[gPending.size - 1]
+        if (gPending.isEmpty()) {
+            path.lineTo(gLastX + 0.1f, gLastY + 0.1f)
+        } else {
+            path.lineTo(gPending[0], gPending[1])
+            gLastX = gPending[0]
+            gLastY = gPending[1]
         }
         gPending.clear()
-        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 180)
-        val s = gStroke!!.continueStroke(path, 0, dur, !gUp)
-        if (gUp) gActive = false
-        dispatchStroke(svc, s)
+
+        // continueStroke creates a segment in a new GestureDescription; its start
+        // time is relative to that new gesture, so it must begin at zero.
+        val duration = (SystemClock.uptimeMillis() - gSegAt).coerceIn(16L, 120L)
+        val keepGoing = !gUp
+        val stroke = try {
+            gStroke?.continueStroke(path, 0L, duration, keepGoing)
+                ?: run {
+                    resetTouch()
+                    drainDeferredTouch(svc)
+                    return
+                }
+        } catch (error: IllegalArgumentException) {
+            Log.w(TAG, "cannot continue touch stroke: ${error.message}")
+            resetTouch()
+            drainDeferredTouch(svc)
+            return
+        } catch (error: IllegalStateException) {
+            Log.w(TAG, "touch stroke is no longer continuable: ${error.message}")
+            resetTouch()
+            drainDeferredTouch(svc)
+            return
+        }
+        if (gUp) {
+            gActive = false
+            gUp = false
+        }
+        dispatchStroke(svc, stroke)
     }
 
-    private fun dispatchStroke(svc: AccessibilityService, s: GestureDescription.StrokeDescription) {
-        gStroke = s
+    private fun dispatchStroke(svc: AccessibilityService, stroke: GestureDescription.StrokeDescription) {
+        gStroke = stroke
         gInFlight = true
         gSegAt = SystemClock.uptimeMillis()
-        if (!svc.dispatchGesture(GestureDescription.Builder().addStroke(s).build(), gCallback, main)) {
-            gInFlight = false; gActive = false
+        val accepted = try {
+            svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(stroke).build(),
+                gCallback,
+                main
+            )
+        } catch (error: Exception) {
+            Log.w(TAG, "dispatch touch stroke failed: ${error.message}")
+            false
         }
+        if (!accepted) {
+            Log.w(TAG, "Android rejected continuous touch segment")
+            resetTouch()
+            drainDeferredTouch(svc)
+        }
+    }
+
+    private fun resetTouch() {
+        gActive = false
+        gInFlight = false
+        gUp = false
+        gStroke = null
+        gPending.clear()
     }
 
     private fun typeText(svc: AccessibilityService, text: String) {
