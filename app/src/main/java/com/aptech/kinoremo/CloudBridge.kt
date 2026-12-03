@@ -2,22 +2,27 @@ package com.aptech.kinoremo
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.media.AudioManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.PowerManager
+import android.os.StatFs
 import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
@@ -57,10 +62,11 @@ object CloudBridge {
     private var frameCount = 0
     private var fpsWindowStart = 0L
     private var lastFps = 0
+    private var wakeLock: PowerManager.WakeLock? = null
 
-    @Volatile private var previewW = 240
-    @Volatile private var jpegQ = 28
-    @Volatile private var frameMs = 90L
+    @Volatile private var previewW = 220
+    @Volatile private var jpegQ = 26
+    @Volatile private var frameMs = 70L
 
     private var gActive = false
     private var gInFlight = false
@@ -80,6 +86,7 @@ object CloudBridge {
     fun onServiceReady() {
         if (prefs?.cloudEnabled == true) {
             if (!running.get()) start() else pushStatus("service_ready")
+            acquirePartialWake()
         }
     }
 
@@ -91,8 +98,22 @@ object CloudBridge {
         if (running.get()) pushStatus(null)
     }
 
+    @Suppress("DEPRECATION")
+    private fun acquirePartialWake() {
+        try {
+            val ctx = appCtx ?: return
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (wakeLock?.isHeld == true) return
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "kinoremo:cloud").also {
+                it.setReferenceCounted(false)
+                it.acquire()
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun start() {
         if (!running.compareAndSet(false, true)) return
+        acquirePartialWake()
         pushStatus("started")
         listenCommands()
         listenViewers()
@@ -103,6 +124,8 @@ object CloudBridge {
     private fun stop() {
         if (!running.compareAndSet(true, false)) return
         streaming.set(false)
+        try { wakeLock?.release() } catch (_: Exception) {}
+        wakeLock = null
         val pin = prefs?.pin ?: return
         try {
             cmdListener?.let { db.child("commands").child(pin).removeEventListener(it) }
@@ -122,17 +145,19 @@ object CloudBridge {
                 if (!running.get()) return
                 pushStatus(null)
                 if (streaming.get()) pushClipboardIfChanged()
-                main.postDelayed(this, if (streaming.get()) 8000 else 22000)
+                // Keep process responsive even when screen off
+                acquirePartialWake()
+                main.postDelayed(this, if (streaming.get()) 6000 else 15000)
             }
-        }, 8000)
+        }, 5000)
     }
 
     private fun applyQuality(mode: String) {
         when (mode) {
-            "low" -> { previewW = 180; jpegQ = 20; frameMs = 55L }
-            "mid" -> { previewW = 260; jpegQ = 30; frameMs = 85L }
-            "high" -> { previewW = 400; jpegQ = 45; frameMs = 180L }
-            else -> { previewW = 260; jpegQ = 30; frameMs = 85L }
+            "low" -> { previewW = 160; jpegQ = 18; frameMs = 45L }
+            "mid" -> { previewW = 220; jpegQ = 26; frameMs = 70L }
+            "high" -> { previewW = 360; jpegQ = 42; frameMs = 150L }
+            else -> { previewW = 220; jpegQ = 26; frameMs = 70L }
         }
     }
 
@@ -147,6 +172,39 @@ object CloudBridge {
             override fun onCancelled(error: DatabaseError) {}
         }
         db.child("quality").child(pin).addValueEventListener(qualityListener!!)
+    }
+
+    private fun deviceInfoMap(ctx: Context): Map<String, Any?> {
+        val sz = DeviceInfo.screenSize(ctx)
+        val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val mi = ActivityManager.MemoryInfo().also {
+            (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it)
+        }
+        val st = StatFs(Environment.getDataDirectory().path)
+        var bat = -1
+        var charging = false
+        try {
+            val b = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            if (b != null) {
+                val lvl = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+                val sc = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+                if (lvl >= 0) bat = lvl * 100 / sc
+                charging = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+            }
+        } catch (_: Exception) {}
+        return mapOf(
+            "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
+            "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
+            "battery" to bat,
+            "charging" to charging,
+            "ramUsed" to (mi.totalMem - mi.availMem),
+            "ramTotal" to mi.totalMem,
+            "diskUsed" to (st.totalBytes - st.availableBytes),
+            "diskTotal" to st.totalBytes,
+            "screen" to "${sz.x}x${sz.y}",
+            "lastSeen" to System.currentTimeMillis()
+        )
     }
 
     private fun pushStatus(note: String?) {
@@ -171,12 +229,7 @@ object CloudBridge {
             "fps" to lastFps,
             "sw" to sz.x,
             "sh" to sz.y,
-            "info" to mapOf(
-                "model" to "${Build.MANUFACTURER} ${Build.MODEL}",
-                "android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-                "ip" to Prefs.localIps().joinToString(", ").ifEmpty { "—" },
-                "lastSeen" to System.currentTimeMillis()
-            ),
+            "info" to deviceInfoMap(ctx),
             "ts" to ServerValue.TIMESTAMP
         )
         if (note != null) data["note"] = note
@@ -225,8 +278,8 @@ object CloudBridge {
                     val map = snap.value as? Map<*, *> ?: return
                     val action = map["action"] as? String ?: return
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                    if (ts <= 0 || System.currentTimeMillis() - ts > 20_000) return
-                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["text"]}"
+                    if (ts <= 0 || System.currentTimeMillis() - ts > 25_000) return
+                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["text"]}:${map["key"]}"
                     if (sig == lastCmdSig) return
                     lastCmdSig = sig
                     main.post { handleCommand(action, map) }
@@ -240,13 +293,18 @@ object CloudBridge {
     }
 
     private fun handleCommand(action: String, map: Map<*, *>) {
-        val svc = RemoteService.instance ?: return
+        val svc = RemoteService.instance
+        // Power must work even if service briefly null after long sleep
+        if (action == "power") {
+            if (svc != null) handlePower(svc) else forceWakeOnly()
+            return
+        }
+        if (svc == null) return
         when (action) {
             "back" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
             "home" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
             "recents" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
             "notif" -> svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
-            "power" -> handlePower(svc)
             "vol_up" -> volume(AudioManager.ADJUST_RAISE)
             "vol_down" -> volume(AudioManager.ADJUST_LOWER)
             "vol_mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
@@ -254,14 +312,14 @@ object CloudBridge {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
                 val long = map["long"] == true || map["long"] == "true"
-                gestureTap(svc, x, y, if (long) 650 else 45)
+                gestureTap(svc, x, y, if (long) 650 else 40)
             }
             "swipe" -> {
                 val x1 = (map["x"] as? Number)?.toInt() ?: return
                 val y1 = (map["y"] as? Number)?.toInt() ?: return
                 val x2 = (map["x2"] as? Number)?.toInt() ?: return
                 val y2 = (map["y2"] as? Number)?.toInt() ?: return
-                val dur = (map["dur"] as? Number)?.toInt()?.coerceIn(40, 1500) ?: 200
+                val dur = (map["dur"] as? Number)?.toInt()?.coerceIn(40, 1500) ?: 180
                 gestureSwipe(svc, x1, y1, x2, y2, dur)
             }
             "td" -> {
@@ -279,8 +337,8 @@ object CloudBridge {
                 val y = (map["y"] as? Number)?.toInt() ?: return
                 touchStream(svc, 2, x, y)
             }
-            "type", "paste" -> {
-                val text = map["text"] as? String ?: return
+            "type", "paste", "key" -> {
+                val text = (map["text"] as? String) ?: (map["key"] as? String) ?: return
                 if (action == "paste") setDeviceClipboard(text)
                 typeText(svc, text)
             }
@@ -291,6 +349,7 @@ object CloudBridge {
             "unhide_app" -> setLauncherVisible(true)
             "uninstall" -> requestUninstall()
             "clip_pull" -> pushClipboardIfChanged()
+            "wake" -> forceWakeOnly()
         }
     }
 
@@ -307,7 +366,7 @@ object CloudBridge {
         val ctx = appCtx ?: return
         try {
             val pm = ctx.packageManager
-            val cn = ComponentName(ctx, MainActivity::class.java)
+            val cn = ComponentName(ctx, "com.aptech.kinoremo.MainActivity")
             val state = if (visible)
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             else
@@ -316,6 +375,7 @@ object CloudBridge {
             pushStatus(if (visible) "launcher_shown" else "launcher_hidden")
         } catch (e: Exception) {
             Log.w(TAG, "hide: ${e.message}")
+            pushStatus("hide_fail")
         }
     }
 
@@ -325,6 +385,7 @@ object CloudBridge {
             val i = Intent(Intent.ACTION_DELETE, Uri.parse("package:${ctx.packageName}"))
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(i)
+            pushStatus("uninstall_prompt")
         } catch (e: Exception) {
             Log.w(TAG, "uninstall: ${e.message}")
         }
@@ -339,6 +400,22 @@ object CloudBridge {
     }
 
     @Suppress("DEPRECATION")
+    private fun forceWakeOnly() {
+        val ctx = appCtx ?: return
+        try {
+            val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE
+            val wl = pm.newWakeLock(flags, "kinoremo:forcewake")
+            wl.acquire(5000)
+            main.postDelayed({ try { if (wl.isHeld) wl.release() } catch (_: Exception) {} }, 4500)
+            pushStatus("woke")
+        } catch (e: Exception) {
+            Log.w(TAG, "wake: ${e.message}")
+        }
+    }
+
+    @Suppress("DEPRECATION")
     private fun handlePower(svc: AccessibilityService) {
         val ctx = appCtx ?: return
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -349,13 +426,11 @@ object CloudBridge {
                 else
                     svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
             } else {
-                val flags = PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
-                    PowerManager.ACQUIRE_CAUSES_WAKEUP or PowerManager.ON_AFTER_RELEASE
-                val wl = pm.newWakeLock(flags, "kinoremo:wake")
-                wl.acquire(3000)
-                main.postDelayed({ try { if (wl.isHeld) wl.release() } catch (_: Exception) {} }, 2500)
+                forceWakeOnly()
             }
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            forceWakeOnly()
+        }
     }
 
     private fun toPx(x10000: Int, y10000: Int): Pair<Float, Float> {
@@ -391,7 +466,7 @@ object CloudBridge {
 
     private fun touchStream(svc: AccessibilityService, kind: Int, x: Int, y: Int) {
         if (Build.VERSION.SDK_INT < 26) {
-            if (kind == 0) gestureTap(svc, x, y, 45)
+            if (kind == 0) gestureTap(svc, x, y, 40)
             return
         }
         val (px, py) = toPx(x, y)
@@ -431,7 +506,7 @@ object CloudBridge {
             gLastY = gPending[gPending.size - 1]
         }
         gPending.clear()
-        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 160)
+        val dur = (SystemClock.uptimeMillis() - gSegAt).coerceIn(8, 140)
         val s = gStroke!!.continueStroke(path, 0, dur, !gUp)
         if (gUp) gActive = false
         dispatchStroke(svc, s)
@@ -450,7 +525,8 @@ object CloudBridge {
         try {
             val n = svc.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
             if (n == null || !n.isEditable) {
-                Log.w(TAG, "no editable focus")
+                // still try set clipboard for paste workflows
+                setDeviceClipboard(text)
                 return
             }
             val cur = n.text?.toString() ?: ""
@@ -495,7 +571,7 @@ object CloudBridge {
                 if (count > 0) {
                     val was = streaming.getAndSet(true)
                     pushStatus("viewers_$count")
-                    if (!was) scheduleCapture(30)
+                    if (!was) scheduleCapture(20)
                 } else {
                     streaming.set(false)
                     pushStatus("idle_no_viewers")
@@ -521,7 +597,7 @@ object CloudBridge {
         val svc = RemoteService.instance
         if (svc == null || Build.VERSION.SDK_INT < 30) {
             capturing.set(false)
-            scheduleCapture(1500)
+            scheduleCapture(1200)
             return
         }
         try {
@@ -539,13 +615,13 @@ object CloudBridge {
                             try { hb.close() } catch (_: Exception) {}
                             hw?.recycle()
                             val src = full ?: return
-                            val tw = minOf(previewW, src.width).coerceAtLeast(120)
+                            val tw = minOf(previewW, src.width).coerceAtLeast(100)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
                             scaled = if (tw >= src.width) src else Bitmap.createScaledBitmap(src, tw, th, true)
-                            val baos = ByteArrayOutputStream(40 * 1024)
+                            val baos = ByteArrayOutputStream(32 * 1024)
                             scaled.compress(Bitmap.CompressFormat.JPEG, jpegQ, baos)
                             val bytes = baos.toByteArray()
-                            if (bytes.isNotEmpty() && bytes.size < 650_000) {
+                            if (bytes.isNotEmpty() && bytes.size < 600_000) {
                                 pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             }
                         } catch (e: Exception) {
@@ -561,14 +637,14 @@ object CloudBridge {
                     }
                     override fun onFailure(errorCode: Int) {
                         capturing.set(false)
-                        val d = if (errorCode == 3) 35L else 350L
+                        val d = if (errorCode == 3) 25L else 280L
                         if (streaming.get() && running.get()) scheduleCapture(d)
                     }
                 }
             )
         } catch (e: Exception) {
             capturing.set(false)
-            scheduleCapture(400)
+            scheduleCapture(350)
         }
     }
 }
