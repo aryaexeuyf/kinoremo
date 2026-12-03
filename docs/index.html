@@ -158,9 +158,9 @@ function touchCommand(code,action,x,y){
  [...new Set(targets)].forEach(target=>{
   const ts=Date.now();
   const body={action,x,y,ts,from:viewerId,commandId:viewerId+"_"+ts.toString(36)+"_"+(++commandSequence).toString(36)};
-  // One replaceable slot per browser session: no push-key backlog and no
-  // per-move delete write. Android receives child_added/child_changed in order.
-  set(ref(db,"touchQueue/"+target+"/"+viewerId),body).catch(error=>{
+  // Legacy low-overhead transport: update one value per device instead of
+  // creating a child node for every browser session.
+  set(ref(db,"touchQueue/"+target),body).catch(error=>{
    console.warn("KinoRemo touch transport:",error);
    toast("Touch ora iso dikirim menyang HP");
   });
@@ -203,7 +203,6 @@ function bindScreen(screen,code){
  const releasePointer=(event)=>{
   if(!active||active.pointerId!==event.pointerId)return;
   const state=active;active=null;
-  if(state.moveTimer)clearTimeout(state.moveTimer);
   const [x,y]=event&&Number.isFinite(event.clientX)?pointInScreen(screen,event):state.latest;
   if(state.continuous){
    // Flush the last sampled move before touch-up, preserving the final point.
@@ -236,7 +235,7 @@ function bindScreen(screen,code){
   const [x,y]=pointInScreen(screen,e);
   const card=screen.closest(".phone-card");
   const continuous=card?.dataset.touchStream!=="false";
-  active={pointerId:e.pointerId,started:performance.now(),start:[x,y],latest:[x,y],startClientX:e.clientX,startClientY:e.clientY,lastClientX:e.clientX,lastClientY:e.clientY,continuous,moveTimer:0};
+  active={pointerId:e.pointerId,started:performance.now(),start:[x,y],latest:[x,y],startClientX:e.clientX,startClientY:e.clientY,lastClientX:e.clientX,lastClientY:e.clientY,continuous};
   try{screen.setPointerCapture(e.pointerId)}catch{}
   if(continuous){
    active.lastSentX=x;active.lastSentY=y;
@@ -250,22 +249,18 @@ function bindScreen(screen,code){
   const [x,y]=pointInScreen(screen,point);
   active.latest=[x,y];active.lastClientX=point.clientX;active.lastClientY=point.clientY;
   if(!active.continuous)return;
-  if(active.moveTimer)return;
-  active.moveTimer=setTimeout(()=>{
-   if(!active||active.pointerId!==e.pointerId)return;
-   active.moveTimer=0;
-   const [mx,my]=active.latest;
-   if(mx===active.lastSentX&&my===active.lastSentY)return;
-   active.lastSentX=mx;active.lastSentY=my;
-   sendPhase("tm",mx,my);
-  },28);
+  // Send the newest point immediately. Android collapses in-flight moves to
+  // the latest coordinate, so this avoids a browser-side 28ms input delay
+  // without building a client-side queue of stale points.
+  if(x===active.lastSentX&&y===active.lastSentY)return;
+  active.lastSentX=x;active.lastSentY=y;
+  sendPhase("tm",x,y);
  });
  screen.addEventListener("pointerup",releasePointer);
  screen.addEventListener("pointercancel",releasePointer);
  screen.addEventListener("lostpointercapture",e=>{
   if(!active||active.pointerId!==e.pointerId)return;
   const state=active;active=null;
-  if(state.moveTimer)clearTimeout(state.moveTimer);
   if(state.continuous){
    if(state.lastSentX!==state.latest[0]||state.lastSentY!==state.latest[1])
     sendPhase("tm",state.latest[0],state.latest[1]);
