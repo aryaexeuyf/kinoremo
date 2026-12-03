@@ -158,10 +158,10 @@ function touchCommand(code,action,x,y){
  [...new Set(targets)].forEach(target=>{
   const ts=Date.now();
   const body={action,x,y,ts,from:viewerId,commandId:viewerId+"_"+ts.toString(36)+"_"+(++commandSequence).toString(36)};
-  // Small ordered queue dedicated to touch; separate from navigation commands
-  // so touch cannot trigger parent snapshots of the durable command queue.
-  push(ref(db,"touchQueue/"+target),body).catch(error=>{
-   console.warn("KinoRemo touch queue:",error);
+  // One replaceable slot per browser session: no push-key backlog and no
+  // per-move delete write. Android receives child_added/child_changed in order.
+  set(ref(db,"touchQueue/"+target+"/"+viewerId),body).catch(error=>{
+   console.warn("KinoRemo touch transport:",error);
    toast("Touch ora iso dikirim menyang HP");
   });
  });
