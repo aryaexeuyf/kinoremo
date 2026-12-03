@@ -394,6 +394,7 @@ object CloudBridge {
             "vol_up" -> volume(AudioManager.ADJUST_RAISE)
             "vol_down" -> volume(AudioManager.ADJUST_LOWER)
             "vol_mute" -> volume(AudioManager.ADJUST_TOGGLE_MUTE)
+            "stroke" -> dispatchRecordedStroke(svc, map)
             "tap" -> {
                 val x = (map["x"] as? Number)?.toInt() ?: return
                 val y = (map["y"] as? Number)?.toInt() ?: return
@@ -444,6 +445,52 @@ object CloudBridge {
             "app_hide" -> setAppHidden(map["package"] as? String ?: return, true)
             "app_unhide" -> setAppHidden(map["package"] as? String ?: return, false)
             "app_uninstall" -> requestAppUninstall(map["package"] as? String ?: return)
+        }
+    }
+
+    /**
+     * One Firebase command represents one complete finger stroke. This avoids
+     * racing independent down/move/up writes through RTDB while preserving holds.
+     */
+    private fun dispatchRecordedStroke(svc: AccessibilityService, map: Map<*, *>) {
+        try {
+            val raw = map["points"] as? List<*> ?: return
+            val points = raw.take(240).mapNotNull { item ->
+                val pair = item as? List<*> ?: return@mapNotNull null
+                val x = (pair.getOrNull(0) as? Number)?.toInt() ?: return@mapNotNull null
+                val y = (pair.getOrNull(1) as? Number)?.toInt() ?: return@mapNotNull null
+                toPx(x, y)
+            }
+            if (points.isEmpty()) return
+            val path = Path().apply {
+                moveTo(points.first().first, points.first().second)
+                points.drop(1).forEach { lineTo(it.first, it.second) }
+                if (points.size == 1) lineTo(points.first().first + 0.1f, points.first().second + 0.1f)
+            }
+            val duration = ((map["dur"] as? Number)?.toLong() ?: 80L).coerceIn(1L, 60_000L)
+            val id = map["commandId"] as? String
+            val accepted = svc.dispatchGesture(
+                GestureDescription.Builder().addStroke(
+                    GestureDescription.StrokeDescription(path, 0L, duration)
+                ).build(),
+                object : AccessibilityService.GestureResultCallback() {
+                    override fun onCompleted(gestureDescription: GestureDescription?) {
+                        id?.let { publishCommandAck("stroke", it, "Stroke completed") }
+                    }
+                    override fun onCancelled(gestureDescription: GestureDescription?) {
+                        publishActionResult("Touch stroke cancelled by Android")
+                        id?.let { publishCommandAck("stroke", it, "Stroke cancelled") }
+                    }
+                },
+                main
+            )
+            if (!accepted) {
+                publishActionResult("Android refused touch stroke")
+                id?.let { publishCommandAck("stroke", it, "Android refused stroke") }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "stroke: ${e.message}")
+            publishActionResult("Touch stroke failed: ${e.message}")
         }
     }
 
