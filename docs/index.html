@@ -31,21 +31,35 @@ button{font:inherit;border:none;cursor:pointer;color:var(--text);background:none
 input,select{font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 13px;outline:none;width:100%}
 input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,108,255,.18)}
 .hidden{display:none !important}
-.appbar{position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;padding:14px 16px; background:var(--glass); backdrop-filter:blur(16px); border-bottom:1px solid var(--line-soft);}
+
+/* ---------- App bar ---------- */
+.appbar{
+  position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;
+  padding:14px 16px; background:var(--glass); backdrop-filter:blur(16px); border-bottom:1px solid var(--line-soft);
+}
 .appbar .brand{display:flex; align-items:center; gap:10px}
 .appbar .logo{width:34px;height:34px;border-radius:10px;background:var(--acc-grad);display:grid;place-items:center;font-weight:800;box-shadow:0 6px 18px rgba(124,108,255,.35)}
 .appbar h1{font-size:1rem;letter-spacing:-.01em;font-weight:700}
 .appbar small{display:block;font-size:.68rem;color:var(--muted);font-weight:500}
 .count-chip{font-size:11px;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:6px 11px;border-radius:999px}
 .install-chip{font-size:11px;font-weight:700;color:#fff;background:var(--acc-grad);padding:6px 12px;border-radius:999px;display:flex;align-items:center;gap:5px}
+
+/* ---------- Views ---------- */
 .view{min-height:calc(100vh - 64px)}
 main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
-.home-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:13px;}
+
+/* Home grid: 2 cols mobile, more on wider screens */
+.home-grid{
+  display:grid; grid-template-columns:repeat(2,1fr); gap:13px;
+}
 @media (min-width:640px){ .home-grid{grid-template-columns:repeat(3,1fr); gap:16px} }
 @media (min-width:1000px){ .home-grid{grid-template-columns:repeat(4,1fr)} }
 @media (min-width:1360px){ .home-grid{grid-template-columns:repeat(5,1fr)} }
+
 .empty-state{grid-column:1/-1; text-align:center; color:var(--muted); padding:70px 20px; display:flex; flex-direction:column; align-items:center; gap:10px}
 .empty-state b{color:var(--text); font-size:1rem}
+
+/* Device card */
 .dcard{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; cursor:pointer; transition:.15s; position:relative}
 .dcard:active{transform:scale(.97)}
 .dcard .thumb{position:relative; width:100%; aspect-ratio:9/16; background:#05060a; overflow:hidden}
@@ -64,12 +78,25 @@ main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
 .status-pill.st-online{background:rgba(52,211,153,.14); color:var(--ok)}
 .status-pill.st-off{background:rgba(248,113,113,.14); color:var(--danger)}
 .status-pill.st-offline{background:rgba(139,147,168,.14); color:var(--muted)}
-.floating-nav{position:fixed; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:40;display:flex; gap:4px; padding:7px; background:var(--glass); backdrop-filter:blur(18px);border:1px solid var(--line); border-radius:999px; box-shadow:0 14px 40px rgba(0,0,0,.45);}
+
+/* ---------- Floating navbar ---------- */
+.floating-nav{
+  position:fixed; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:40;
+  display:flex; gap:4px; padding:7px; background:var(--glass); backdrop-filter:blur(18px);
+  border:1px solid var(--line); border-radius:999px; box-shadow:0 14px 40px rgba(0,0,0,.45);
+}
 .floating-nav button{display:flex; flex-direction:column; align-items:center; gap:2px; font-size:9.5px; font-weight:600; color:var(--muted); padding:8px 15px; border-radius:999px; transition:.15s}
 .floating-nav button .ic{font-size:16px; line-height:1}
 .floating-nav button.active{background:var(--acc-grad); color:#fff}
-.confirm-bar{position:fixed; left:50%; bottom:calc(84px + var(--safe-b)); transform:translateX(-50%); z-index:41;background:var(--acc-grad); color:#fff; font-weight:700; font-size:13px; padding:12px 22px; border-radius:999px;box-shadow:0 12px 30px rgba(124,108,255,.4); display:flex; gap:10px; align-items:center}
+.floating-nav button.install-btn{color:#fff; background:linear-gradient(135deg,#34d399,#10b981)}
+
+/* Confirm bar for multitask selection */
+.confirm-bar{position:fixed; left:50%; bottom:calc(84px + var(--safe-b)); transform:translateX(-50%); z-index:41;
+  background:var(--acc-grad); color:#fff; font-weight:700; font-size:13px; padding:12px 22px; border-radius:999px;
+  box-shadow:0 12px 30px rgba(124,108,255,.4); display:flex; gap:10px; align-items:center}
 .confirm-bar button.cancel{background:rgba(255,255,255,.18); padding:6px 12px; border-radius:999px; font-size:12px}
+
+/* ---------- Focus (fullscreen) view ---------- */
 .focus-view{position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column}
 .focus-topbar{display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px; background:linear-gradient(#000,transparent); position:absolute; top:0; left:0; right:0; z-index:5}
 .focus-topbar .fl{display:flex; align-items:center; gap:9px}
@@ -80,6 +107,7 @@ main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
 .rec-badge,.loop-badge{font-size:10px; font-weight:700; padding:3px 8px; border-radius:7px; display:none}
 .rec-badge.on{display:block; background:rgba(248,113,113,.9); color:#fff}
 .loop-badge.on{display:block; background:rgba(251,191,36,.9); color:#111}
+
 .focus-screen-area{flex:1; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden}
 .screen-el{width:100%; height:100%; touch-action:none; user-select:none; cursor:crosshair; position:relative; display:flex; align-items:center; justify-content:center; outline:none}
 .screen-el img{width:100%; height:100%; object-fit:contain; pointer-events:none; display:none; background:#000}
@@ -89,12 +117,16 @@ main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
 .ov.off{background:rgba(0,0,0,.55); color:var(--danger); font-size:13px}
 .ov.offline{background:rgba(0,0,0,.72); color:var(--muted); font-size:13px}
 .ov.play{background:rgba(0,0,0,.4); color:var(--warn); font-size:11px; text-align:center; padding:14px; font-weight:600; letter-spacing:.03em}
-.focus-controlbar{position:absolute; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:5;display:flex; align-items:center; gap:6px; background:var(--glass); backdrop-filter:blur(16px); border:1px solid var(--line); border-radius:999px; padding:7px}
+
+.focus-controlbar{position:absolute; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:5;
+  display:flex; align-items:center; gap:6px; background:var(--glass); backdrop-filter:blur(16px); border:1px solid var(--line); border-radius:999px; padding:7px}
 .focus-controlbar button{padding:9px 13px; border-radius:999px; font-size:11px; font-weight:600; color:var(--text)}
 .focus-controlbar button:active{background:rgba(255,255,255,.12)}
 .focus-controlbar .tools-trigger{background:var(--acc-grad); color:#fff}
 .vol-row{position:absolute; right:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; z-index:5}
 .vol-row button{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);font-size:13px;font-weight:700}
+
+/* ---------- Multitask view ---------- */
 .multi-view{position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column}
 .multi-topbar{display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px; background:rgba(7,8,13,.9); border-bottom:1px solid var(--line-soft)}
 .multi-topbar b{font-size:13px}
@@ -106,6 +138,8 @@ main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
 .multi-cell .cell-screen{flex:1; position:relative; min-height:0}
 .multi-cell .cell-ctrl{display:flex; gap:4px; justify-content:center; padding:5px; background:rgba(0,0,0,.4)}
 .multi-cell .cell-ctrl button{font-size:9.5px; font-weight:600; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,.08)}
+
+/* ---------- Modals / sheets ---------- */
 .modal{display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:70; align-items:flex-end; justify-content:center; padding:0}
 .modal.open{display:flex}
 @media (min-width:640px){ .modal{align-items:center; padding:16px} }
@@ -128,12 +162,16 @@ main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
 .info-box{font-size:12px;color:var(--muted);line-height:1.7;background:var(--bg2);border-radius:var(--radius-sm);padding:10px 12px;display:none}
 .info-box.open{display:block}
 .info-box b{color:var(--text)}
+
 .toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%) translateY(-14px);background:var(--card);border:1px solid var(--line);padding:11px 18px;border-radius:12px;font-size:13px;opacity:0;transition:.2s;z-index:90;pointer-events:none;font-weight:500}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
 footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-size:10px; color:var(--muted-d); font-weight:600; z-index:10; pointer-events:none}
 </style>
 </head>
 <body>
+
+<!-- ===================== APP BAR ===================== -->
 <header class="appbar">
   <div class="brand"><div class="logo">K</div><div><h1>KinoRemo</h1><small>Cloud Phone Farm</small></div></div>
   <div class="actions" style="display:flex;gap:8px;align-items:center">
@@ -141,10 +179,15 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
     <span class="count-chip" id="devCount">0 devices</span>
   </div>
 </header>
+
+<!-- ===================== HOME VIEW: device grid ===================== -->
 <main class="view home-view" id="homeView">
   <div class="home-grid" id="homeGrid"></div>
 </main>
+
 <footer class="wm">by APTECH Dev</footer>
+
+<!-- ===================== FOCUS (fullscreen) VIEW ===================== -->
 <section class="focus-view hidden" id="focusView">
   <div class="focus-topbar">
     <div class="fl">
@@ -174,6 +217,8 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
     <button class="tools-trigger" id="focusToolsBtn">Tools</button>
   </div>
 </section>
+
+<!-- ===================== MULTITASK VIEW ===================== -->
 <section class="multi-view hidden" id="multiView">
   <div class="multi-topbar">
     <b id="multiTitle">Multitask</b>
@@ -181,6 +226,8 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
   </div>
   <div class="multi-grid" id="multiGrid"></div>
 </section>
+
+<!-- ===================== FLOATING NAVBAR ===================== -->
 <nav class="floating-nav" id="floatingNav">
   <button id="navHome" class="active"><span class="ic">⌂</span>Home</button>
   <button id="navAddBtn"><span class="ic">＋</span>Add</button>
@@ -192,6 +239,8 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
   <button id="confirmOpen">Buka</button>
   <button class="cancel" id="confirmCancel">Batal</button>
 </div>
+
+<!-- ===================== ADD DEVICE MODAL ===================== -->
 <div class="modal" id="addModal">
   <div class="sheet">
     <div class="sheet-head"><h3>Tambah Phone</h3><button id="addClose">Tutup</button></div>
@@ -200,6 +249,8 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
     <button class="btn primary" id="addBtn">Tambahkan</button>
   </div>
 </div>
+
+<!-- ===================== SETTINGS MODAL ===================== -->
 <div class="modal" id="modal">
   <div class="sheet">
     <div class="sheet-head"><h3>Settings</h3><button id="closeSet">Tutup</button></div>
@@ -219,6 +270,8 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
     <div style="display:flex;gap:8px"><button class="btn" id="clearClip" style="flex:1">Clear</button></div>
   </div>
 </div>
+
+<!-- ===================== PER-DEVICE TOOLS SHEET ===================== -->
 <div class="modal" id="toolsModal">
   <div class="sheet">
     <div class="sheet-head"><h3 id="toolsTitle">Tools</h3><button id="toolsClose">Tutup</button></div>
@@ -240,7 +293,363 @@ footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-siz
     <div class="info-box" id="toolsInfo"></div>
   </div>
 </div>
+
 <div class="toast" id="toast"></div>
-<script type="module" src="./app.js"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+const firebaseConfig={apiKey:"AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",authDomain:"xmiror-phone.firebaseapp.com",databaseURL:"https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"xmiror-phone",storageBucket:"xmiror-phone.firebasestorage.app",messagingSenderId:"1003210547375",appId:"1:1003210547375:web:c7e89faf1452665212f45a"};
+const app=initializeApp(firebaseConfig);const db=getDatabase(app);
+
+const DEV_KEY="kinoremo_devices_v3",OLD=["kinoremo_farm_v2","kinoremo_devices_v1"],CLIP_KEY="kinoremo_clip_v3",REC_KEY="kinoremo_rec_v2";
+const viewerId="web_"+Math.random().toString(36).slice(2,10),OFFLINE_MS=35000,PREVIEW_STALE_MS=8000;
+
+function loadDevices(){try{let raw=localStorage.getItem(DEV_KEY);if(!raw){for(const k of OLD){const o=localStorage.getItem(k);if(o){raw=o;localStorage.setItem(DEV_KEY,o);break}}}const list=JSON.parse(raw||"[]");return Array.isArray(list)?list.filter(d=>d&&d.code):[]}catch{return[]}}
+function saveDevices(list){try{localStorage.setItem(DEV_KEY,JSON.stringify(list));localStorage.setItem("kinoremo_farm_v2",JSON.stringify(list))}catch{}}
+function loadClip(){try{return JSON.parse(localStorage.getItem(CLIP_KEY)||"[]")}catch{return[]}}
+function saveClip(l){localStorage.setItem(CLIP_KEY,JSON.stringify(l.slice(0,50)))}
+function loadRec(){try{return JSON.parse(localStorage.getItem(REC_KEY)||"{}")}catch{return{}}}
+function saveRec(m){localStorage.setItem(REC_KEY,JSON.stringify(m))}
+
+let devices=loadDevices(),clips=loadClip(),recMap=loadRec(),lockedCode=localStorage.getItem("kinoremo_lock")||"",quality=localStorage.getItem("kinoremo_q")||"mid";
+const st={};let focusedCode=null,lastClipTs={};
+
+const toastEl=document.getElementById("toast");
+function toast(m){toastEl.textContent=m;toastEl.classList.add("show");setTimeout(()=>toastEl.classList.remove("show"),1600)}
+function pad(n){return String(Math.floor(n)).padStart(2,"0")}
+function fmtBytes(n){if(!n||n<0)return"—";if(n>1e9)return(n/1e9).toFixed(1)+" GB";return Math.round(n/1e6)+" MB"}
+
+function setViewer(code,on){const r=ref(db,`viewers/${code}/${viewerId}`);if(on){set(r,{ts:serverTimestamp()});onDisconnect(r).remove()}else remove(r).catch(()=>{})}
+document.addEventListener("visibilitychange",()=>{const on=document.visibilityState==="visible";devices.forEach(d=>setViewer(d.code,on))});
+window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
+function targets(code){if(document.getElementById("broadcast").checked&&lockedCode)return[...new Set([lockedCode,...devices.map(d=>d.code)])];return[code]}
+function cmd(code,payload,opts={}){const s=st[code];if(s?.playing&&!opts.replay)return;const body={...payload,ts:Date.now(),from:viewerId};targets(code).forEach(c=>set(ref(db,`commands/${c}`),body));if(s?.recording&&!opts.replay){const t0=s.recStart||Date.now();if(Date.now()-t0>30*60*1000){endRec(code,false);toast("30m limit");return}s.events.push({t:Date.now()-t0,...payload})}}
+
+/* ---- continuous touch mapping to 0..10000 based on screen element's image bounding box ---- */
+function mapTouch(screen,e){const img=screen.querySelector("img");const sr=screen.getBoundingClientRect();let left=sr.left,top=sr.top,w=sr.width,h=sr.height;if(img&&img.naturalWidth>0&&img.style.display!=="none"){const ir=img.getBoundingClientRect();left=ir.left;top=ir.top;w=ir.width;h=ir.height}if(w<1||h<1)return null;const x=Math.round(((e.clientX-left)/w)*10000);const y=Math.round(((e.clientY-top)/h)*10000);return[Math.max(0,Math.min(10000,x)),Math.max(0,Math.min(10000,y))]}
+function bindScreen(screen,code){let down=false,x0=0,y0=0,lastMove=0;screen.tabIndex=0;screen.addEventListener("pointerdown",e=>{focusedCode=code;screen.focus();if(st[code]?.playing)return;down=true;try{screen.setPointerCapture(e.pointerId)}catch{}const p=mapTouch(screen,e);if(!p)return;[x0,y0]=p;cmd(code,{action:"td",x:x0,y:y0})});screen.addEventListener("pointermove",e=>{if(!down||st[code]?.playing)return;const now=Date.now();if(now-lastMove<16)return;lastMove=now;const p=mapTouch(screen,e);if(!p)return;cmd(code,{action:"tm",x:p[0],y:p[1]})});const up=e=>{if(!down)return;down=false;const p=mapTouch(screen,e)||[x0,y0];cmd(code,{action:"tu",x:p[0],y:p[1]})};screen.addEventListener("pointerup",up);screen.addEventListener("pointercancel",up);screen.addEventListener("wheel",e=>{if(st[code]?.playing)return;e.preventDefault();const p=mapTouch(screen,e)||[5000,5000];const dy=Math.max(-2800,Math.min(2800,Math.round(e.deltaY*12)));const dx=Math.max(-2800,Math.min(2800,Math.round(e.deltaX*12)));if(Math.abs(dy)<40&&Math.abs(dx)<40)return;cmd(code,{action:"swipe",x:p[0],y:p[1],x2:p[0]-dx,y2:p[1]-dy,dur:150})},{passive:false})}
+window.addEventListener("keydown",e=>{if(!focusedCode)return;if(st[focusedCode]?.playing)return;const tag=(e.target&&e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;if(e.key==="Backspace"){e.preventDefault();cmd(focusedCode,{action:"key_backspace"});return}if(e.key==="Enter"){e.preventDefault();cmd(focusedCode,{action:"key_enter"});return}if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();cmd(focusedCode,{action:"key",text:e.key})}});
+
+function doubleHome(code){return new Promise(async r=>{cmd(code,{action:"home"},{replay:true});await new Promise(x=>setTimeout(x,350));cmd(code,{action:"home"},{replay:true});await new Promise(x=>setTimeout(x,350));r()})}
+
+/* =================================================================
+   NEW UI ARCHITECTURE: a small "registry" of live DOM consumers per
+   device code (thumbnail img / screen img, status pill, fps badge,
+   rec/loop/play indicators). Firebase subscriptions are created ONCE
+   per device (ensureSubscribed) and never re-subscribed on repaint —
+   repaint just pushes cached state into whichever elements currently
+   exist for that code (home card, focus view, and/or multitask cell).
+   ================================================================= */
+const reg={};
+function getReg(code){return reg[code]||(reg[code]={img:new Set(),ph:new Set(),status:new Set(),fps:new Set(),rec:new Set(),loop:new Set(),play:new Set(),off:new Set(),offline:new Set()})}
+function regOn(code,kind,el){getReg(code)[kind].add(el)}
+function regOff(code,kind,el){const r=reg[code];if(r)r[kind].delete(el)}
+
+function paintStatus(code){const s=st[code],r=reg[code];if(!s||!r)return;
+  r.status.forEach(el=>{el.textContent=s.online?(s.screenOn===false?"off":"online"):"offline";el.className="status-pill "+(s.online?(s.screenOn===false?"st-off":"st-online"):"st-offline")});
+  r.off.forEach(el=>el.classList.toggle("show", !!(s.online&&s.screenOn===false)));
+  r.offline.forEach(el=>el.classList.toggle("show", !s.online));
+  r.fps.forEach(el=>el.textContent=(s.fps||0)+" fps");
+  r.rec.forEach(el=>{el.classList.toggle("on",!!s.recording);el.textContent=s.recording?`REC ${pad(((Date.now()-(s.recStart||Date.now()))/1000)/60)}:${pad(((Date.now()-(s.recStart||Date.now()))/1000)%60)}`:"REC"});
+  r.loop.forEach(el=>el.classList.toggle("on", !!(s.playing&&s.loop)));
+  r.play.forEach(el=>{if(s.playing){el.classList.add("show");if(s.countdown>0){el.style.opacity="1";el.textContent="PLAY IN "+s.countdown}else if(s.playClear){el.style.opacity="0"}else{el.style.opacity="1";el.textContent="GESTURE PLAYBACK · CONTROL LOCKED"}}else{el.classList.remove("show");el.style.opacity="1"}});
+}
+function paintPreview(code){const s=st[code],r=reg[code];if(!s||!r)return;
+  r.img.forEach(img=>{if(s.previewData){img.src="data:image/jpeg;base64,"+s.previewData;img.style.display="block"}else{img.style.display="none"}});
+  r.ph.forEach(el=>el.style.display=s.previewData?"none":"flex");
+}
+
+function ensureSubscribed(code){if(st[code]&&st[code].subscribed)return;
+  const s=st[code]||(st[code]={});Object.assign(s,{subscribed:true,recording:false,playing:false,loop:false,countdown:0,playClear:false,events:[],online:false,screenOn:true,fps:0,lastSeen:0,lastPreview:0,info:{},previewData:null});
+  setViewer(code,document.visibilityState==="visible");
+  set(ref(db,`quality/${code}`),{mode:quality,ts:Date.now()});
+  onValue(ref(db,`devices/${code}`),snap=>{const data=snap.val();const now=Date.now();const seen=data?.info?.lastSeen||data?.ts||0;const age=seen?(now-seen):999999;
+    if(!data||age>OFFLINE_MS){s.online=false;s.previewData=null;paintStatus(code);paintPreview(code);return}
+    s.online=true;s.lastSeen=seen;s.screenOn=data.screenOn!==false;if(typeof data.fps==="number")s.fps=data.fps;if(data.info){s.info=data.info}
+    paintStatus(code);
+  });
+  onValue(ref(db,`previews/${code}`),snap=>{const data=snap.val();const now=Date.now();
+    if(!data||data.alive===false||!data.img){if(data&&data.ts&&now-data.ts>PREVIEW_STALE_MS){s.previewData=null;paintPreview(code)}return}
+    if(data.ts&&now-data.ts>PREVIEW_STALE_MS)return;
+    s.lastPreview=data.ts||now;s.previewData=data.img;if(data.fps!=null)s.fps=data.fps;
+    paintPreview(code);paintStatus(code);
+  });
+  onValue(ref(db,`clipboard/${code}`),snap=>{if(!document.getElementById("clipSync").checked)return;const data=snap.val();if(!data?.text||data.from==="web")return;if(lastClipTs[code]===data.ts)return;lastClipTs[code]=data.ts;if(clips[0]===data.text)return;clips.unshift(data.text);saveClip(clips);renderClip()});
+}
+
+function tickRec(code){const s=st[code];if(!s?.recording)return;paintStatus(code);s.recTimer=setTimeout(()=>tickRec(code),500)}
+async function startRec(code,mode){const s=st[code]||(st[code]={});if(s.recording){endRec(code,false);return}s.recording=true;s.recMode=mode;s.events=[];s.recStart=Date.now();if(mode===1)await doubleHome(code);toast(mode===1?"Gesture 1 REC":"Gesture 2 REC");paintStatus(code);tickRec(code)}
+async function endRec(code,save){const s=st[code];if(!s)return;s.recording=false;if(s.recTimer)clearTimeout(s.recTimer);if(save&&s.recMode===1)await doubleHome(code);if(save&&s.events?.length){const key=s.recMode===1?`${code}_g1`:`${code}_g2`;recMap[key]={events:s.events,mode:s.recMode,savedAt:Date.now()};saveRec(recMap);toast("saved")}s.events=[];paintStatus(code)}
+async function playRec(code,mode,loop){const key=mode===1?`${code}_g1`:`${code}_g2`;const data=recMap[key];if(!data?.events?.length){toast("no recording");return}const s=st[code]||(st[code]={});if(s.playing){s.playing=false;s.loop=false;toast("stopped");paintStatus(code);return}s.playing=true;s.loop=!!loop;s.playClear=false;s.countdown=3;paintStatus(code);for(let i=3;i>=1;i--){if(!s.playing)break;s.countdown=i;paintStatus(code);await new Promise(r=>setTimeout(r,700))}if(!s.playing){paintStatus(code);return}s.countdown=0;setTimeout(()=>{if(s.playing){s.playClear=true;paintStatus(code)}},10000);if(mode===1)await doubleHome(code);do{const t0=Date.now();for(const ev of data.events){if(!s.playing)break;const wait=ev.t-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));if(!s.playing)break;const{t,...payload}=ev;set(ref(db,`commands/${code}`),{...payload,ts:Date.now(),from:viewerId,_replay:true})}}while(s.playing&&s.loop);s.playing=false;s.loop=false;s.playClear=false;paintStatus(code)}
+
+function renderClip(){const el=document.getElementById("clipList");if(!clips.length){el.textContent="Empty";return}el.innerHTML=clips.map((c,i)=>`<div data-i="${i}">${String(c).slice(0,110)}</div>`).join("");el.querySelectorAll("[data-i]").forEach(n=>n.onclick=()=>{navigator.clipboard?.writeText(clips[+n.dataset.i]);toast("copied")})}
+
+/* ============================= HOME GRID ============================= */
+const homeGrid=document.getElementById("homeGrid");
+const cardEls={}; // code -> root element
+let selectMode=false, selectedCodes=new Set();
+
+function renderEmptyState(){
+  if(devices.length)return;
+  homeGrid.innerHTML=`<div class="empty-state"><b>Belum ada phone</b><span>Tap "Add" untuk pasangkan HP via kode 6 digit</span></div>`;
+}
+function buildHomeCard(code){
+  if(cardEls[code])return;
+  renderEmptyStateClear();
+  const card=document.createElement("div");card.className="dcard";card.dataset.code=code;
+  card.innerHTML=`<div class="thumb">
+      <div class="ph-empty">Menyambungkan…</div>
+      <img draggable="false"/>
+      <div class="thumb-overlay off">OFF</div>
+      <div class="thumb-overlay offline">OFFLINE</div>
+      <div class="select-dot">✓</div>
+    </div>
+    <div class="meta"><span class="code-label">${code}</span><span class="status-pill st-offline">offline</span></div>`;
+  homeGrid.appendChild(card);
+  cardEls[code]=card;
+  const img=card.querySelector(".thumb img"),ph=card.querySelector(".ph-empty"),pill=card.querySelector(".status-pill"),offOv=card.querySelector(".off"),offlineOv=card.querySelector(".offline");
+  regOn(code,"img",img);regOn(code,"ph",ph);regOn(code,"status",pill);regOn(code,"off",offOv);regOn(code,"offline",offlineOv);
+  paintStatus(code);paintPreview(code);
+  card.addEventListener("click",()=>{
+    if(selectMode){toggleSelect(code);return}
+    openFocus(code);
+  });
+}
+function renderEmptyStateClear(){const es=homeGrid.querySelector(".empty-state");if(es)es.remove()}
+function removeHomeCard(code){
+  const card=cardEls[code];if(!card)return;
+  const img=card.querySelector(".thumb img"),ph=card.querySelector(".ph-empty"),pill=card.querySelector(".status-pill"),offOv=card.querySelector(".off"),offlineOv=card.querySelector(".offline");
+  regOff(code,"img",img);regOff(code,"ph",ph);regOff(code,"status",pill);regOff(code,"off",offOv);regOff(code,"offline",offlineOv);
+  card.remove();delete cardEls[code];
+  renderEmptyState();
+}
+function updateDevCount(){document.getElementById("devCount").textContent=devices.length+" devices"}
+
+function toggleSelect(code){
+  if(selectedCodes.has(code))selectedCodes.delete(code);else selectedCodes.add(code);
+  const card=cardEls[code];
+  if(card)card.querySelector(".select-dot").classList.toggle("active",selectedCodes.has(code));
+  updateConfirmBar();
+}
+function updateConfirmBar(){
+  const bar=document.getElementById("confirmBar");
+  if(selectMode&&selectedCodes.size>0){bar.classList.remove("hidden");document.getElementById("confirmCount").textContent=selectedCodes.size+" dipilih"}
+  else bar.classList.add("hidden");
+}
+function enterSelectMode(){
+  selectMode=true;selectedCodes.clear();
+  Object.values(cardEls).forEach(c=>{c.classList.add("sel-mode");c.querySelector(".select-dot").classList.remove("active")});
+  document.getElementById("navMulti").classList.add("active");
+  updateConfirmBar();
+}
+function exitSelectMode(){
+  selectMode=false;selectedCodes.clear();
+  Object.values(cardEls).forEach(c=>c.classList.remove("sel-mode"));
+  document.getElementById("navMulti").classList.remove("active");
+  updateConfirmBar();
+}
+
+/* ============================= FOCUS VIEW ============================= */
+const focusView=document.getElementById("focusView"),floatingNav=document.getElementById("floatingNav");
+let currentFocusCode=null,focusScreenEl=null;
+function openFocus(code){
+  currentFocusCode=code;focusedCode=code;
+  document.getElementById("focusCode").textContent=code;
+  const area=document.getElementById("focusScreenArea");
+  focusScreenEl=document.createElement("div");focusScreenEl.className="screen-el";
+  focusScreenEl.innerHTML=`<div class="ph-empty">Menyambungkan…</div><img draggable="false"/>`;
+  area.insertBefore(focusScreenEl,area.firstChild);
+  bindScreen(focusScreenEl,code);
+  const img=focusScreenEl.querySelector("img"),ph=focusScreenEl.querySelector(".ph-empty");
+  regOn(code,"img",img);regOn(code,"ph",ph);
+  const fps=document.getElementById("focusFps"),rec=document.getElementById("focusRec"),loop=document.getElementById("focusLoop"),off=document.getElementById("focusOff"),offline=document.getElementById("focusOffline"),play=document.getElementById("focusPlay");
+  regOn(code,"fps",fps);regOn(code,"rec",rec);regOn(code,"loop",loop);regOn(code,"off",off);regOn(code,"offline",offline);regOn(code,"play",play);
+  focusView._consumers={img,ph,fps,rec,loop,off,offline,play};
+  paintStatus(code);paintPreview(code);
+  floatingNav.classList.add("hidden");
+  focusView.classList.remove("hidden");
+}
+function closeFocus(){
+  if(!currentFocusCode)return;
+  const code=currentFocusCode,c=focusView._consumers;
+  if(c){regOff(code,"img",c.img);regOff(code,"ph",c.ph);regOff(code,"fps",c.fps);regOff(code,"rec",c.rec);regOff(code,"loop",c.loop);regOff(code,"off",c.off);regOff(code,"offline",c.offline);regOff(code,"play",c.play)}
+  if(focusScreenEl)focusScreenEl.remove();
+  currentFocusCode=null;focusedCode=null;focusScreenEl=null;
+  focusView.classList.add("hidden");
+  if(!selectMode)floatingNav.classList.remove("hidden");
+}
+document.getElementById("focusExit").onclick=closeFocus;
+document.getElementById("focusCtrlBar").addEventListener("click",e=>{const a=e.target.dataset.a;if(a&&currentFocusCode)cmd(currentFocusCode,{action:a})});
+document.querySelector(".vol-row").addEventListener("click",e=>{const a=e.target.dataset.a;if(a&&currentFocusCode)cmd(currentFocusCode,{action:a})});
+document.getElementById("focusToolsBtn").onclick=()=>{if(currentFocusCode)openTools(currentFocusCode)};
+
+/* ============================= MULTITASK VIEW ============================= */
+const multiView=document.getElementById("multiView"),multiGrid=document.getElementById("multiGrid");
+let multiCells={};
+function startMultitask(){
+  if(!selectedCodes.size){toast("pilih minimal 1 device");return}
+  const codes=[...selectedCodes];
+  exitSelectMode();
+  document.getElementById("confirmBar").classList.add("hidden");
+  document.getElementById("multiTitle").textContent="Multitask · "+codes.length+" phone";
+  multiGrid.innerHTML="";multiCells={};
+  const n=codes.length;
+  multiGrid.style.gridTemplateColumns= n<=1 ? "1fr" : (n===2 ? "repeat(2,1fr)" : "repeat(2,1fr)");
+  multiGrid.style.gridAutoRows = n<=2 ? "1fr" : "minmax(240px,1fr)";
+  codes.forEach(code=>{
+    const cell=document.createElement("div");cell.className="multi-cell";
+    cell.innerHTML=`<div class="cell-top"><div class="fl"><span class="focus-code">${code}</span><span class="fps-badge" id="mfps-${code}">— fps</span></div><button data-close="${code}">✕</button></div>
+      <div class="cell-screen">
+        <div class="ov off" id="moff-${code}"></div>
+        <div class="ov offline" id="moffline-${code}">OFFLINE</div>
+      </div>
+      <div class="cell-ctrl">
+        <button data-a="back">Back</button><button data-a="home">Home</button><button data-a="recents">Recent</button><button data-a="power">Pwr</button>
+        <button data-tools="${code}">Tools</button>
+      </div>`;
+    multiGrid.appendChild(cell);
+    const screenEl=document.createElement("div");screenEl.className="screen-el";screenEl.style.cursor="crosshair";
+    screenEl.innerHTML=`<div class="ph-empty">Menyambungkan…</div><img draggable="false"/>`;
+    cell.querySelector(".cell-screen").insertBefore(screenEl,cell.querySelector(".cell-screen").firstChild);
+    bindScreen(screenEl,code);
+    const img=screenEl.querySelector("img"),ph=screenEl.querySelector(".ph-empty"),fps=cell.querySelector(`#mfps-${code}`),off=cell.querySelector(`#moff-${code}`),offline=cell.querySelector(`#moffline-${code}`);
+    regOn(code,"img",img);regOn(code,"ph",ph);regOn(code,"fps",fps);regOn(code,"off",off);regOn(code,"offline",offline);
+    multiCells[code]={img,ph,fps,off,offline};
+    paintStatus(code);paintPreview(code);
+    cell.querySelector("[data-close]").onclick=()=>removeFromMultitask(code);
+    cell.querySelector(".cell-ctrl").addEventListener("click",e=>{const a=e.target.dataset.a;if(a)cmd(code,{action:a});const t=e.target.dataset.tools;if(t)openTools(t)});
+  });
+  floatingNav.classList.add("hidden");
+  multiView.classList.remove("hidden");
+}
+function removeFromMultitask(code){
+  const c=multiCells[code];if(c){regOff(code,"img",c.img);regOff(code,"ph",c.ph);regOff(code,"fps",c.fps);regOff(code,"off",c.off);regOff(code,"offline",c.offline)}
+  delete multiCells[code];
+  const cellEl=[...multiGrid.children].find(ch=>ch.querySelector(`[data-close="${code}"]`));
+  if(cellEl)cellEl.remove();
+  if(!Object.keys(multiCells).length)closeMultitask();
+}
+function closeMultitask(){
+  Object.keys(multiCells).forEach(code=>{const c=multiCells[code];regOff(code,"img",c.img);regOff(code,"ph",c.ph);regOff(code,"fps",c.fps);regOff(code,"off",c.off);regOff(code,"offline",c.offline)});
+  multiCells={};multiGrid.innerHTML="";
+  multiView.classList.add("hidden");
+  floatingNav.classList.remove("hidden");
+}
+document.getElementById("multiExit").onclick=closeMultitask;
+
+/* ============================= TOOLS SHEET (per device) ============================= */
+const toolsModal=document.getElementById("toolsModal");
+let toolsCode=null;
+function openTools(code){
+  toolsCode=code;
+  document.getElementById("toolsTitle").textContent="Tools · "+code;
+  const actions=document.getElementById("toolsActions");
+  actions.innerHTML=`
+    <button class="btn" data-a="hide_app">Hide app</button>
+    <button class="btn" data-a="unhide_app">Unhide</button>
+    <button class="btn" data-a="uninstall">Uninstall self</button>
+    <button class="btn" data-a="lock">${lockedCode===code?"Unlock":"Lock lead"}</button>
+    <button class="btn" data-a="capture_on">Capture ON</button>
+    <button class="btn" data-a="capture_off">Capture OFF</button>
+    <button class="btn" data-a="info">Device info</button>
+    <button class="btn danger" data-a="remove">Remove device</button>`;
+  const info=st[code]?.info||{};
+  document.getElementById("toolsInfo").innerHTML=`<div><b>Model</b> ${info.model||"—"}</div><div><b>Android</b> ${info.android||"—"}</div><div><b>Battery</b> ${info.battery!=null?info.battery+"%":"—"}${info.charging?" · charging":""}</div><div><b>RAM</b> ${fmtBytes(info.ramUsed)} / ${fmtBytes(info.ramTotal)}</div><div><b>Storage</b> ${fmtBytes(info.diskUsed)} / ${fmtBytes(info.diskTotal)}</div><div><b>Screen</b> ${info.screen||"—"}</div><div><b>IP</b> ${info.ip||"—"}</div>`;
+  document.getElementById("toolsInfo").classList.remove("open");
+  document.getElementById("pasteInput").value="";
+  toolsModal.classList.add("open");
+}
+document.getElementById("toolsClose").onclick=()=>toolsModal.classList.remove("open");
+document.getElementById("toolsActions").addEventListener("click",e=>{
+  const a=e.target.dataset.a;if(!a||!toolsCode)return;const code=toolsCode;
+  if(a==="lock"){lockedCode=lockedCode===code?"":code;localStorage.setItem("kinoremo_lock",lockedCode);openTools(code);return}
+  if(a==="info"){document.getElementById("toolsInfo").classList.toggle("open");return}
+  if(a==="remove"){removeDevice(code);toolsModal.classList.remove("open");return}
+  cmd(code,{action:a});
+});
+document.getElementById("sendPasteBtn").onclick=()=>{
+  if(!toolsCode)return;const inp=document.getElementById("pasteInput");const text=inp.value;if(!text)return;
+  cmd(toolsCode,{action:"paste",text});inp.value="";toast("sent");
+};
+document.querySelector(".gesture-grid").addEventListener("click",e=>{
+  const g=e.target.dataset.g;if(!g||!toolsCode)return;const code=toolsCode;
+  if(g==="rec1")return startRec(code,1);
+  if(g==="rec2")return startRec(code,2);
+  if(g==="save1"){st[code].recMode=1;return endRec(code,true)}
+  if(g==="save2"){st[code].recMode=2;return endRec(code,true)}
+  if(g==="play1")return playRec(code,1,false);
+  if(g==="loop1")return playRec(code,1,true);
+  if(g==="play2")return playRec(code,2,false);
+  if(g==="loop2")return playRec(code,2,true);
+});
+
+/* ============================= DEVICE ADD / REMOVE ============================= */
+function addDevice(code){
+  if(devices.some(d=>d.code===code)){toast("already added");return}
+  devices.push({code,addedAt:Date.now()});saveDevices(devices);
+  ensureSubscribed(code);buildHomeCard(code);updateDevCount();toast("added");
+}
+function removeDevice(code){
+  devices=devices.filter(x=>x.code!==code);
+  if(lockedCode===code){lockedCode="";localStorage.setItem("kinoremo_lock","")}
+  saveDevices(devices);setViewer(code,false);
+  removeHomeCard(code);updateDevCount();
+  if(currentFocusCode===code)closeFocus();
+  if(multiCells[code])removeFromMultitask(code);
+  selectedCodes.delete(code);
+  toast("removed");
+}
+
+/* ============================= NAV WIRING ============================= */
+document.getElementById("navHome").onclick=()=>{ if(selectMode)exitSelectMode(); closeFocus(); closeMultitask(); };
+document.getElementById("navAddBtn").onclick=()=>document.getElementById("addModal").classList.add("open");
+document.getElementById("addClose").onclick=()=>document.getElementById("addModal").classList.remove("open");
+document.getElementById("addBtn").onclick=()=>{
+  const code=document.getElementById("codeIn").value.replace(/\D/g,"").slice(0,6);
+  if(code.length!==6)return toast("6-digit code");
+  addDevice(code);document.getElementById("codeIn").value="";document.getElementById("addModal").classList.remove("open");
+};
+document.getElementById("navMulti").onclick=()=>{
+  if(selectMode){startMultitask();return}
+  if(!devices.length){toast("belum ada phone");return}
+  enterSelectMode();
+};
+document.getElementById("confirmOpen").onclick=startMultitask;
+document.getElementById("confirmCancel").onclick=exitSelectMode;
+document.getElementById("navSettings").onclick=()=>document.getElementById("modal").classList.add("open");
+document.getElementById("closeSet").onclick=()=>document.getElementById("modal").classList.remove("open");
+document.getElementById("clearClip").onclick=()=>{clips=[];saveClip(clips);renderClip()};
+document.getElementById("quality").onchange=e=>{quality=e.target.value;localStorage.setItem("kinoremo_q",quality);devices.forEach(d=>set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()}))};
+
+/* ============================= PWA install hint ============================= */
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;document.getElementById("installChip").classList.remove("hidden")});
+document.getElementById("installChip").onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById("installChip").classList.add("hidden")};
+
+/* ============================= INIT ============================= */
+document.getElementById("quality").value=quality;
+renderClip();
+updateDevCount();
+renderEmptyState();
+devices.forEach(d=>{ensureSubscribed(d.code);buildHomeCard(d.code)});
+
+if(document.getElementById("powerOnRefresh").checked){
+  setTimeout(()=>{devices.forEach(d=>set(ref(db,`commands/${d.code}`),{action:"wake",ts:Date.now(),from:viewerId}))},800);
+}
+
+/* periodic: viewer presence ping, auto-restore persist, offline aging (since a silent
+   device never fires another devices/{code} update, we must age it out here) */
+setInterval(()=>{
+  if(document.visibilityState==="visible")devices.forEach(d=>setViewer(d.code,true));
+  if(document.getElementById("autoRestore").checked)saveDevices(devices);
+  const now=Date.now();
+  devices.forEach(d=>{const s=st[d.code];if(!s)return;const age=s.lastSeen?(now-s.lastSeen):999999;
+    if(age>OFFLINE_MS&&s.online!==false){s.online=false;s.previewData=null;paintStatus(d.code);paintPreview(d.code)}
+  });
+},8000);
+
+if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+</script>
 </body>
 </html>
