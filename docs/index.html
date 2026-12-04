@@ -1,1 +1,246 @@
-PLACEHOLDER_WILL_FAIL
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
+<title>KinoRemo</title>
+<meta name="theme-color" content="#07080d"/>
+<link rel="manifest" href="manifest.json"/>
+<link rel="icon" type="image/svg+xml" href="icon.svg"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07080d; --bg2:#0c0e16; --panel:#0e1018; --card:#12141e; --card-h:#171a26;
+  --line:#242838; --line-soft:#1b1e2b; --text:#f2f4fa; --muted:#8b93a8; --muted-d:#5d6478;
+  --acc:#7c6cff; --acc2:#9b8bff; --acc-grad:linear-gradient(135deg,#8b5cf6,#5b4fe0);
+  --ok:#34d399; --danger:#f87171; --warn:#fbbf24;
+  --glass:rgba(14,16,24,.78); --radius:18px; --radius-sm:12px; --radius-lg:26px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  font-family:Inter,system-ui,sans-serif;color:var(--text);
+  background:
+    radial-gradient(900px 480px at 15% -8%, rgba(124,108,255,.16), transparent 60%),
+    radial-gradient(700px 420px at 100% 0%, rgba(91,79,224,.10), transparent 55%),
+    var(--bg);
+  min-height:100vh; overflow-x:hidden;
+}
+button{font:inherit;border:none;cursor:pointer;color:var(--text);background:none}
+input,select{font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 13px;outline:none;width:100%}
+input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,108,255,.18)}
+.hidden{display:none !important}
+.appbar{position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;padding:14px 16px; background:var(--glass); backdrop-filter:blur(16px); border-bottom:1px solid var(--line-soft);}
+.appbar .brand{display:flex; align-items:center; gap:10px}
+.appbar .logo{width:34px;height:34px;border-radius:10px;background:var(--acc-grad);display:grid;place-items:center;font-weight:800;box-shadow:0 6px 18px rgba(124,108,255,.35)}
+.appbar h1{font-size:1rem;letter-spacing:-.01em;font-weight:700}
+.appbar small{display:block;font-size:.68rem;color:var(--muted);font-weight:500}
+.count-chip{font-size:11px;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:6px 11px;border-radius:999px}
+.install-chip{font-size:11px;font-weight:700;color:#fff;background:var(--acc-grad);padding:6px 12px;border-radius:999px;display:flex;align-items:center;gap:5px}
+.view{min-height:calc(100vh - 64px)}
+main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
+.home-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:13px;}
+@media (min-width:640px){ .home-grid{grid-template-columns:repeat(3,1fr); gap:16px} }
+@media (min-width:1000px){ .home-grid{grid-template-columns:repeat(4,1fr)} }
+@media (min-width:1360px){ .home-grid{grid-template-columns:repeat(5,1fr)} }
+.empty-state{grid-column:1/-1; text-align:center; color:var(--muted); padding:70px 20px; display:flex; flex-direction:column; align-items:center; gap:10px}
+.empty-state b{color:var(--text); font-size:1rem}
+.dcard{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; cursor:pointer; transition:.15s; position:relative}
+.dcard:active{transform:scale(.97)}
+.dcard .thumb{position:relative; width:100%; aspect-ratio:9/16; background:#05060a; overflow:hidden}
+.dcard .thumb img{width:100%;height:100%;object-fit:cover;display:none}
+.dcard .ph-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted-d);text-align:center;padding:10px;font-weight:500}
+.dcard .thumb-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:800;font-size:11px;letter-spacing:.08em;z-index:3}
+.dcard .thumb-overlay.show{display:flex}
+.dcard .thumb-overlay.off{background:rgba(0,0,0,.5);color:var(--danger)}
+.dcard .thumb-overlay.offline{background:rgba(5,6,10,.72);color:var(--muted)}
+.dcard .select-dot{position:absolute; top:9px; right:9px; width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(0,0,0,.35); z-index:4; display:none; align-items:center; justify-content:center; font-size:12px}
+.dcard .select-dot.active{background:var(--acc); border-color:var(--acc)}
+.dcard.sel-mode .select-dot{display:flex}
+.dcard .meta{display:flex; align-items:center; justify-content:space-between; padding:9px 11px; gap:6px}
+.dcard .code-label{font-family:"JetBrains Mono",monospace; font-size:12px; font-weight:600; letter-spacing:.02em}
+.status-pill{font-size:9.5px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:999px; text-transform:uppercase; white-space:nowrap}
+.status-pill.st-online{background:rgba(52,211,153,.14); color:var(--ok)}
+.status-pill.st-off{background:rgba(248,113,113,.14); color:var(--danger)}
+.status-pill.st-offline{background:rgba(139,147,168,.14); color:var(--muted)}
+.floating-nav{position:fixed; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:40;display:flex; gap:4px; padding:7px; background:var(--glass); backdrop-filter:blur(18px);border:1px solid var(--line); border-radius:999px; box-shadow:0 14px 40px rgba(0,0,0,.45);}
+.floating-nav button{display:flex; flex-direction:column; align-items:center; gap:2px; font-size:9.5px; font-weight:600; color:var(--muted); padding:8px 15px; border-radius:999px; transition:.15s}
+.floating-nav button .ic{font-size:16px; line-height:1}
+.floating-nav button.active{background:var(--acc-grad); color:#fff}
+.confirm-bar{position:fixed; left:50%; bottom:calc(84px + var(--safe-b)); transform:translateX(-50%); z-index:41;background:var(--acc-grad); color:#fff; font-weight:700; font-size:13px; padding:12px 22px; border-radius:999px;box-shadow:0 12px 30px rgba(124,108,255,.4); display:flex; gap:10px; align-items:center}
+.confirm-bar button.cancel{background:rgba(255,255,255,.18); padding:6px 12px; border-radius:999px; font-size:12px}
+.focus-view{position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column}
+.focus-topbar{display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px; background:linear-gradient(#000,transparent); position:absolute; top:0; left:0; right:0; z-index:5}
+.focus-topbar .fl{display:flex; align-items:center; gap:9px}
+.icon-btn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:15px}
+.focus-code{font-family:"JetBrains Mono",monospace; font-size:12px; font-weight:600}
+.focus-badges{display:flex; gap:6px; align-items:center}
+.fps-badge{font-size:10px; font-family:"JetBrains Mono",monospace; background:rgba(255,255,255,.1); padding:3px 8px; border-radius:7px; color:var(--acc2)}
+.rec-badge,.loop-badge{font-size:10px; font-weight:700; padding:3px 8px; border-radius:7px; display:none}
+.rec-badge.on{display:block; background:rgba(248,113,113,.9); color:#fff}
+.loop-badge.on{display:block; background:rgba(251,191,36,.9); color:#111}
+.focus-screen-area{flex:1; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden}
+.screen-el{width:100%; height:100%; touch-action:none; user-select:none; cursor:crosshair; position:relative; display:flex; align-items:center; justify-content:center; outline:none}
+.screen-el img{width:100%; height:100%; object-fit:contain; pointer-events:none; display:none; background:#000}
+.screen-el .ph-empty{color:var(--muted); font-size:13px; text-align:center; padding:20px}
+.ov{position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:6px; font-weight:800; letter-spacing:.08em; z-index:6; pointer-events:none}
+.ov.show{display:flex}
+.ov.off{background:rgba(0,0,0,.55); color:var(--danger); font-size:13px}
+.ov.offline{background:rgba(0,0,0,.72); color:var(--muted); font-size:13px}
+.ov.play{background:rgba(0,0,0,.4); color:var(--warn); font-size:11px; text-align:center; padding:14px; font-weight:600; letter-spacing:.03em}
+.focus-controlbar{position:absolute; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:5;display:flex; align-items:center; gap:6px; background:var(--glass); backdrop-filter:blur(16px); border:1px solid var(--line); border-radius:999px; padding:7px}
+.focus-controlbar button{padding:9px 13px; border-radius:999px; font-size:11px; font-weight:600; color:var(--text)}
+.focus-controlbar button:active{background:rgba(255,255,255,.12)}
+.focus-controlbar .tools-trigger{background:var(--acc-grad); color:#fff}
+.vol-row{position:absolute; right:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; z-index:5}
+.vol-row button{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);font-size:13px;font-weight:700}
+.multi-view{position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column}
+.multi-topbar{display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px; background:rgba(7,8,13,.9); border-bottom:1px solid var(--line-soft)}
+.multi-topbar b{font-size:13px}
+.multi-grid{flex:1; display:grid; gap:7px; padding:7px; overflow:auto}
+.multi-cell{background:#05060a; border-radius:var(--radius-sm); overflow:hidden; position:relative; display:flex; flex-direction:column; border:1px solid var(--line-soft); min-height:0}
+.multi-cell .cell-top{display:flex; align-items:center; justify-content:space-between; padding:6px 9px; background:rgba(0,0,0,.4); font-size:10.5px; z-index:4}
+.multi-cell .cell-top .fl{display:flex; align-items:center; gap:6px}
+.multi-cell .cell-top button{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);font-size:11px;display:flex;align-items:center;justify-content:center}
+.multi-cell .cell-screen{flex:1; position:relative; min-height:0}
+.multi-cell .cell-ctrl{display:flex; gap:4px; justify-content:center; padding:5px; background:rgba(0,0,0,.4)}
+.multi-cell .cell-ctrl button{font-size:9.5px; font-weight:600; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,.08)}
+.modal{display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:70; align-items:flex-end; justify-content:center; padding:0}
+.modal.open{display:flex}
+@media (min-width:640px){ .modal{align-items:center; padding:16px} }
+.sheet{background:var(--panel); border:1px solid var(--line); border-top-left-radius:var(--radius-lg); border-top-right-radius:var(--radius-lg); padding:20px 18px calc(20px + var(--safe-b)); width:100%; max-width:480px; display:flex; flex-direction:column; gap:13px; max-height:85vh; overflow:auto}
+@media (min-width:640px){ .sheet{border-radius:var(--radius-lg)} }
+.sheet .sheet-head{display:flex; justify-content:space-between; align-items:center}
+.sheet .sheet-head h3{font-size:15px; font-weight:700}
+.sheet .sheet-head button{color:var(--muted); font-size:13px}
+.tog{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text);padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.tog input{width:auto}
+.field-label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:-4px}
+.btn{background:var(--card); border:1px solid var(--line); border-radius:var(--radius-sm); padding:11px; font-size:12.5px; font-weight:600}
+.btn.primary{background:var(--acc-grad); color:#fff; border:none}
+.btn.danger{color:var(--danger)}
+.tools-grid{display:grid; grid-template-columns:1fr 1fr; gap:7px}
+.gesture-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:7px}
+.clip{max-height:110px;overflow:auto;font-size:11.5px;color:var(--muted);border:1px solid var(--line-soft);border-radius:var(--radius-sm)}
+.clip div{padding:8px 10px;border-bottom:1px solid var(--line-soft);cursor:pointer}
+.clip div:last-child{border-bottom:none}
+.info-box{font-size:12px;color:var(--muted);line-height:1.7;background:var(--bg2);border-radius:var(--radius-sm);padding:10px 12px;display:none}
+.info-box.open{display:block}
+.info-box b{color:var(--text)}
+.toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%) translateY(-14px);background:var(--card);border:1px solid var(--line);padding:11px 18px;border-radius:12px;font-size:13px;opacity:0;transition:.2s;z-index:90;pointer-events:none;font-weight:500}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-size:10px; color:var(--muted-d); font-weight:600; z-index:10; pointer-events:none}
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="brand"><div class="logo">K</div><div><h1>KinoRemo</h1><small>Cloud Phone Farm</small></div></div>
+  <div class="actions" style="display:flex;gap:8px;align-items:center">
+    <button class="install-chip hidden" id="installChip">⬇ Install</button>
+    <span class="count-chip" id="devCount">0 devices</span>
+  </div>
+</header>
+<main class="view home-view" id="homeView">
+  <div class="home-grid" id="homeGrid"></div>
+</main>
+<footer class="wm">by APTECH Dev</footer>
+<section class="focus-view hidden" id="focusView">
+  <div class="focus-topbar">
+    <div class="fl">
+      <button class="icon-btn" id="focusExit">✕</button>
+      <span class="focus-code" id="focusCode">—</span>
+    </div>
+    <div class="focus-badges">
+      <span class="rec-badge" id="focusRec">REC</span>
+      <span class="loop-badge" id="focusLoop">LOOP</span>
+      <span class="fps-badge" id="focusFps">— fps</span>
+    </div>
+  </div>
+  <div class="focus-screen-area" id="focusScreenArea">
+    <div class="ov off" id="focusOff">OFF</div>
+    <div class="ov offline" id="focusOffline">OFFLINE</div>
+    <div class="ov play" id="focusPlay"></div>
+  </div>
+  <div class="vol-row">
+    <button data-a="vol_up">+</button>
+    <button data-a="vol_down">−</button>
+  </div>
+  <div class="focus-controlbar" id="focusCtrlBar">
+    <button data-a="back">Back</button>
+    <button data-a="home">Home</button>
+    <button data-a="recents">Recent</button>
+    <button data-a="power">Power</button>
+    <button class="tools-trigger" id="focusToolsBtn">Tools</button>
+  </div>
+</section>
+<section class="multi-view hidden" id="multiView">
+  <div class="multi-topbar">
+    <b id="multiTitle">Multitask</b>
+    <button class="icon-btn" id="multiExit">✕</button>
+  </div>
+  <div class="multi-grid" id="multiGrid"></div>
+</section>
+<nav class="floating-nav" id="floatingNav">
+  <button id="navHome" class="active"><span class="ic">⌂</span>Home</button>
+  <button id="navAddBtn"><span class="ic">＋</span>Add</button>
+  <button id="navMulti"><span class="ic">▦</span>Multitask</button>
+  <button id="navSettings"><span class="ic">⚙</span>Settings</button>
+</nav>
+<div class="confirm-bar hidden" id="confirmBar">
+  <span id="confirmCount">0 dipilih</span>
+  <button id="confirmOpen">Buka</button>
+  <button class="cancel" id="confirmCancel">Batal</button>
+</div>
+<div class="modal" id="addModal">
+  <div class="sheet">
+    <div class="sheet-head"><h3>Tambah Phone</h3><button id="addClose">Tutup</button></div>
+    <div class="field-label">Pairing code (6 digit)</div>
+    <input id="codeIn" maxlength="6" inputmode="numeric" placeholder="123456"/>
+    <button class="btn primary" id="addBtn">Tambahkan</button>
+  </div>
+</div>
+<div class="modal" id="modal">
+  <div class="sheet">
+    <div class="sheet-head"><h3>Settings</h3><button id="closeSet">Tutup</button></div>
+    <div class="field-label">Quality streaming</div>
+    <select id="quality">
+      <option value="low">Low · max FPS</option>
+      <option value="mid" selected>Mid · stable</option>
+      <option value="high">High · sharp</option>
+      <option value="ultra">Ultra · max res</option>
+    </select>
+    <label class="tog"><span>Auto-restore devices</span><input type="checkbox" id="autoRestore" checked/></label>
+    <label class="tog"><span>Wake phones on refresh</span><input type="checkbox" id="powerOnRefresh" checked/></label>
+    <label class="tog"><span>Broadcast lock</span><input type="checkbox" id="broadcast"/></label>
+    <label class="tog" style="border-bottom:none"><span>Clipboard HP → web</span><input type="checkbox" id="clipSync" checked/></label>
+    <div class="field-label">Clipboard history</div>
+    <div class="clip" id="clipList">Empty</div>
+    <div style="display:flex;gap:8px"><button class="btn" id="clearClip" style="flex:1">Clear</button></div>
+  </div>
+</div>
+<div class="modal" id="toolsModal">
+  <div class="sheet">
+    <div class="sheet-head"><h3 id="toolsTitle">Tools</h3><button id="toolsClose">Tutup</button></div>
+    <div class="tools-grid" id="toolsActions"></div>
+    <div class="field-label">Kirim teks ke phone</div>
+    <input id="pasteInput" placeholder="Ketik atau paste…"/>
+    <button class="btn primary" id="sendPasteBtn">Send to phone</button>
+    <div class="field-label">Gesture macro</div>
+    <div class="gesture-grid">
+      <button class="btn" data-g="rec1">Rec G1</button>
+      <button class="btn" data-g="save1">Save G1</button>
+      <button class="btn" data-g="play1">Play G1</button>
+      <button class="btn" data-g="loop1">Loop G1</button>
+      <button class="btn" data-g="rec2">Rec G2</button>
+      <button class="btn" data-g="save2">Save G2</button>
+      <button class="btn" data-g="play2">Play G2</button>
+      <button class="btn" data-g="loop2">Loop G2</button>
+    </div>
+    <div class="info-box" id="toolsInfo"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
