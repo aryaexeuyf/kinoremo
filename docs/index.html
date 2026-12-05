@@ -311,16 +311,15 @@ img.stale{filter:grayscale(.55) brightness(.5)}
 .multi-view:not(.hidden){animation:fade-in var(--t-slow) var(--ease)}
 .multi-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:calc(var(--safe-t) + 8px) var(--s-3) 8px var(--s-4);border-bottom:1px solid var(--border);background:var(--surface)}
 .multi-title{display:flex;align-items:center;gap:var(--s-2)}
-.multi-grid{flex:1;min-height:0;display:grid;gap:var(--s-2);padding:var(--s-2) var(--s-2) calc(var(--s-2) + var(--safe-b));overflow:auto;width:100%;max-width:1680px;margin:0 auto}
-.multi-grid.single{max-width:560px}
-.multi-cell{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.multi-grid{flex:1;min-height:0;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:flex-start;gap:var(--s-2);padding:var(--s-2) var(--s-2) calc(var(--s-2) + var(--safe-b));overflow:auto;width:100%}
+.multi-cell{flex:none;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
 .cell-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 4px 4px 10px;border-bottom:1px solid var(--border)}
 .cell-id,.cell-tools{display:flex;align-items:center;gap:6px;min-width:0}
 .cell-id .code-label{font-size:12px}
 .cell-id .pill{flex:none}
 .cell-tools .icon-btn{flex:none}
-@media (max-width:639px){.cell-tools .badge{display:none !important}}
-.cell-screen{flex:1;position:relative;min-height:0;background:#000}
+.multi-cell.tight .cell-tools .badge{display:none !important}
+.cell-screen{flex:none;width:100%;position:relative;background:#000;overflow:hidden}
 .cell-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border)}
 .cell-nav button{height:42px;display:grid;place-items:center;color:var(--text-2);transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
 .cell-nav button+button{border-left:1px solid var(--border)}
@@ -1055,14 +1054,26 @@ $("focusWake").onclick=()=>{if(currentFocusCode)cmd(currentFocusCode,{action:"wa
 $("focusStop").onclick=()=>{if(currentFocusCode)stopPlay(currentFocusCode)};
 
 /* ============================= MULTITASK ============================= */
-function pickCols(n,w){if(w<640)return n===1?1:2;if(n<=4)return n;if(n<=6)return 3;return 4}
+const CELL_CHROME=88,CELL_GAP=8,CELL_MIN_W=164;
+function arFromInfo(code){const m=String((st[code]?.info||{}).screen||"").match(/(\d{3,5})\s*[x×]\s*(\d{3,5})/i);return m?(+m[1])/(+m[2]):0}
+function cellAR(code){const c=multiCells[code];if(c&&c.ar)return c.ar;return arFromInfo(code)||9/19.5}
 function layoutMulti(){
-  const n=Object.keys(multiCells).length;if(!n)return;
-  const cols=pickCols(n,window.innerWidth),rows=Math.ceil(n/cols);
-  multiGrid.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
-  if(rows<=2){multiGrid.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;multiGrid.style.gridAutoRows=""}
-  else{multiGrid.style.gridTemplateRows="";multiGrid.style.gridAutoRows="minmax(300px,1fr)"}
-  multiGrid.classList.toggle("single",n===1&&window.innerWidth>=640);
+  const codes=Object.keys(multiCells);if(!codes.length)return;
+  const cs=getComputedStyle(multiGrid);
+  const aw=multiGrid.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+  const ah=multiGrid.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const ars=codes.map(cellAR);
+  const widthFor=(sh,ar)=>Math.max(CELL_MIN_W,Math.round(sh*ar)+2);
+  const fits=sh=>{let rows=1,x=0;for(const ar of ars){const w=widthFor(sh,ar);if(w>aw)return false;if(x&&x+CELL_GAP+w>aw){rows++;x=w}else x+=(x?CELL_GAP:0)+w}return rows*(sh+CELL_CHROME)+(rows-1)*CELL_GAP<=ah};
+  let sh=Math.min(Math.floor(ah-CELL_CHROME),1000),minSh=Math.ceil((CELL_MIN_W-2)/Math.max(...ars));
+  while(sh>minSh&&!fits(sh))sh-=4;
+  sh=Math.max(sh,minSh,120);
+  codes.forEach((c,i)=>{
+    const cell=multiCells[c].el,w=widthFor(sh,ars[i]);
+    cell.style.width=w+"px";
+    cell.querySelector(".cell-screen").style.height=sh+"px";
+    cell.classList.toggle("tight",w<215);
+  });
 }
 function updateMultiTitle(){$("multiCount").textContent=Object.keys(multiCells).length+" phone"}
 window.addEventListener("resize",()=>{if(!multiView.classList.contains("hidden"))layoutMulti()});
@@ -1091,7 +1102,9 @@ function buildMultiCell(code){
   wrap.insertBefore(screenEl,wrap.firstChild);
   bindScreen(screenEl,code);
   const detach=attach(code,{img:screenEl.querySelector("img"),ph:screenEl.querySelector(".ph"),status:cell.querySelector(".pill"),fps:cell.querySelector(".badge"),off:cell.querySelector(".ov.off"),offline:cell.querySelector(".ov.offline"),play:cell.querySelector(".pb")});
-  multiCells[code]={el:cell,detach};
+  multiCells[code]={el:cell,detach,ar:0};
+  const mimg=screenEl.querySelector("img");
+  mimg.addEventListener("load",()=>{const ar=mimg.naturalWidth/mimg.naturalHeight;const c=multiCells[code];if(c&&ar>0&&Math.abs(ar-(c.ar||0))>.01){c.ar=ar;layoutMulti()}});
   paintStatus(code);paintPreview(code);
   cell.addEventListener("click",e=>{
     if(e.target.closest("[data-close]")){removeFromMultitask(code);return}
