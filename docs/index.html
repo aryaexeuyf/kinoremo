@@ -1,370 +1,891 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"/>
 <title>KinoRemo</title>
-<meta name="theme-color" content="#07080d"/>
+<meta name="theme-color" content="#0a0b0f"/>
+<meta name="color-scheme" content="dark"/>
 <link rel="manifest" href="manifest.json"/>
 <link rel="icon" type="image/svg+xml" href="icon.svg"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
 <style>
+/* =====================================================================
+   KinoRemo Web v2 — design system
+   ===================================================================== */
 :root{
-  --bg:#07080d; --bg2:#0c0e16; --panel:#0e1018; --card:#12141e; --card-h:#171a26;
-  --line:#242838; --line-soft:#1b1e2b; --text:#f2f4fa; --muted:#8b93a8; --muted-d:#5d6478;
-  --acc:#7c6cff; --acc2:#9b8bff; --acc-grad:linear-gradient(135deg,#8b5cf6,#5b4fe0);
-  --ok:#34d399; --danger:#f87171; --warn:#fbbf24;
-  --glass:rgba(14,16,24,.78); --radius:18px; --radius-sm:12px; --radius-lg:26px;
-  --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme:dark;
+
+  /* Semantic colors */
+  --bg:#0a0b0f;
+  --surface:#111319;
+  --surface-2:#161922;
+  --surface-3:#1e222c;
+  --border:#232834;
+  --border-strong:#303647;
+  --text:#eceef4;
+  --text-2:#b4bacb;
+  --muted:#7d8497;
+  --accent:#6d75f6;
+  --accent-hover:#8087f8;
+  --accent-soft:rgba(109,117,246,.14);
+  --accent-text:#aeb3ff;
+  --success:#3fcf8e;  --success-soft:rgba(63,207,142,.12);
+  --danger:#f06b6b;   --danger-soft:rgba(240,107,107,.12);
+  --warning:#e8b04b;  --warning-soft:rgba(232,176,75,.12);
+  --glass:rgba(17,19,25,.74);
+  --glass-border:rgba(255,255,255,.09);
+
+  /* Spacing scale */
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-6:24px; --s-8:32px;
+
+  /* Radius scale */
+  --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:24px; --r-pill:999px;
+
+  /* Elevation 0–3 */
+  --e0:none;
+  --e1:0 1px 2px rgba(0,0,0,.35);
+  --e2:0 8px 24px rgba(0,0,0,.35);
+  --e3:0 20px 56px rgba(0,0,0,.55);
+
+  /* Typography */
+  --font:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --fs-display:22px; --fs-title:15px; --fs-body:13.5px; --fs-caption:11.5px;
+
+  /* Motion */
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --t-fast:120ms; --t-base:160ms; --t-slow:200ms;
+
+  --safe-t:env(safe-area-inset-top,0px);
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --appbar-h:56px;
 }
+
+/* ---------- Base ---------- */
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
-  font-family:Inter,system-ui,sans-serif;color:var(--text);
-  background:
-    radial-gradient(900px 480px at 15% -8%, rgba(124,108,255,.16), transparent 60%),
-    radial-gradient(700px 420px at 100% 0%, rgba(91,79,224,.10), transparent 55%),
-    var(--bg);
-  min-height:100vh; overflow-x:hidden;
+  font-family:var(--font);font-size:var(--fs-body);line-height:1.45;color:var(--text);
+  background:radial-gradient(1000px 420px at 50% -140px,rgba(109,117,246,.06),transparent 70%),var(--bg);
+  min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
 }
-button{font:inherit;border:none;cursor:pointer;color:var(--text);background:none}
-input,select{font:inherit;color:var(--text);background:var(--bg2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:11px 13px;outline:none;width:100%}
-input:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(124,108,255,.18)}
+body.lock{overflow:hidden}
+button{font:inherit;border:0;cursor:pointer;color:inherit;background:none}
+button:disabled{cursor:not-allowed;opacity:.42}
+h2,h3,h4{font-weight:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hidden{display:none !important}
+.mono{font-family:var(--mono)}
+.t-display{font-size:var(--fs-display);line-height:28px;font-weight:700;letter-spacing:-.02em}
+.t-title{font-size:var(--fs-title);line-height:20px;font-weight:600;letter-spacing:-.01em}
+.t-caption{font-size:var(--fs-caption);line-height:16px;color:var(--muted)}
+
+.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.i-xs{width:12px;height:12px;stroke-width:2.2}
+.i-sm{width:15px;height:15px}
+.i-lg{width:24px;height:24px;stroke-width:1.6}
+
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid var(--border-strong);border-top-color:var(--text-2);animation:spin .8s linear infinite;flex:none}
+.spin.sm{width:11px;height:11px;border-width:1.5px}
+
+/* Glass surfaces */
+.appbar,.dock,.selbar,.capsule,.rocker,.glass,.badge,.ov-chip,.pb,.lead-badge,.select-dot,.toast{
+  -webkit-backdrop-filter:blur(16px) saturate(140%);backdrop-filter:blur(16px) saturate(140%);
+}
+
+/* ---------- Buttons ---------- */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);
+  min-height:40px;padding:0 var(--s-4);border-radius:var(--r-md);
+  background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+  font-size:13px;font-weight:600;white-space:nowrap;
+  transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease),color var(--t-fast) var(--ease);
+}
+.btn:active:not(:disabled){transform:scale(.98)}
+.btn.primary{background:var(--accent);border-color:transparent;color:#fff}
+.btn.soft{background:var(--accent-soft);border-color:rgba(109,117,246,.3);color:var(--accent-text)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--text-2)}
+.btn.danger{color:var(--danger)}
+.btn.sm{min-height:34px;padding:0 var(--s-3);font-size:12px;border-radius:10px}
+.btn.block{width:100%}
+.btn.armed{background:var(--danger);border-color:transparent;color:#fff}
+@media (hover:hover){
+  .btn:hover:not(:disabled){background:var(--surface-3);border-color:var(--border-strong)}
+  .btn.primary:hover:not(:disabled){background:var(--accent-hover);border-color:transparent}
+  .btn.soft:hover:not(:disabled){background:rgba(109,117,246,.22)}
+  .btn.ghost:hover:not(:disabled){background:var(--surface-2);color:var(--text)}
+  .btn.danger:hover:not(:disabled){background:var(--danger-soft);border-color:rgba(240,107,107,.35)}
+  .btn.armed:hover:not(:disabled){background:var(--danger);color:#fff}
+}
+.icon-btn{
+  width:40px;height:40px;border-radius:var(--r-pill);display:grid;place-items:center;flex:none;color:var(--text-2);
+  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease);
+}
+.icon-btn:active{transform:scale(.94)}
+.icon-btn.sm{width:34px;height:34px}
+.icon-btn.glass{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);color:var(--text)}
+@media (hover:hover){.icon-btn:hover{background:var(--surface-3);color:var(--text)}.icon-btn.glass:hover{background:rgba(255,255,255,.14)}}
+
+.pair{display:inline-flex}
+.pair .btn{border-radius:0;margin-left:-1px}
+.pair .btn:first-child{border-radius:10px 0 0 10px;margin-left:0}
+.pair .btn:last-child{border-radius:0 10px 10px 0}
+
+/* ---------- Status ---------- */
+.dot{width:7px;height:7px;border-radius:50%;background:var(--muted);flex:none;display:inline-block}
+.dot.ok{background:var(--success)} .dot.warn{background:var(--warning)} .dot.mute{background:#5b6275}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:var(--r-pill);background:var(--surface-3);color:var(--muted);font-size:11px;font-weight:600;white-space:nowrap}
+.pill .dot{width:6px;height:6px}
+.pill.st-online{background:var(--success-soft);color:var(--success)} .pill.st-online .dot{background:var(--success)}
+.pill.st-off{background:var(--warning-soft);color:var(--warning)}    .pill.st-off .dot{background:var(--warning)}
+.pill.st-offline{background:rgba(125,132,151,.12);color:var(--muted)} .pill.st-offline .dot{background:#5b6275}
+.pill.st-loading .dot{animation:pulse 1.2s ease-in-out infinite}
+.pill.dot-only{padding:0 6px}
+.pill.dot-only .pl{display:none}
+
+.chip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r-pill);background:var(--surface);border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--text-2);white-space:nowrap}
+.chip.warn{color:var(--warning);background:var(--warning-soft);border-color:rgba(232,176,75,.28)}
 
 /* ---------- App bar ---------- */
-.appbar{
-  position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;
-  padding:14px 16px; background:var(--glass); backdrop-filter:blur(16px); border-bottom:1px solid var(--line-soft);
+.appbar{position:sticky;top:0;z-index:30;padding-top:var(--safe-t);background:var(--glass);border-bottom:1px solid var(--border)}
+.appbar-in{max-width:1280px;margin:0 auto;height:var(--appbar-h);padding:0 var(--s-4);display:flex;align-items:center;justify-content:space-between;gap:var(--s-3)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 0 0 1px rgba(0,0,0,.25)}
+.brand-text{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.brand-name{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
+.brand-sub{font-size:11px;color:var(--muted)}
+.appbar-actions{display:flex;align-items:center;gap:var(--s-2)}
+.hide-sm{display:none}
+@media (min-width:640px){.hide-sm{display:inline}}
+
+/* ---------- Home ---------- */
+.home-view{max-width:1280px;margin:0 auto;padding:var(--s-6) var(--s-4) calc(128px + var(--safe-b))}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:var(--s-4);margin-bottom:var(--s-4);min-height:44px}
+.summary{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;font-size:12px;color:var(--muted);min-height:18px}
+.summary .sum{display:inline-flex;align-items:center;gap:6px}
+.head-add{display:none}
+@media (min-width:640px){.head-add{display:inline-flex}.home-view{padding-left:var(--s-6);padding-right:var(--s-6)}.appbar-in{padding:0 var(--s-6)}}
+@media (min-width:1000px){.home-view{padding-left:var(--s-8);padding-right:var(--s-8)}.appbar-in{padding:0 var(--s-8)}}
+
+.home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s-3)}
+@media (min-width:640px){.home-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s-4)}}
+@media (min-width:1000px){.home-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:1240px){.home-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+
+.empty{
+  grid-column:1/-1;display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--s-3);
+  padding:72px var(--s-6);border:1px dashed var(--border-strong);border-radius:var(--r-xl);
+  background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);
 }
-.appbar .brand{display:flex; align-items:center; gap:10px}
-.appbar .logo{width:34px;height:34px;border-radius:10px;background:var(--acc-grad);display:grid;place-items:center;font-weight:800;box-shadow:0 6px 18px rgba(124,108,255,.35)}
-.appbar h1{font-size:1rem;letter-spacing:-.01em;font-weight:700}
-.appbar small{display:block;font-size:.68rem;color:var(--muted);font-weight:500}
-.count-chip{font-size:11px;font-weight:600;color:var(--muted);background:var(--card);border:1px solid var(--line);padding:6px 11px;border-radius:999px}
-.install-chip{font-size:11px;font-weight:700;color:#fff;background:var(--acc-grad);padding:6px 12px;border-radius:999px;display:flex;align-items:center;gap:5px}
+.empty .art{width:64px;height:64px;border-radius:20px;background:var(--surface-2);border:1px solid var(--border);display:grid;place-items:center;color:var(--text-2);margin-bottom:var(--s-1)}
+.empty h3{font-size:17px;font-weight:600;letter-spacing:-.01em}
+.empty p{max-width:330px;color:var(--muted);line-height:1.55;margin-bottom:var(--s-2)}
 
-/* ---------- Views ---------- */
-.view{min-height:calc(100vh - 64px)}
-main.home-view{padding:18px 16px calc(96px + var(--safe-b))}
-
-/* Home grid: 2 cols mobile, more on wider screens */
-.home-grid{
-  display:grid; grid-template-columns:repeat(2,1fr); gap:13px;
+.dcard{
+  position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);
+  overflow:hidden;cursor:pointer;box-shadow:var(--e1);
+  transition:border-color var(--t-base) var(--ease),transform var(--t-fast) var(--ease),box-shadow var(--t-base) var(--ease);
 }
-@media (min-width:640px){ .home-grid{grid-template-columns:repeat(3,1fr); gap:16px} }
-@media (min-width:1000px){ .home-grid{grid-template-columns:repeat(4,1fr)} }
-@media (min-width:1360px){ .home-grid{grid-template-columns:repeat(5,1fr)} }
+.dcard:active{transform:scale(.985)}
+@media (hover:hover){.dcard:hover{border-color:var(--border-strong);box-shadow:var(--e2)}}
+.dcard .thumb{position:relative;aspect-ratio:9/16;background:#06070a;overflow:hidden}
+@media (min-width:1000px){.dcard .thumb{aspect-ratio:9/14}}
+.dcard .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+img.stale{filter:grayscale(.55) brightness(.5)}
+.dcard .meta{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);padding:10px 12px 11px;border-top:1px solid var(--border)}
+.meta-l{min-width:0;display:flex;flex-direction:column;gap:1px}
+.code-label{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.dcard .sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lead-badge{position:absolute;top:8px;left:8px;z-index:4;display:none;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:var(--r-pill);background:rgba(10,11,15,.7);border:1px solid var(--glass-border);font-size:10px;font-weight:600;color:var(--warning)}
+.lead-badge.show{display:inline-flex}
+.select-dot{position:absolute;top:8px;right:8px;z-index:5;width:24px;height:24px;border-radius:50%;border:1.5px solid rgba(255,255,255,.6);background:rgba(10,11,15,.5);display:none;place-items:center;color:#fff;transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease)}
+.select-dot .i{opacity:0}
+.dcard.sel-mode .select-dot{display:grid}
+.dcard.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent),var(--e2)}
+.dcard.selected .select-dot{background:var(--accent);border-color:var(--accent)}
+.dcard.selected .select-dot .i{opacity:1}
 
-.empty-state{grid-column:1/-1; text-align:center; color:var(--muted); padding:70px 20px; display:flex; flex-direction:column; align-items:center; gap:10px}
-.empty-state b{color:var(--text); font-size:1rem}
+/* Placeholders / overlays (shared by cards, focus, multitask) */
+.ph{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:12px;color:var(--muted);font-size:11.5px;font-weight:500;overflow:hidden}
+.ph.loading::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.045) 50%,transparent 70%);background-size:200% 100%;animation:shimmer 1.8s linear infinite}
+.ph-ic{position:relative;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--border);color:var(--muted)}
+.ph-title{position:relative;color:var(--text-2);font-weight:600}
+.ph-hint{position:relative;max-width:270px;line-height:1.5;font-size:12px;color:var(--muted);font-weight:400}
+.ph[data-size="lg"]{gap:12px;font-size:14px}
+.ph[data-size="lg"] .ph-ic{width:56px;height:56px}
+.ph[data-size="lg"] .spin{width:20px;height:20px}
 
-/* Device card */
-.dcard{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; cursor:pointer; transition:.15s; position:relative}
-.dcard:active{transform:scale(.97)}
-.dcard .thumb{position:relative; width:100%; aspect-ratio:9/16; background:#05060a; overflow:hidden}
-.dcard .thumb img{width:100%;height:100%;object-fit:cover;display:none}
-.dcard .ph-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--muted-d);text-align:center;padding:10px;font-weight:500}
-.dcard .thumb-overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-weight:800;font-size:11px;letter-spacing:.08em;z-index:3}
-.dcard .thumb-overlay.show{display:flex}
-.dcard .thumb-overlay.off{background:rgba(0,0,0,.5);color:var(--danger)}
-.dcard .thumb-overlay.offline{background:rgba(5,6,10,.72);color:var(--muted)}
-.dcard .select-dot{position:absolute; top:9px; right:9px; width:22px; height:22px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(0,0,0,.35); z-index:4; display:none; align-items:center; justify-content:center; font-size:12px}
-.dcard .select-dot.active{background:var(--acc); border-color:var(--acc)}
-.dcard.sel-mode .select-dot{display:flex}
-.dcard .meta{display:flex; align-items:center; justify-content:space-between; padding:9px 11px; gap:6px}
-.dcard .code-label{font-family:"JetBrains Mono",monospace; font-size:12px; font-weight:600; letter-spacing:.02em}
-.status-pill{font-size:9.5px; font-weight:700; letter-spacing:.04em; padding:3px 8px; border-radius:999px; text-transform:uppercase; white-space:nowrap}
-.status-pill.st-online{background:rgba(52,211,153,.14); color:var(--ok)}
-.status-pill.st-off{background:rgba(248,113,113,.14); color:var(--danger)}
-.status-pill.st-offline{background:rgba(139,147,168,.14); color:var(--muted)}
-
-/* ---------- Floating navbar ---------- */
-.floating-nav{
-  position:fixed; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:40;
-  display:flex; gap:4px; padding:7px; background:var(--glass); backdrop-filter:blur(18px);
-  border:1px solid var(--line); border-radius:999px; box-shadow:0 14px 40px rgba(0,0,0,.45);
-}
-.floating-nav button{display:flex; flex-direction:column; align-items:center; gap:2px; font-size:9.5px; font-weight:600; color:var(--muted); padding:8px 15px; border-radius:999px; transition:.15s}
-.floating-nav button .ic{font-size:16px; line-height:1}
-.floating-nav button.active{background:var(--acc-grad); color:#fff}
-.floating-nav button.install-btn{color:#fff; background:linear-gradient(135deg,#34d399,#10b981)}
-
-/* Confirm bar for multitask selection */
-.confirm-bar{position:fixed; left:50%; bottom:calc(84px + var(--safe-b)); transform:translateX(-50%); z-index:41;
-  background:var(--acc-grad); color:#fff; font-weight:700; font-size:13px; padding:12px 22px; border-radius:999px;
-  box-shadow:0 12px 30px rgba(124,108,255,.4); display:flex; gap:10px; align-items:center}
-.confirm-bar button.cancel{background:rgba(255,255,255,.18); padding:6px 12px; border-radius:999px; font-size:12px}
-
-/* ---------- Focus (fullscreen) view ---------- */
-.focus-view{position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column}
-.focus-topbar{display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top,0px)) 12px 8px; background:linear-gradient(#000,transparent); position:absolute; top:0; left:0; right:0; z-index:5}
-.focus-topbar .fl{display:flex; align-items:center; gap:9px}
-.icon-btn{width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;font-size:15px}
-.focus-code{font-family:"JetBrains Mono",monospace; font-size:12px; font-weight:600}
-.focus-badges{display:flex; gap:6px; align-items:center}
-.fps-badge{font-size:10px; font-family:"JetBrains Mono",monospace; background:rgba(255,255,255,.1); padding:3px 8px; border-radius:7px; color:var(--acc2)}
-.rec-badge,.loop-badge{font-size:10px; font-weight:700; padding:3px 8px; border-radius:7px; display:none}
-.rec-badge.on{display:block; background:rgba(248,113,113,.9); color:#fff}
-.loop-badge.on{display:block; background:rgba(251,191,36,.9); color:#111}
-
-.focus-screen-area{flex:1; position:relative; display:flex; align-items:center; justify-content:center; overflow:hidden}
-.screen-el{width:100%; height:100%; touch-action:none; user-select:none; cursor:crosshair; position:relative; display:flex; align-items:center; justify-content:center; outline:none}
-.screen-el img{width:100%; height:100%; object-fit:contain; pointer-events:none; display:none; background:#000}
-.screen-el .ph-empty{color:var(--muted); font-size:13px; text-align:center; padding:20px}
-.ov{position:absolute; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; gap:6px; font-weight:800; letter-spacing:.08em; z-index:6; pointer-events:none}
+.ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;z-index:6;pointer-events:none}
 .ov.show{display:flex}
-.ov.off{background:rgba(0,0,0,.55); color:var(--danger); font-size:13px}
-.ov.offline{background:rgba(0,0,0,.72); color:var(--muted); font-size:13px}
-.ov.play{background:rgba(0,0,0,.4); color:var(--warn); font-size:11px; text-align:center; padding:14px; font-weight:600; letter-spacing:.03em}
+.ov.off{background:rgba(0,0,0,.4)}
+.ov.offline{background:rgba(6,7,10,.5)}
+.ov-chip{display:inline-flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:var(--r-pill);background:rgba(17,19,25,.82);border:1px solid var(--glass-border);font-size:12.5px;font-weight:600;color:var(--text);box-shadow:var(--e2);pointer-events:none}
+.ov-chip .chip-btn{pointer-events:auto;height:28px;padding:0 12px;border-radius:var(--r-pill);background:var(--accent);color:#fff;font-size:12px;font-weight:600}
+.ov-chip:not(:has(.chip-btn)){padding-right:14px}
+.ov.sm .ov-chip{padding:5px 10px;font-size:10.5px;gap:5px}
 
-.focus-controlbar{position:absolute; left:50%; bottom:calc(14px + var(--safe-b)); transform:translateX(-50%); z-index:5;
-  display:flex; align-items:center; gap:6px; background:var(--glass); backdrop-filter:blur(16px); border:1px solid var(--line); border-radius:999px; padding:7px}
-.focus-controlbar button{padding:9px 13px; border-radius:999px; font-size:11px; font-weight:600; color:var(--text)}
-.focus-controlbar button:active{background:rgba(255,255,255,.12)}
-.focus-controlbar .tools-trigger{background:var(--acc-grad); color:#fff}
-.vol-row{position:absolute; right:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; gap:8px; z-index:5}
-.vol-row button{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.1);font-size:13px;font-weight:700}
+/* ---------- Dock ---------- */
+.dock{
+  position:fixed;left:50%;bottom:calc(var(--safe-b) + 16px);transform:translateX(-50%);z-index:40;
+  display:flex;gap:2px;padding:5px;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-pill);box-shadow:var(--e3);
+}
+.dock button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:62px;height:50px;padding:0 10px;
+  border-radius:var(--r-pill);color:var(--muted);font-size:10.5px;font-weight:600;
+  transition:background var(--t-base) var(--ease),color var(--t-base) var(--ease),transform var(--t-fast) var(--ease);
+}
+.dock button .i{width:20px;height:20px}
+.dock button:active{transform:scale(.95)}
+@media (hover:hover){.dock button:hover{color:var(--text)}}
+.dock button[aria-current="true"]{background:var(--surface-3);color:var(--text)}
+.dock button[aria-current="true"] .i{color:var(--accent-text)}
 
-/* ---------- Multitask view ---------- */
-.multi-view{position:fixed; inset:0; z-index:50; background:#000; display:flex; flex-direction:column}
-.multi-topbar{display:flex; align-items:center; justify-content:space-between; padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px; background:rgba(7,8,13,.9); border-bottom:1px solid var(--line-soft)}
-.multi-topbar b{font-size:13px}
-.multi-grid{flex:1; display:grid; gap:7px; padding:7px; overflow:auto}
-.multi-cell{background:#05060a; border-radius:var(--radius-sm); overflow:hidden; position:relative; display:flex; flex-direction:column; border:1px solid var(--line-soft); min-height:0}
-.multi-cell .cell-top{display:flex; align-items:center; justify-content:space-between; padding:6px 9px; background:rgba(0,0,0,.4); font-size:10.5px; z-index:4}
-.multi-cell .cell-top .fl{display:flex; align-items:center; gap:6px}
-.multi-cell .cell-top button{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);font-size:11px;display:flex;align-items:center;justify-content:center}
-.multi-cell .cell-screen{flex:1; position:relative; min-height:0}
-.multi-cell .cell-ctrl{display:flex; gap:4px; justify-content:center; padding:5px; background:rgba(0,0,0,.4)}
-.multi-cell .cell-ctrl button{font-size:9.5px; font-weight:600; padding:6px 9px; border-radius:8px; background:rgba(255,255,255,.08)}
+.selbar{
+  position:fixed;left:50%;bottom:calc(var(--safe-b) + 84px);transform:translateX(-50%);z-index:41;
+  display:flex;align-items:center;gap:var(--s-2);padding:6px 6px 6px 18px;background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-pill);box-shadow:var(--e3);white-space:nowrap;
+}
+.selbar:not(.hidden){animation:rise var(--t-slow) var(--ease)}
+.selbar .count{font-size:13px;font-weight:600;padding-right:var(--s-2)}
+.selbar .btn{border-radius:var(--r-pill);min-height:36px}
 
-/* ---------- Modals / sheets ---------- */
-.modal{display:none; position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:70; align-items:flex-end; justify-content:center; padding:0}
-.modal.open{display:flex}
-@media (min-width:640px){ .modal{align-items:center; padding:16px} }
-.sheet{background:var(--panel); border:1px solid var(--line); border-top-left-radius:var(--radius-lg); border-top-right-radius:var(--radius-lg); padding:20px 18px calc(20px + var(--safe-b)); width:100%; max-width:480px; display:flex; flex-direction:column; gap:13px; max-height:85vh; overflow:auto}
-@media (min-width:640px){ .sheet{border-radius:var(--radius-lg)} }
-.sheet .sheet-head{display:flex; justify-content:space-between; align-items:center}
-.sheet .sheet-head h3{font-size:15px; font-weight:700}
-.sheet .sheet-head button{color:var(--muted); font-size:13px}
-.tog{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text);padding:9px 0;border-bottom:1px solid var(--line-soft)}
-.tog input{width:auto}
-.field-label{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin-bottom:-4px}
-.btn{background:var(--card); border:1px solid var(--line); border-radius:var(--radius-sm); padding:11px; font-size:12.5px; font-weight:600}
-.btn.primary{background:var(--acc-grad); color:#fff; border:none}
-.btn.danger{color:var(--danger)}
-.tools-grid{display:grid; grid-template-columns:1fr 1fr; gap:7px}
-.gesture-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:7px}
-.clip{max-height:110px;overflow:auto;font-size:11.5px;color:var(--muted);border:1px solid var(--line-soft);border-radius:var(--radius-sm)}
-.clip div{padding:8px 10px;border-bottom:1px solid var(--line-soft);cursor:pointer}
-.clip div:last-child{border-bottom:none}
-.info-box{font-size:12px;color:var(--muted);line-height:1.7;background:var(--bg2);border-radius:var(--radius-sm);padding:10px 12px;display:none}
-.info-box.open{display:block}
-.info-box b{color:var(--text)}
+/* ---------- Focus ---------- */
+.focus-view{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}
+.focus-view:not(.hidden){animation:fade-in var(--t-slow) var(--ease)}
+.focus-top{
+  position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);
+  padding:calc(var(--safe-t) + 8px) 12px 20px;background:linear-gradient(rgba(0,0,0,.7),transparent);pointer-events:none;
+}
+.focus-top>*{pointer-events:auto}
+.focus-id{display:flex;align-items:center;gap:10px;min-width:0}
+.focus-code{font-family:var(--mono);font-size:13px;font-weight:600;letter-spacing:.02em}
+.focus-badges{display:flex;align-items:center;gap:6px}
+.badge{display:none;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:var(--r-pill);background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.1);font-size:11px;font-weight:600;color:var(--text-2);white-space:nowrap}
+.badge.show,.badge.on{display:inline-flex}
+.badge.mono{font-family:var(--mono);font-weight:500}
+.badge.sm{height:20px;padding:0 7px;font-size:10px}
+.badge.rec{background:rgba(240,107,107,.88);border-color:transparent;color:#fff}
+.badge.loop,.badge.lead,.badge.bc{color:var(--warning);background:var(--warning-soft);border-color:rgba(232,176,75,.28)}
+.rdot{width:6px;height:6px;border-radius:50%;background:#fff;animation:pulse 1.4s ease-in-out infinite}
 
-.toast{position:fixed;top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%) translateY(-14px);background:var(--card);border:1px solid var(--line);padding:11px 18px;border-radius:12px;font-size:13px;opacity:0;transition:.2s;z-index:90;pointer-events:none;font-weight:500}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.focus-area{position:relative;flex:1;min-height:0}
+.screen-el{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;outline:none;background:#000}
+.screen-el img{width:100%;height:100%;object-fit:contain;pointer-events:none;display:none;background:#000;-webkit-user-drag:none}
 
-footer.wm{position:fixed; left:12px; bottom:calc(94px + var(--safe-b)); font-size:10px; color:var(--muted-d); font-weight:600; z-index:10; pointer-events:none}
+.pb{
+  position:absolute;top:calc(var(--safe-t) + 60px);left:50%;transform:translateX(-50%);z-index:7;display:none;align-items:center;gap:10px;height:36px;padding:0 6px 0 14px;
+  border-radius:var(--r-pill);background:var(--glass);border:1px solid rgba(232,176,75,.35);color:var(--warning);font-size:12px;font-weight:600;white-space:nowrap;
+}
+.pb.show{display:flex;animation:fade-in var(--t-base) var(--ease)}
+.pb-stop{height:26px;min-width:26px;padding:0 9px;border-radius:var(--r-pill);background:rgba(255,255,255,.1);color:var(--text);font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.pb.sm{top:8px;height:28px;padding:0 4px 0 10px;font-size:10.5px}
+.pb.compact .pb-t{display:none}
+.pb.compact{padding-left:6px}
+
+.capsule{
+  position:absolute;left:50%;bottom:calc(var(--safe-b) + 16px);transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:5px;
+  background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-pill);box-shadow:var(--e3);opacity:.84;transition:opacity var(--t-base) var(--ease);
+}
+.capsule:hover,.capsule:focus-within{opacity:1}
+.capsule button{width:48px;height:44px;border-radius:var(--r-pill);display:grid;place-items:center;color:var(--text-2);transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.capsule button .i{width:22px;height:22px}
+.capsule button:active{background:rgba(255,255,255,.16);color:#fff;transform:scale(.93)}
+.capsule .sep{width:1px;height:22px;background:var(--glass-border);margin:0 4px}
+.capsule .tools-trigger{width:auto;padding:0 14px 0 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.08);color:var(--text)}
+.capsule .tools-trigger .i{width:18px;height:18px}
+
+.rocker{
+  position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:5;display:flex;flex-direction:column;align-items:center;padding:3px;
+  background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-pill);box-shadow:var(--e2);opacity:.8;transition:opacity var(--t-base) var(--ease);
+}
+.rocker:hover,.rocker:focus-within{opacity:1}
+.rocker button{width:40px;height:46px;border-radius:var(--r-pill);display:grid;place-items:center;color:var(--text-2);transition:background var(--t-fast) var(--ease),transform var(--t-fast) var(--ease)}
+.rocker button:active{background:rgba(255,255,255,.16);color:#fff;transform:scale(.93)}
+.rk-sep{width:18px;height:1px;background:var(--glass-border)}
+@media (min-width:1000px){.rocker{right:24px}}
+
+/* ---------- Multitask ---------- */
+.multi-view{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column}
+.multi-view:not(.hidden){animation:fade-in var(--t-slow) var(--ease)}
+.multi-top{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:calc(var(--safe-t) + 8px) var(--s-3) 8px var(--s-4);border-bottom:1px solid var(--border);background:var(--surface)}
+.multi-title{display:flex;align-items:center;gap:var(--s-2)}
+.multi-grid{flex:1;min-height:0;display:grid;gap:var(--s-2);padding:var(--s-2) var(--s-2) calc(var(--s-2) + var(--safe-b));overflow:auto;width:100%;max-width:1680px;margin:0 auto}
+.multi-grid.single{max-width:560px}
+.multi-cell{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.cell-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 4px 4px 10px;border-bottom:1px solid var(--border)}
+.cell-id,.cell-tools{display:flex;align-items:center;gap:6px;min-width:0}
+.cell-id .code-label{font-size:12px}
+.cell-id .pill{flex:none}
+.cell-tools .icon-btn{flex:none}
+@media (max-width:639px){.cell-tools .badge{display:none !important}}
+.cell-screen{flex:1;position:relative;min-height:0;background:#000}
+.cell-nav{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--border)}
+.cell-nav button{height:42px;display:grid;place-items:center;color:var(--text-2);transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.cell-nav button+button{border-left:1px solid var(--border)}
+.cell-nav button:active{background:var(--surface-3);color:var(--text)}
+
+/* ---------- Sheets / modals ---------- */
+.modal{position:fixed;inset:0;z-index:70;display:none;align-items:flex-end;justify-content:center;background:rgba(3,4,7,.64)}
+.modal.open{display:flex;animation:fade-in var(--t-base) var(--ease)}
+@media (min-width:640px){.modal{align-items:center;padding:var(--s-6)}}
+.sheet{
+  width:100%;max-width:480px;max-height:min(90vh,880px);display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border-strong);border-bottom:0;
+  border-radius:var(--r-xl) var(--r-xl) 0 0;box-shadow:var(--e3);animation:sheet-up var(--t-slow) var(--ease);outline:none;
+}
+@media (min-width:640px){.sheet{border-bottom:1px solid var(--border-strong);border-radius:var(--r-xl);animation:pop var(--t-slow) var(--ease)}}
+.sheet.wide{max-width:520px}
+.grab{width:36px;height:4px;border-radius:2px;background:var(--border-strong);margin:8px auto 0;flex:none}
+@media (min-width:640px){.grab{display:none}}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:12px 12px 10px 20px;flex:none}
+.sheet-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sheet-sub{display:flex;align-items:center;gap:var(--s-2);font-size:12px;color:var(--text-2)}
+.sheet-body{overflow:auto;overscroll-behavior:contain;padding:4px 20px calc(24px + var(--safe-b));display:flex;flex-direction:column;gap:20px}
+
+.sec{display:flex;flex-direction:column;gap:var(--s-2)}
+.sec-title{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.group{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:var(--s-3);padding:12px 14px;min-height:56px}
+.row+.row{border-top:1px solid var(--border)}
+.row.col{flex-direction:column;align-items:stretch;gap:var(--s-3)}
+label.row{cursor:pointer}
+.row-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.row-title{font-size:13.5px;font-weight:500;display:flex;align-items:center;gap:var(--s-2)}
+.row-desc{font-size:12px;color:var(--muted);line-height:1.4}
+.tag{font-style:normal;font-size:10px;font-weight:600;color:var(--muted);background:var(--surface-3);border-radius:var(--r-pill);padding:1px 7px}
+.group.danger-zone{border-color:rgba(240,107,107,.22)}
+
+.switch{
+  appearance:none;-webkit-appearance:none;position:relative;flex:none;width:40px;height:24px;border-radius:var(--r-pill);
+  background:var(--surface-3);border:1px solid var(--border-strong);cursor:pointer;transition:background var(--t-base) var(--ease),border-color var(--t-base) var(--ease);
+}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#c7ccda;transition:transform var(--t-base) var(--ease),background var(--t-base) var(--ease)}
+.switch:checked,.switch[aria-checked="true"]{background:var(--accent);border-color:transparent}
+.switch:checked::after,.switch[aria-checked="true"]::after{transform:translateX(16px);background:#fff}
+
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:3px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-md)}
+.seg button{height:36px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--muted);transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.seg button[aria-checked="true"]{background:var(--surface-3);color:var(--text);box-shadow:var(--e1)}
+@media (hover:hover){.seg button:hover{color:var(--text)}}
+
+.field{
+  width:100%;min-height:44px;padding:0 14px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r-md);color:var(--text);font:inherit;font-size:14px;outline:none;
+  transition:border-color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease);
+}
+.field::placeholder{color:#565d70}
+.field:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.field.code{font-family:var(--mono);font-size:24px;font-weight:600;letter-spacing:.4em;text-indent:.4em;text-align:center;min-height:60px}
+
+.paste-actions{display:flex;gap:var(--s-2)}
+.paste-actions .btn.primary{flex:1}
+.paste-actions .btn:not(.primary){min-width:44px;padding:0 var(--s-3)}
+.chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.chip-pill{max-width:100%;height:30px;padding:0 12px;border-radius:var(--r-pill);background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (hover:hover){.chip-pill:hover{border-color:var(--border-strong);color:var(--text)}}
+
+.gest{padding:12px 14px;display:flex;flex-direction:column;gap:var(--s-3)}
+.gest+.gest{border-top:1px solid var(--border)}
+.gest-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:10px;background:var(--surface-3);border:1px solid var(--border);font-size:12px;font-weight:600;transition:background var(--t-fast) var(--ease),border-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
+.gbtn:active:not(:disabled){transform:scale(.97)}
+.gbtn.on{background:var(--danger-soft);border-color:rgba(240,107,107,.4);color:var(--danger)}
+.gbtn.on.play{background:var(--warning-soft);border-color:rgba(232,176,75,.4);color:var(--warning)}
+@media (hover:hover){.gbtn:hover:not(:disabled){border-color:var(--border-strong)}}
+
+.irow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px 12px;padding:11px 14px}
+.irow+.irow{border-top:1px solid var(--border)}
+.ik{font-size:12.5px;color:var(--muted)}
+.iv{font-size:13px;font-weight:500;text-align:right}
+.meter{grid-column:1/-1;height:4px;border-radius:2px;background:var(--surface-3);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:2px;background:var(--text-2);transition:width var(--t-slow) var(--ease)}
+.meter.warn i{background:var(--warning)}
+
+.clip{max-height:156px;overflow:auto}
+.clip-item{display:block;width:100%;text-align:left;padding:10px 14px;font-size:12.5px;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clip-item+.clip-item{border-top:1px solid var(--border)}
+@media (hover:hover){.clip-item:hover{background:var(--surface-3);color:var(--text)}}
+.clip-empty{padding:14px;font-size:12.5px;color:var(--muted)}
+.wm-inline{font-size:11.5px;font-weight:600;color:var(--muted)}
+
+/* ---------- Toast ---------- */
+.toast{
+  position:fixed;top:calc(var(--safe-t) + 64px);left:50%;transform:translate(-50%,-8px);z-index:90;display:flex;align-items:center;gap:10px;
+  max-width:min(92vw,420px);padding:10px 16px 10px 12px;background:rgba(30,34,44,.94);border:1px solid var(--border-strong);border-radius:var(--r-md);box-shadow:var(--e3);
+  font-size:13px;font-weight:500;color:#fff;opacity:0;pointer-events:none;
+  transition:opacity var(--t-base) var(--ease),transform var(--t-base) var(--ease);
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast .ti{width:18px;height:18px}
+.toast.ok .ti{color:var(--success)} .toast.err .ti{color:var(--danger)} .toast.warn .ti{color:var(--warning)} .toast.info .ti{color:var(--accent-text)}
+
+footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;letter-spacing:.02em;color:var(--muted)}
+
+/* ---------- Motion ---------- */
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+@keyframes sheet-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}}
 </style>
 </head>
 <body>
 
+<!-- ===================== ICON SPRITE ===================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v9.5a.5.5 0 0 0 .5.5H10v-6h4v6h4.5a.5.5 0 0 0 .5-.5V10"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.2"/><circle cx="8" cy="17" r="2.2"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M16 5.5 7 12l9 6.5z"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></symbol>
+  <symbol id="i-square" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7.2 6.8a7.5 7.5 0 1 0 9.6 0"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+  <symbol id="i-vol-up" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 3.8V5.7L7.5 9.5z"/><path d="M16 9.2a4 4 0 0 1 0 5.6"/><path d="M18.6 6.6a7.7 7.7 0 0 1 0 10.8"/></symbol>
+  <symbol id="i-vol-down" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 3.8V5.7L7.5 9.5z"/><path d="M16 9.2a4 4 0 0 1 0 5.6"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5z"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 3l3 3-3 3"/><path d="M4 11V9.5A3.5 3.5 0 0 1 7.5 6H20"/><path d="M7 21l-3-3 3-3"/><path d="M20 13v1.5a3.5 3.5 0 0 1-3.5 3.5H4"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.7 16.2a4.8 4.8 0 0 1 6.6 0"/><path d="M5.2 12.6a9.7 9.7 0 0 1 3.4-2.2M15.4 10.4a9.7 9.7 0 0 1 3.4 2.2"/><path d="M12 19.5h.01"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.7v.1"/></symbol>
+  <symbol id="i-enter" viewBox="0 0 24 24"><path d="M20 5v6a2 2 0 0 1-2 2H5M9 9l-4 4 4 4"/></symbol>
+  <symbol id="i-backspace" viewBox="0 0 24 24"><path d="M9 6h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-6-6z"/><path d="M12.5 10l4 4M16.5 10l-4 4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+</svg>
+
 <!-- ===================== APP BAR ===================== -->
 <header class="appbar">
-  <div class="brand"><div class="logo">K</div><div><h1>KinoRemo</h1><small>Cloud Phone Farm</small></div></div>
-  <div class="actions" style="display:flex;gap:8px;align-items:center">
-    <button class="install-chip hidden" id="installChip">⬇ Install</button>
-    <span class="count-chip" id="devCount">0 devices</span>
+  <div class="appbar-in">
+    <div class="brand">
+      <div class="logo"><svg class="i" aria-hidden="true"><use href="#i-smartphone"/></svg></div>
+      <div class="brand-text"><span class="brand-name">KinoRemo</span><span class="brand-sub">Cloud Phone Farm</span></div>
+    </div>
+    <div class="appbar-actions">
+      <span class="chip hidden" id="bcChip" title="Broadcast lock aktif"><i class="dot warn"></i><span class="bc-t">Broadcast</span></span>
+      <button class="btn sm soft hidden" id="installChip"><svg class="i i-sm" aria-hidden="true"><use href="#i-download"/></svg>Install</button>
+      <span class="chip" id="devCount">0 devices</span>
+    </div>
   </div>
 </header>
 
-<!-- ===================== HOME VIEW: device grid ===================== -->
-<main class="view home-view" id="homeView">
+<!-- ===================== HOME ===================== -->
+<main class="home-view" id="homeView">
+  <div class="page-head">
+    <div>
+      <h2 class="t-display">Devices</h2>
+      <div class="summary" id="homeSummary"></div>
+    </div>
+    <button class="btn primary head-add" id="headAdd"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Tambah phone</button>
+  </div>
   <div class="home-grid" id="homeGrid"></div>
+  <footer class="wm">by APTECH Dev</footer>
 </main>
 
-<footer class="wm">by APTECH Dev</footer>
-
-<!-- ===================== FOCUS (fullscreen) VIEW ===================== -->
-<section class="focus-view hidden" id="focusView">
-  <div class="focus-topbar">
-    <div class="fl">
-      <button class="icon-btn" id="focusExit">✕</button>
+<!-- ===================== FOCUS ===================== -->
+<section class="focus-view hidden" id="focusView" aria-label="Kontrol phone">
+  <div class="focus-top">
+    <div class="focus-id">
+      <button class="icon-btn glass" id="focusExit" aria-label="Keluar dari mode fokus" title="Keluar (Esc)"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
       <span class="focus-code" id="focusCode">—</span>
+      <span class="pill" id="focusPill" data-base="pill"><i class="dot"></i><span class="pl"></span></span>
     </div>
     <div class="focus-badges">
-      <span class="rec-badge" id="focusRec">REC</span>
-      <span class="loop-badge" id="focusLoop">LOOP</span>
-      <span class="fps-badge" id="focusFps">— fps</span>
+      <span class="badge rec" id="focusRec"><i class="rdot"></i>REC <span class="t">00:00</span></span>
+      <span class="badge loop" id="focusLoop"><svg class="i i-xs" aria-hidden="true"><use href="#i-repeat"/></svg>Loop</span>
+      <span class="badge bc" id="focusBc">Broadcast</span>
+      <span class="badge lead" id="focusLead"><svg class="i i-xs" aria-hidden="true"><use href="#i-lock"/></svg>Lead</span>
+      <span class="badge show mono" id="focusFps">— fps</span>
     </div>
   </div>
-  <div class="focus-screen-area" id="focusScreenArea">
-    <div class="ov off" id="focusOff">OFF</div>
-    <div class="ov offline" id="focusOffline">OFFLINE</div>
-    <div class="ov play" id="focusPlay"></div>
+  <div class="focus-area" id="focusArea">
+    <div class="ov off" id="focusOff" data-always="1"><span class="ov-chip"><svg class="i i-sm" aria-hidden="true"><use href="#i-power"/></svg>Layar mati<button class="chip-btn" id="focusWake">Nyalakan</button></span></div>
+    <div class="ov offline" id="focusOffline"><span class="ov-chip"><svg class="i i-sm" aria-hidden="true"><use href="#i-wifi-off"/></svg>Offline · menunggu sinyal</span></div>
+    <div class="pb" id="focusPlay"><span class="pb-t"></span><button class="pb-stop" id="focusStop" aria-label="Hentikan playback"><svg class="i i-xs" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button></div>
   </div>
-  <div class="vol-row">
-    <button data-a="vol_up">+</button>
-    <button data-a="vol_down">−</button>
+  <div class="rocker" id="focusRocker" role="group" aria-label="Volume">
+    <button data-a="vol_up" aria-label="Volume naik" title="Volume +"><svg class="i" aria-hidden="true"><use href="#i-vol-up"/></svg></button>
+    <i class="rk-sep"></i>
+    <button data-a="vol_down" aria-label="Volume turun" title="Volume −"><svg class="i" aria-hidden="true"><use href="#i-vol-down"/></svg></button>
   </div>
-  <div class="focus-controlbar" id="focusCtrlBar">
-    <button data-a="back">Back</button>
-    <button data-a="home">Home</button>
-    <button data-a="recents">Recent</button>
-    <button data-a="power">Power</button>
-    <button class="tools-trigger" id="focusToolsBtn">Tools</button>
+  <div class="capsule" id="focusCtrlBar" role="toolbar" aria-label="Navigasi phone">
+    <button data-a="back" aria-label="Back" title="Back"><svg class="i" aria-hidden="true"><use href="#i-back"/></svg></button>
+    <button data-a="home" aria-label="Home" title="Home"><svg class="i" aria-hidden="true"><use href="#i-circle"/></svg></button>
+    <button data-a="recents" aria-label="Recent apps" title="Recent"><svg class="i" aria-hidden="true"><use href="#i-square"/></svg></button>
+    <button data-a="power" aria-label="Power" title="Power"><svg class="i" aria-hidden="true"><use href="#i-power"/></svg></button>
+    <i class="sep"></i>
+    <button class="tools-trigger" id="focusToolsBtn" aria-label="Buka Tools"><svg class="i" aria-hidden="true"><use href="#i-wrench"/></svg>Tools</button>
   </div>
 </section>
 
-<!-- ===================== MULTITASK VIEW ===================== -->
-<section class="multi-view hidden" id="multiView">
-  <div class="multi-topbar">
-    <b id="multiTitle">Multitask</b>
-    <button class="icon-btn" id="multiExit">✕</button>
+<!-- ===================== MULTITASK ===================== -->
+<section class="multi-view hidden" id="multiView" aria-label="Multitask">
+  <div class="multi-top">
+    <div class="multi-title"><span class="t-title">Multitask</span><span class="chip" id="multiCount">0 phone</span></div>
+    <button class="icon-btn" id="multiExit" aria-label="Tutup multitask" title="Tutup (Esc)"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
   </div>
   <div class="multi-grid" id="multiGrid"></div>
 </section>
 
-<!-- ===================== FLOATING NAVBAR ===================== -->
-<nav class="floating-nav" id="floatingNav">
-  <button id="navHome" class="active"><span class="ic">⌂</span>Home</button>
-  <button id="navAddBtn"><span class="ic">＋</span>Add</button>
-  <button id="navMulti"><span class="ic">▦</span>Multitask</button>
-  <button id="navSettings"><span class="ic">⚙</span>Settings</button>
+<!-- ===================== DOCK ===================== -->
+<nav class="dock" id="floatingNav" aria-label="Navigasi utama">
+  <button id="navHome" aria-current="true"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button>
+  <button id="navAddBtn" aria-current="false"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg><span>Add</span></button>
+  <button id="navMulti" aria-current="false"><svg class="i" aria-hidden="true"><use href="#i-grid"/></svg><span>Multitask</span></button>
+  <button id="navSettings" aria-current="false"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg><span>Settings</span></button>
 </nav>
-<div class="confirm-bar hidden" id="confirmBar">
-  <span id="confirmCount">0 dipilih</span>
-  <button id="confirmOpen">Buka</button>
-  <button class="cancel" id="confirmCancel">Batal</button>
+<div class="selbar hidden" id="confirmBar" role="status">
+  <span class="count" id="confirmCount">Ketuk phone untuk memilih</span>
+  <button class="btn sm ghost" id="confirmCancel">Batal</button>
+  <button class="btn sm primary" id="confirmOpen" disabled>Buka</button>
 </div>
 
-<!-- ===================== ADD DEVICE MODAL ===================== -->
-<div class="modal" id="addModal">
-  <div class="sheet">
-    <div class="sheet-head"><h3>Tambah Phone</h3><button id="addClose">Tutup</button></div>
-    <div class="field-label">Pairing code (6 digit)</div>
-    <input id="codeIn" maxlength="6" inputmode="numeric" placeholder="123456"/>
-    <button class="btn primary" id="addBtn">Tambahkan</button>
-  </div>
-</div>
-
-<!-- ===================== SETTINGS MODAL ===================== -->
-<div class="modal" id="modal">
-  <div class="sheet">
-    <div class="sheet-head"><h3>Settings</h3><button id="closeSet">Tutup</button></div>
-    <div class="field-label">Quality streaming</div>
-    <select id="quality">
-      <option value="low">Low · max FPS</option>
-      <option value="mid" selected>Mid · stable</option>
-      <option value="high">High · sharp</option>
-      <option value="ultra">Ultra · max res</option>
-    </select>
-    <label class="tog"><span>Auto-restore devices</span><input type="checkbox" id="autoRestore" checked/></label>
-    <label class="tog"><span>Wake phones on refresh</span><input type="checkbox" id="powerOnRefresh" checked/></label>
-    <label class="tog"><span>Broadcast lock</span><input type="checkbox" id="broadcast"/></label>
-    <label class="tog" style="border-bottom:none"><span>Clipboard HP → web</span><input type="checkbox" id="clipSync" checked/></label>
-    <div class="field-label">Clipboard history</div>
-    <div class="clip" id="clipList">Empty</div>
-    <div style="display:flex;gap:8px"><button class="btn" id="clearClip" style="flex:1">Clear</button></div>
-  </div>
-</div>
-
-<!-- ===================== PER-DEVICE TOOLS SHEET ===================== -->
-<div class="modal" id="toolsModal">
-  <div class="sheet">
-    <div class="sheet-head"><h3 id="toolsTitle">Tools</h3><button id="toolsClose">Tutup</button></div>
-    <div class="tools-grid" id="toolsActions"></div>
-    <div class="field-label">Kirim teks ke phone</div>
-    <input id="pasteInput" placeholder="Ketik atau paste…"/>
-    <button class="btn primary" id="sendPasteBtn">Send to phone</button>
-    <div class="field-label">Gesture macro</div>
-    <div class="gesture-grid">
-      <button class="btn" data-g="rec1">Rec G1</button>
-      <button class="btn" data-g="save1">Save G1</button>
-      <button class="btn" data-g="play1">Play G1</button>
-      <button class="btn" data-g="loop1">Loop G1</button>
-      <button class="btn" data-g="rec2">Rec G2</button>
-      <button class="btn" data-g="save2">Save G2</button>
-      <button class="btn" data-g="play2">Play G2</button>
-      <button class="btn" data-g="loop2">Loop G2</button>
+<!-- ===================== ADD SHEET ===================== -->
+<div class="modal" id="addModal" role="dialog" aria-modal="true" aria-labelledby="addTitle" aria-hidden="true">
+  <div class="sheet" tabindex="-1">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <div class="sheet-title"><h3 class="t-title" id="addTitle">Tambah phone</h3><p class="t-caption">Pasangkan HP dengan kode pairing</p></div>
+      <button class="icon-btn" id="addClose" aria-label="Tutup"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
-    <div class="info-box" id="toolsInfo"></div>
+    <div class="sheet-body">
+      <div class="sec">
+        <label class="sec-title" for="codeIn">Kode pairing · 6 digit</label>
+        <input class="field code" id="codeIn" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000" data-autofocus/>
+        <p class="t-caption">Buka aplikasi KinoRemo di HP, lalu masukkan kode 6 digit yang tampil di layar.</p>
+      </div>
+      <button class="btn primary block" id="addBtn" disabled>Tambahkan</button>
+    </div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<!-- ===================== SETTINGS SHEET ===================== -->
+<div class="modal" id="setModal" role="dialog" aria-modal="true" aria-labelledby="setTitle" aria-hidden="true">
+  <div class="sheet" tabindex="-1">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <div class="sheet-title"><h3 class="t-title" id="setTitle">Pengaturan</h3><p class="t-caption">Preferensi streaming dan kontrol</p></div>
+      <button class="icon-btn" id="closeSet" aria-label="Tutup"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <section class="sec">
+        <h4 class="sec-title">Streaming</h4>
+        <div class="group">
+          <div class="row col">
+            <div class="row-text"><span class="row-title">Kualitas stream</span><span class="row-desc" id="qDesc"></span></div>
+            <div class="seg" id="qSeg" role="radiogroup" aria-label="Kualitas stream">
+              <button role="radio" data-q="low">Low</button>
+              <button role="radio" data-q="mid">Mid</button>
+              <button role="radio" data-q="high">High</button>
+              <button role="radio" data-q="ultra">Ultra</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Sesi</h4>
+        <div class="group">
+          <label class="row"><span class="row-text"><span class="row-title">Auto-restore device</span><span class="row-desc">Ingat daftar phone saat halaman dibuka lagi</span></span><input type="checkbox" class="switch" id="autoRestore" checked/></label>
+          <label class="row"><span class="row-text"><span class="row-title">Wake phone saat refresh</span><span class="row-desc">Kirim perintah wake ke semua phone saat dibuka</span></span><input type="checkbox" class="switch" id="powerOnRefresh" checked/></label>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Kontrol</h4>
+        <div class="group">
+          <label class="row"><span class="row-text"><span class="row-title">Broadcast lock</span><span class="row-desc">Kirim setiap perintah ke semua phone. Butuh lead device.</span></span><input type="checkbox" class="switch" id="broadcast"/></label>
+          <div class="row"><span class="row-text"><span class="row-title">Lead device</span><span class="row-desc">Atur dari Tools pada phone yang dipilih</span></span><span class="mono" id="setLead">Belum ada</span><button class="btn sm hidden" id="unlockLead">Lepas</button></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Clipboard</h4>
+        <div class="group">
+          <label class="row"><span class="row-text"><span class="row-title">Clipboard HP → web</span><span class="row-desc">Simpan teks yang disalin di HP ke riwayat</span></span><input type="checkbox" class="switch" id="clipSync" checked/></label>
+          <div class="clip" id="clipList"></div>
+          <div class="row"><span class="row-desc" id="clipCount">Kosong</span><button class="btn sm" id="clearClip">Hapus riwayat</button></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Aplikasi</h4>
+        <div class="group">
+          <div class="row hidden" id="setInstallRow"><span class="row-text"><span class="row-title">Install aplikasi</span><span class="row-desc">Tambahkan KinoRemo ke layar utama</span></span><button class="btn sm soft" id="setInstallBtn">Install</button></div>
+          <div class="row"><span class="row-text"><span class="row-title">KinoRemo Web v2</span><span class="row-desc">Cloud phone farm console</span></span><span class="wm-inline">by APTECH Dev</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== TOOLS SHEET ===================== -->
+<div class="modal" id="toolsModal" role="dialog" aria-modal="true" aria-labelledby="toolsTitle" aria-hidden="true">
+  <div class="sheet wide" tabindex="-1">
+    <div class="grab"></div>
+    <div class="sheet-head">
+      <div class="sheet-title">
+        <h3 class="t-title" id="toolsTitle">Tools</h3>
+        <div class="sheet-sub"><span class="mono" id="toolsCode"></span><span class="pill" id="toolsPill" data-base="pill"><i class="dot"></i><span class="pl"></span></span></div>
+      </div>
+      <button class="icon-btn" id="toolsClose" aria-label="Tutup"><svg class="i" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+
+      <section class="sec">
+        <h4 class="sec-title">Aksi perangkat</h4>
+        <div class="group">
+          <div class="row"><span class="row-text"><span class="row-title">Layar</span><span class="row-desc">Bangunkan layar HP</span></span><button class="btn sm" data-a="wake"><svg class="i i-sm" aria-hidden="true"><use href="#i-power"/></svg>Wake</button></div>
+          <div class="row"><span class="row-text"><span class="row-title">Ikon aplikasi</span><span class="row-desc">Sembunyikan atau tampilkan di HP</span></span><span class="pair"><button class="btn sm" data-a="hide_app">Sembunyikan</button><button class="btn sm" data-a="unhide_app">Tampilkan</button></span></div>
+          <div class="row"><span class="row-text"><span class="row-title">Screen capture</span><span class="row-desc">Mulai atau hentikan capture</span></span><span class="pair"><button class="btn sm" data-a="capture_on">On</button><button class="btn sm" data-a="capture_off">Off</button></span></div>
+          <div class="row"><span class="row-text"><span class="row-title">Lead broadcast</span><span class="row-desc">Jadikan phone ini lead untuk mode broadcast</span></span><button class="switch" id="leadSwitch" data-a="lock" role="switch" aria-checked="false" aria-label="Lead broadcast"></button></div>
+        </div>
+        <div class="group danger-zone">
+          <div class="row"><span class="row-text"><span class="row-title">Uninstall self</span><span class="row-desc">Hapus aplikasi KinoRemo dari HP</span></span><button class="btn sm danger arm" data-a="uninstall">Uninstall</button></div>
+          <div class="row"><span class="row-text"><span class="row-title">Hapus dari daftar</span><span class="row-desc">Hanya menghapus dari dashboard ini</span></span><button class="btn sm danger arm" data-a="remove">Hapus</button></div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Teks ke phone</h4>
+        <input class="field" id="pasteInput" placeholder="Ketik atau paste teks…" autocomplete="off"/>
+        <div class="paste-actions">
+          <button class="btn primary" id="sendPasteBtn"><svg class="i" aria-hidden="true"><use href="#i-send"/></svg>Kirim</button>
+          <button class="btn" data-a="key_enter" aria-label="Tombol Enter" title="Enter"><svg class="i" aria-hidden="true"><use href="#i-enter"/></svg></button>
+          <button class="btn" data-a="key_backspace" aria-label="Tombol Backspace" title="Backspace"><svg class="i" aria-hidden="true"><use href="#i-backspace"/></svg></button>
+        </div>
+        <div class="chips hidden" id="toolsClips"></div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Gesture macro</h4>
+        <div class="group">
+          <div class="gest" data-gi="1">
+            <div class="row-text"><span class="row-title">Gesture 1 <em class="tag">Mulai dari Home</em></span><span class="row-desc" id="gdesc1">Belum ada rekaman</span></div>
+            <div class="gest-actions">
+              <button class="gbtn" data-g="rec1"><svg class="i i-sm" aria-hidden="true"><use href="#i-rec"/></svg><span>Rekam</span></button>
+              <button class="gbtn" data-g="save1"><svg class="i i-sm" aria-hidden="true"><use href="#i-save"/></svg><span>Simpan</span></button>
+              <button class="gbtn play" data-g="play1"><svg class="i i-sm" aria-hidden="true"><use href="#i-play"/></svg><span>Putar</span></button>
+              <button class="gbtn play" data-g="loop1"><svg class="i i-sm" aria-hidden="true"><use href="#i-repeat"/></svg><span>Loop</span></button>
+            </div>
+          </div>
+          <div class="gest" data-gi="2">
+            <div class="row-text"><span class="row-title">Gesture 2 <em class="tag">Bebas</em></span><span class="row-desc" id="gdesc2">Belum ada rekaman</span></div>
+            <div class="gest-actions">
+              <button class="gbtn" data-g="rec2"><svg class="i i-sm" aria-hidden="true"><use href="#i-rec"/></svg><span>Rekam</span></button>
+              <button class="gbtn" data-g="save2"><svg class="i i-sm" aria-hidden="true"><use href="#i-save"/></svg><span>Simpan</span></button>
+              <button class="gbtn play" data-g="play2"><svg class="i i-sm" aria-hidden="true"><use href="#i-play"/></svg><span>Putar</span></button>
+              <button class="gbtn play" data-g="loop2"><svg class="i i-sm" aria-hidden="true"><use href="#i-repeat"/></svg><span>Loop</span></button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="sec">
+        <h4 class="sec-title">Info perangkat</h4>
+        <div class="group" id="toolsInfo"></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
+/* KinoRemo Web v2 — design-system refactor of v1.
+   Firebase paths, command actions, localStorage keys, 0..10000 touch mapping and the
+   once-per-device subscription registry are unchanged. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 const firebaseConfig={apiKey:"AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",authDomain:"xmiror-phone.firebaseapp.com",databaseURL:"https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"xmiror-phone",storageBucket:"xmiror-phone.firebasestorage.app",messagingSenderId:"1003210547375",appId:"1:1003210547375:web:c7e89faf1452665212f45a"};
 const app=initializeApp(firebaseConfig);const db=getDatabase(app);
 
+/* ============================= helpers ============================= */
+const $=id=>document.getElementById(id);
+const ic=(n,c="")=>`<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(Math.floor(n)).padStart(2,"0");
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function fmtBytes(n){if(!n||n<0)return"—";if(n>=1e9)return(n/1e9).toFixed(1)+" GB";return Math.round(n/1e6)+" MB"}
+function ago(ts){if(!ts)return"—";const d=Math.max(0,Math.round((Date.now()-ts)/1000));if(d<5)return"baru saja";if(d<60)return d+" dtk lalu";if(d<3600)return Math.floor(d/60)+" mnt lalu";return Math.floor(d/3600)+" jam lalu"}
+
+/* ============================= storage (keys unchanged) ============================= */
 const DEV_KEY="kinoremo_devices_v3",OLD=["kinoremo_farm_v2","kinoremo_devices_v1"],CLIP_KEY="kinoremo_clip_v3",REC_KEY="kinoremo_rec_v2";
 const viewerId="web_"+Math.random().toString(36).slice(2,10),OFFLINE_MS=35000,PREVIEW_STALE_MS=8000;
 
 function loadDevices(){try{let raw=localStorage.getItem(DEV_KEY);if(!raw){for(const k of OLD){const o=localStorage.getItem(k);if(o){raw=o;localStorage.setItem(DEV_KEY,o);break}}}const list=JSON.parse(raw||"[]");return Array.isArray(list)?list.filter(d=>d&&d.code):[]}catch{return[]}}
 function saveDevices(list){try{localStorage.setItem(DEV_KEY,JSON.stringify(list));localStorage.setItem("kinoremo_farm_v2",JSON.stringify(list))}catch{}}
 function loadClip(){try{return JSON.parse(localStorage.getItem(CLIP_KEY)||"[]")}catch{return[]}}
-function saveClip(l){localStorage.setItem(CLIP_KEY,JSON.stringify(l.slice(0,50)))}
+function saveClip(l){try{localStorage.setItem(CLIP_KEY,JSON.stringify(l.slice(0,50)))}catch{}}
 function loadRec(){try{return JSON.parse(localStorage.getItem(REC_KEY)||"{}")}catch{return{}}}
-function saveRec(m){localStorage.setItem(REC_KEY,JSON.stringify(m))}
+function saveRec(m){try{localStorage.setItem(REC_KEY,JSON.stringify(m))}catch{}}
 
+const Q_DESC={low:"Low · FPS maksimum, gambar lebih ringan",mid:"Mid · seimbang dan stabil",high:"High · lebih tajam",ultra:"Ultra · resolusi maksimum"};
 let devices=loadDevices(),clips=loadClip(),recMap=loadRec(),lockedCode=localStorage.getItem("kinoremo_lock")||"",quality=localStorage.getItem("kinoremo_q")||"mid";
-const st={};let focusedCode=null,lastClipTs={};
+if(!Q_DESC[quality])quality="mid";
 
-const toastEl=document.getElementById("toast");
-function toast(m){toastEl.textContent=m;toastEl.classList.add("show");setTimeout(()=>toastEl.classList.remove("show"),1600)}
-function pad(n){return String(Math.floor(n)).padStart(2,"0")}
-function fmtBytes(n){if(!n||n<0)return"—";if(n>1e9)return(n/1e9).toFixed(1)+" GB";return Math.round(n/1e6)+" MB"}
+/* ============================= runtime state ============================= */
+const st={};let focusedCode=null;const lastClipTs={};
+let selectMode=false;const selectedCodes=new Set();
+let currentFocusCode=null,focusScreenEl=null,focusDetach=null;
+let multiCells={};
+let toolsCode=null,toolsDetach=null;
+let deferredPrompt=null;
+let lastFocusEl=null;
+const homeGrid=$("homeGrid"),cardEls={};
+const focusView=$("focusView"),floatingNav=$("floatingNav");
+const multiView=$("multiView"),multiGrid=$("multiGrid");
+const toolsModal=$("toolsModal");
 
+/* ============================= toast ============================= */
+const toastEl=$("toast");let toastTimer=0;
+const TOAST_ICON={ok:"check",err:"alert",warn:"alert",info:"info"};
+function toast(m,type="info"){
+  clearTimeout(toastTimer);
+  const was=toastEl.classList.contains("show");
+  toastEl.className="toast "+type+(was?" show":"");
+  toastEl.innerHTML=ic(TOAST_ICON[type]||"info","ti")+"<span></span>";
+  toastEl.lastChild.textContent=m;
+  void toastEl.offsetWidth;
+  toastEl.classList.add("show");
+  toastTimer=setTimeout(()=>toastEl.classList.remove("show"),type==="err"?3200:2200);
+}
+
+/* ============================= presence + commands (logic unchanged) ============================= */
 function setViewer(code,on){const r=ref(db,`viewers/${code}/${viewerId}`);if(on){set(r,{ts:serverTimestamp()});onDisconnect(r).remove()}else remove(r).catch(()=>{})}
 document.addEventListener("visibilitychange",()=>{const on=document.visibilityState==="visible";devices.forEach(d=>setViewer(d.code,on))});
 window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
-function targets(code){if(document.getElementById("broadcast").checked&&lockedCode)return[...new Set([lockedCode,...devices.map(d=>d.code)])];return[code]}
-function cmd(code,payload,opts={}){const s=st[code];if(s?.playing&&!opts.replay)return;const body={...payload,ts:Date.now(),from:viewerId};targets(code).forEach(c=>set(ref(db,`commands/${c}`),body));if(s?.recording&&!opts.replay){const t0=s.recStart||Date.now();if(Date.now()-t0>30*60*1000){endRec(code,false);toast("30m limit");return}s.events.push({t:Date.now()-t0,...payload})}}
+function targets(code){if($("broadcast").checked&&lockedCode)return[...new Set([lockedCode,...devices.map(d=>d.code)])];return[code]}
+function cmd(code,payload,opts={}){const s=st[code];if(s?.playing&&!opts.replay)return;const body={...payload,ts:Date.now(),from:viewerId};targets(code).forEach(c=>set(ref(db,`commands/${c}`),body));if(s?.recording&&!opts.replay){const t0=s.recStart||Date.now();if(Date.now()-t0>30*60*1000){endRec(code,false);toast("Batas rekaman 30 menit","warn");return}s.events.push({t:Date.now()-t0,...payload})}}
 
-/* ---- continuous touch mapping to 0..10000 based on screen element's image bounding box ---- */
-function mapTouch(screen,e){const img=screen.querySelector("img");const sr=screen.getBoundingClientRect();let left=sr.left,top=sr.top,w=sr.width,h=sr.height;if(img&&img.naturalWidth>0&&img.style.display!=="none"){const ir=img.getBoundingClientRect();left=ir.left;top=ir.top;w=ir.width;h=ir.height}if(w<1||h<1)return null;const x=Math.round(((e.clientX-left)/w)*10000);const y=Math.round(((e.clientY-top)/h)*10000);return[Math.max(0,Math.min(10000,x)),Math.max(0,Math.min(10000,y))]}
-function bindScreen(screen,code){let down=false,x0=0,y0=0,lastMove=0;screen.tabIndex=0;screen.addEventListener("pointerdown",e=>{focusedCode=code;screen.focus();if(st[code]?.playing)return;down=true;try{screen.setPointerCapture(e.pointerId)}catch{}const p=mapTouch(screen,e);if(!p)return;[x0,y0]=p;cmd(code,{action:"td",x:x0,y:y0})});screen.addEventListener("pointermove",e=>{if(!down||st[code]?.playing)return;const now=Date.now();if(now-lastMove<16)return;lastMove=now;const p=mapTouch(screen,e);if(!p)return;cmd(code,{action:"tm",x:p[0],y:p[1]})});const up=e=>{if(!down)return;down=false;const p=mapTouch(screen,e)||[x0,y0];cmd(code,{action:"tu",x:p[0],y:p[1]})};screen.addEventListener("pointerup",up);screen.addEventListener("pointercancel",up);screen.addEventListener("wheel",e=>{if(st[code]?.playing)return;e.preventDefault();const p=mapTouch(screen,e)||[5000,5000];const dy=Math.max(-2800,Math.min(2800,Math.round(e.deltaY*12)));const dx=Math.max(-2800,Math.min(2800,Math.round(e.deltaX*12)));if(Math.abs(dy)<40&&Math.abs(dx)<40)return;cmd(code,{action:"swipe",x:p[0],y:p[1],x2:p[0]-dx,y2:p[1]-dy,dur:150})},{passive:false})}
-window.addEventListener("keydown",e=>{if(!focusedCode)return;if(st[focusedCode]?.playing)return;const tag=(e.target&&e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;if(e.key==="Backspace"){e.preventDefault();cmd(focusedCode,{action:"key_backspace"});return}if(e.key==="Enter"){e.preventDefault();cmd(focusedCode,{action:"key_enter"});return}if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();cmd(focusedCode,{action:"key",text:e.key})}});
+/* ---- continuous touch mapping to 0..10000, based on the bounding box of the image as displayed
+        (object-fit: contain letterboxing is taken into account so touches stay precise) ---- */
+function shownRect(screen){
+  const img=screen.querySelector("img");const sr=screen.getBoundingClientRect();
+  if(img&&img.naturalWidth>0&&img.style.display!=="none"){
+    const r=img.getBoundingClientRect(),nw=img.naturalWidth,nh=img.naturalHeight;
+    const k=Math.min(r.width/nw,r.height/nh),w=nw*k,h=nh*k;
+    return{left:r.left+(r.width-w)/2,top:r.top+(r.height-h)/2,w,h};
+  }
+  return{left:sr.left,top:sr.top,w:sr.width,h:sr.height};
+}
+function mapTouch(screen,e){const b=shownRect(screen);if(b.w<1||b.h<1)return null;const x=Math.round(((e.clientX-b.left)/b.w)*10000);const y=Math.round(((e.clientY-b.top)/b.h)*10000);return[Math.max(0,Math.min(10000,x)),Math.max(0,Math.min(10000,y))]}
+function bindScreen(screen,code){let down=false,x0=0,y0=0,lastMove=0;screen.tabIndex=0;screen.addEventListener("pointerdown",e=>{focusedCode=code;screen.focus({preventScroll:true});if(st[code]?.playing)return;const p=mapTouch(screen,e);if(!p)return;down=true;try{screen.setPointerCapture(e.pointerId)}catch{}[x0,y0]=p;cmd(code,{action:"td",x:x0,y:y0})});screen.addEventListener("pointermove",e=>{if(!down||st[code]?.playing)return;const now=Date.now();if(now-lastMove<16)return;lastMove=now;const p=mapTouch(screen,e);if(!p)return;cmd(code,{action:"tm",x:p[0],y:p[1]})});const up=e=>{if(!down)return;down=false;const p=mapTouch(screen,e)||[x0,y0];cmd(code,{action:"tu",x:p[0],y:p[1]})};screen.addEventListener("pointerup",up);screen.addEventListener("pointercancel",up);screen.addEventListener("wheel",e=>{if(st[code]?.playing)return;e.preventDefault();const p=mapTouch(screen,e)||[5000,5000];const dy=Math.max(-2800,Math.min(2800,Math.round(e.deltaY*12)));const dx=Math.max(-2800,Math.min(2800,Math.round(e.deltaX*12)));if(Math.abs(dy)<40&&Math.abs(dx)<40)return;cmd(code,{action:"swipe",x:p[0],y:p[1],x2:p[0]-dx,y2:p[1]-dy,dur:150})},{passive:false})}
 
-function doubleHome(code){return new Promise(async r=>{cmd(code,{action:"home"},{replay:true});await new Promise(x=>setTimeout(x,350));cmd(code,{action:"home"},{replay:true});await new Promise(x=>setTimeout(x,350));r()})}
+window.addEventListener("keydown",e=>{
+  if(e.key==="Escape"){
+    const open=[...document.querySelectorAll(".modal.open")];
+    if(open.length){closeModal(open[open.length-1]);return}
+    if(!focusView.classList.contains("hidden")){closeFocus();return}
+    if(!multiView.classList.contains("hidden")){closeMultitask();return}
+    if(selectMode)exitSelectMode();
+    return;
+  }
+  if(!focusedCode)return;if(st[focusedCode]?.playing)return;
+  if(document.querySelector(".modal.open"))return;
+  const tag=(e.target&&e.target.tagName||"").toLowerCase();if(tag==="input"||tag==="textarea"||tag==="select")return;
+  if(e.key==="Backspace"){e.preventDefault();cmd(focusedCode,{action:"key_backspace"});return}
+  if(e.key==="Enter"){e.preventDefault();cmd(focusedCode,{action:"key_enter"});return}
+  if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){e.preventDefault();cmd(focusedCode,{action:"key",text:e.key})}
+});
+
+async function doubleHome(code){cmd(code,{action:"home"},{replay:true});await wait(350);cmd(code,{action:"home"},{replay:true});await wait(350)}
 
 /* =================================================================
-   NEW UI ARCHITECTURE: a small "registry" of live DOM consumers per
-   device code (thumbnail img / screen img, status pill, fps badge,
-   rec/loop/play indicators). Firebase subscriptions are created ONCE
-   per device (ensureSubscribed) and never re-subscribed on repaint —
-   repaint just pushes cached state into whichever elements currently
-   exist for that code (home card, focus view, and/or multitask cell).
+   Registry of live DOM consumers per device code (card, focus, multitask cell,
+   tools header). Firebase subscriptions are created ONCE per device
+   (ensureSubscribed); repaint pushes cached state into whichever elements exist.
    ================================================================= */
+const KINDS=["img","ph","status","sub","fps","rec","loop","play","off","offline"];
 const reg={};
-function getReg(code){return reg[code]||(reg[code]={img:new Set(),ph:new Set(),status:new Set(),fps:new Set(),rec:new Set(),loop:new Set(),play:new Set(),off:new Set(),offline:new Set()})}
-function regOn(code,kind,el){getReg(code)[kind].add(el)}
-function regOff(code,kind,el){const r=reg[code];if(r)r[kind].delete(el)}
+function getReg(code){return reg[code]||(reg[code]=Object.fromEntries(KINDS.map(k=>[k,new Set()])))}
+function regOn(code,kind,el){el._k=null;el._f=null;el._t=null;getReg(code)[kind].add(el)}
+function regOff(code,kind,el){reg[code]?.[kind].delete(el)}
+function attach(code,map){const e=Object.entries(map);e.forEach(([k,el])=>regOn(code,k,el));return()=>e.forEach(([k,el])=>regOff(code,k,el))}
 
-function paintStatus(code){const s=st[code],r=reg[code];if(!s||!r)return;
-  r.status.forEach(el=>{el.textContent=s.online?(s.screenOn===false?"off":"online"):"offline";el.className="status-pill "+(s.online?(s.screenOn===false?"st-off":"st-online"):"st-offline")});
-  r.off.forEach(el=>el.classList.toggle("show", !!(s.online&&s.screenOn===false)));
-  r.offline.forEach(el=>el.classList.toggle("show", !s.online));
-  r.fps.forEach(el=>el.textContent=(s.fps||0)+" fps");
-  r.rec.forEach(el=>{el.classList.toggle("on",!!s.recording);el.textContent=s.recording?`REC ${pad(((Date.now()-(s.recStart||Date.now()))/1000)/60)}:${pad(((Date.now()-(s.recStart||Date.now()))/1000)%60)}`:"REC"});
-  r.loop.forEach(el=>el.classList.toggle("on", !!(s.playing&&s.loop)));
-  r.play.forEach(el=>{if(s.playing){el.classList.add("show");if(s.countdown>0){el.style.opacity="1";el.textContent="PLAY IN "+s.countdown}else if(s.playClear){el.style.opacity="0"}else{el.style.opacity="1";el.textContent="GESTURE PLAYBACK · CONTROL LOCKED"}}else{el.classList.remove("show");el.style.opacity="1"}});
+const STATE_LABEL={loading:"Memuat",online:"Online",off:"Off",offline:"Offline"};
+function stateOf(s){if(!s.ready)return"loading";if(!s.online)return"offline";return s.screenOn===false?"off":"online"}
+
+function phHTML(k,lg,code){
+  if(k==="loading")return`<span class="ph-ic"><span class="spin"></span></span><span class="ph-title">Menyambungkan…</span>${lg?`<span class="ph-hint">Menghubungkan ke ${esc(code)}</span>`:""}`;
+  if(k==="offline")return`<span class="ph-ic">${ic("wifi-off")}</span><span class="ph-title">Offline</span>${lg?`<span class="ph-hint">Tidak ada sinyal dari phone. Pastikan aplikasi KinoRemo berjalan dan HP terhubung ke internet.</span>`:""}`;
+  if(k==="off")return lg?"":`<span class="ph-ic">${ic("power")}</span><span class="ph-title">Layar mati</span>`;
+  return`<span class="ph-ic"><span class="spin"></span></span><span class="ph-title">Menunggu frame…</span>${lg?`<span class="ph-hint">Streaming dimulai begitu HP mengirim gambar pertama.</span>`:""}`;
 }
-function paintPreview(code){const s=st[code],r=reg[code];if(!s||!r)return;
-  r.img.forEach(img=>{if(s.previewData){img.src="data:image/jpeg;base64,"+s.previewData;img.style.display="block"}else{img.style.display="none"}});
-  r.ph.forEach(el=>el.style.display=s.previewData?"none":"flex");
+function paintPh(code){
+  const s=st[code],r=reg[code];if(!s||!r)return;
+  const k=stateOf(s),has=!!(s.previewData||s.lastFrame);
+  r.ph.forEach(el=>{
+    el.style.display=has?"none":"flex";if(has)return;
+    const lg=el.dataset.size==="lg",key=k+(lg?"L":"S");if(el._k===key)return;el._k=key;
+    el.innerHTML=phHTML(k,lg,code);el.classList.toggle("loading",k==="loading");
+  });
 }
 
+let sumRaf=0;
+function scheduleSummary(){if(sumRaf)return;sumRaf=requestAnimationFrame(()=>{sumRaf=0;updateSummary()})}
+function updateSummary(){
+  const el=$("homeSummary");
+  if(!devices.length){el.innerHTML="";el._h="";return}
+  const c={online:0,off:0,offline:0,loading:0};devices.forEach(d=>{const s=st[d.code];if(s)c[stateOf(s)]++});
+  const parts=[];
+  if(c.online)parts.push(`<span class="sum"><i class="dot ok"></i>${c.online} online</span>`);
+  if(c.off)parts.push(`<span class="sum"><i class="dot warn"></i>${c.off} layar mati</span>`);
+  if(c.offline)parts.push(`<span class="sum"><i class="dot mute"></i>${c.offline} offline</span>`);
+  if(c.loading)parts.push(`<span class="sum"><span class="spin sm"></span>Menyambungkan…</span>`);
+  const html=parts.join("");if(el._h!==html){el._h=html;el.innerHTML=html}
+}
+
+function paintStatus(code){
+  const s=st[code],r=reg[code];if(!s||!r)return;
+  const k=stateOf(s),has=!!(s.previewData||s.lastFrame);
+  r.status.forEach(el=>{if(el._k===k)return;el._k=k;el.className=(el.dataset.base||"pill")+" st-"+k;const l=el.querySelector(".pl");if(l)l.textContent=STATE_LABEL[k];el.title=STATE_LABEL[k]});
+  r.off.forEach(el=>el.classList.toggle("show",k==="off"&&(has||el.dataset.always==="1")));
+  r.offline.forEach(el=>el.classList.toggle("show",k==="offline"&&has));
+  r.sub.forEach(el=>{const i=s.info||{};const t=[i.model,i.battery!=null?i.battery+"%":null].filter(Boolean).join(" · ");const v=t||(k==="loading"?"Memuat…":k==="offline"?"Tidak ada sinyal":"—");if(el._t!==v){el._t=v;el.textContent=v}});
+  r.fps.forEach(el=>{const v=(k==="online"||k==="off")?(s.fps||0)+" fps":"— fps";if(el._t!==v){el._t=v;el.textContent=v}});
+  r.rec.forEach(el=>{el.classList.toggle("on",!!s.recording);if(s.recording){const t=Math.floor((Date.now()-(s.recStart||Date.now()))/1000);const tt=el.querySelector(".t");if(tt)tt.textContent=pad(t/60)+":"+pad(t%60)}});
+  r.loop.forEach(el=>el.classList.toggle("on",!!(s.playing&&s.loop)));
+  r.play.forEach(el=>{
+    const t=el.querySelector(".pb-t");
+    if(s.playing){
+      el.classList.add("show");el.classList.toggle("compact",!!s.playClear&&!(s.countdown>0));
+      if(t)t.textContent=s.countdown>0?"Mulai dalam "+s.countdown:"Playback gesture · kontrol terkunci";
+    }else el.classList.remove("show");
+  });
+  paintPh(code);scheduleSummary();
+  if(toolsCode===code)refreshTools();
+}
+function paintPreview(code){
+  const s=st[code],r=reg[code];if(!s||!r)return;
+  const frame=s.previewData||s.lastFrame;
+  r.img.forEach(img=>{
+    if(frame){if(img._f!==frame){img._f=frame;img.src="data:image/jpeg;base64,"+frame}img.style.display="block";img.classList.toggle("stale",!s.previewData)}
+    else{img.style.display="none";img._f=null}
+  });
+  paintPh(code);
+}
+
+/* ============================= subscriptions (once per device) ============================= */
 function ensureSubscribed(code){if(st[code]&&st[code].subscribed)return;
-  const s=st[code]||(st[code]={});Object.assign(s,{subscribed:true,recording:false,playing:false,loop:false,countdown:0,playClear:false,events:[],online:false,screenOn:true,fps:0,lastSeen:0,lastPreview:0,info:{},previewData:null});
+  const s=st[code]||(st[code]={});Object.assign(s,{subscribed:true,ready:false,recording:false,playing:false,loop:false,countdown:0,playClear:false,events:[],online:false,screenOn:true,fps:0,lastSeen:0,lastPreview:0,info:{},previewData:null,lastFrame:null});
   setViewer(code,document.visibilityState==="visible");
   set(ref(db,`quality/${code}`),{mode:quality,ts:Date.now()});
   onValue(ref(db,`devices/${code}`),snap=>{const data=snap.val();const now=Date.now();const seen=data?.info?.lastSeen||data?.ts||0;const age=seen?(now-seen):999999;
+    s.ready=true;
     if(!data||age>OFFLINE_MS){s.online=false;s.previewData=null;paintStatus(code);paintPreview(code);return}
     s.online=true;s.lastSeen=seen;s.screenOn=data.screenOn!==false;if(typeof data.fps==="number")s.fps=data.fps;if(data.info){s.info=data.info}
     paintStatus(code);
@@ -372,208 +893,303 @@ function ensureSubscribed(code){if(st[code]&&st[code].subscribed)return;
   onValue(ref(db,`previews/${code}`),snap=>{const data=snap.val();const now=Date.now();
     if(!data||data.alive===false||!data.img){if(data&&data.ts&&now-data.ts>PREVIEW_STALE_MS){s.previewData=null;paintPreview(code)}return}
     if(data.ts&&now-data.ts>PREVIEW_STALE_MS)return;
-    s.lastPreview=data.ts||now;s.previewData=data.img;if(data.fps!=null)s.fps=data.fps;
+    s.lastPreview=data.ts||now;s.previewData=data.img;s.lastFrame=data.img;if(data.fps!=null)s.fps=data.fps;
     paintPreview(code);paintStatus(code);
   });
-  onValue(ref(db,`clipboard/${code}`),snap=>{if(!document.getElementById("clipSync").checked)return;const data=snap.val();if(!data?.text||data.from==="web")return;if(lastClipTs[code]===data.ts)return;lastClipTs[code]=data.ts;if(clips[0]===data.text)return;clips.unshift(data.text);saveClip(clips);renderClip()});
+  onValue(ref(db,`clipboard/${code}`),snap=>{if(!$("clipSync").checked)return;const data=snap.val();if(!data?.text||data.from==="web")return;if(lastClipTs[code]===data.ts)return;lastClipTs[code]=data.ts;if(clips[0]===data.text)return;clips.unshift(data.text);saveClip(clips);renderClip()});
 }
 
+/* ============================= gesture recording / playback (logic unchanged) ============================= */
 function tickRec(code){const s=st[code];if(!s?.recording)return;paintStatus(code);s.recTimer=setTimeout(()=>tickRec(code),500)}
-async function startRec(code,mode){const s=st[code]||(st[code]={});if(s.recording){endRec(code,false);return}s.recording=true;s.recMode=mode;s.events=[];s.recStart=Date.now();if(mode===1)await doubleHome(code);toast(mode===1?"Gesture 1 REC":"Gesture 2 REC");paintStatus(code);tickRec(code)}
-async function endRec(code,save){const s=st[code];if(!s)return;s.recording=false;if(s.recTimer)clearTimeout(s.recTimer);if(save&&s.recMode===1)await doubleHome(code);if(save&&s.events?.length){const key=s.recMode===1?`${code}_g1`:`${code}_g2`;recMap[key]={events:s.events,mode:s.recMode,savedAt:Date.now()};saveRec(recMap);toast("saved")}s.events=[];paintStatus(code)}
-async function playRec(code,mode,loop){const key=mode===1?`${code}_g1`:`${code}_g2`;const data=recMap[key];if(!data?.events?.length){toast("no recording");return}const s=st[code]||(st[code]={});if(s.playing){s.playing=false;s.loop=false;toast("stopped");paintStatus(code);return}s.playing=true;s.loop=!!loop;s.playClear=false;s.countdown=3;paintStatus(code);for(let i=3;i>=1;i--){if(!s.playing)break;s.countdown=i;paintStatus(code);await new Promise(r=>setTimeout(r,700))}if(!s.playing){paintStatus(code);return}s.countdown=0;setTimeout(()=>{if(s.playing){s.playClear=true;paintStatus(code)}},10000);if(mode===1)await doubleHome(code);do{const t0=Date.now();for(const ev of data.events){if(!s.playing)break;const wait=ev.t-(Date.now()-t0);if(wait>0)await new Promise(r=>setTimeout(r,wait));if(!s.playing)break;const{t,...payload}=ev;set(ref(db,`commands/${code}`),{...payload,ts:Date.now(),from:viewerId,_replay:true})}}while(s.playing&&s.loop);s.playing=false;s.loop=false;s.playClear=false;paintStatus(code)}
+async function startRec(code,mode){const s=st[code]||(st[code]={});if(s.recording){endRec(code,false);return}s.recording=true;s.recMode=mode;s.events=[];s.recStart=Date.now();if(mode===1)await doubleHome(code);toast(mode===1?"Merekam Gesture 1":"Merekam Gesture 2","info");paintStatus(code);tickRec(code)}
+async function endRec(code,save){const s=st[code];if(!s)return;s.recording=false;if(s.recTimer)clearTimeout(s.recTimer);if(save&&s.recMode===1)await doubleHome(code);if(save&&s.events?.length){const key=s.recMode===1?`${code}_g1`:`${code}_g2`;recMap[key]={events:s.events,mode:s.recMode,savedAt:Date.now()};saveRec(recMap);toast("Gesture tersimpan","ok")}s.events=[];paintStatus(code)}
+async function playRec(code,mode,loop){const key=mode===1?`${code}_g1`:`${code}_g2`;const data=recMap[key];if(!data?.events?.length){toast("Belum ada rekaman","warn");return}const s=st[code]||(st[code]={});if(s.playing){s.playing=false;s.loop=false;toast("Playback dihentikan","info");paintStatus(code);return}s.playing=true;s.playMode=mode;s.loop=!!loop;s.playClear=false;s.countdown=3;paintStatus(code);for(let i=3;i>=1;i--){if(!s.playing)break;s.countdown=i;paintStatus(code);await wait(700)}if(!s.playing){paintStatus(code);return}s.countdown=0;setTimeout(()=>{if(s.playing){s.playClear=true;paintStatus(code)}},10000);if(mode===1)await doubleHome(code);do{const t0=Date.now();for(const ev of data.events){if(!s.playing)break;const w=ev.t-(Date.now()-t0);if(w>0)await wait(w);if(!s.playing)break;const{t,...payload}=ev;set(ref(db,`commands/${code}`),{...payload,ts:Date.now(),from:viewerId,_replay:true})}}while(s.playing&&s.loop);s.playing=false;s.loop=false;s.playClear=false;paintStatus(code)}
+function stopPlay(code){const s=st[code];if(!s||!s.playing)return;s.playing=false;s.loop=false;toast("Playback dihentikan","info");paintStatus(code)}
 
-function renderClip(){const el=document.getElementById("clipList");if(!clips.length){el.textContent="Empty";return}el.innerHTML=clips.map((c,i)=>`<div data-i="${i}">${String(c).slice(0,110)}</div>`).join("");el.querySelectorAll("[data-i]").forEach(n=>n.onclick=()=>{navigator.clipboard?.writeText(clips[+n.dataset.i]);toast("copied")})}
+/* ============================= clipboard history ============================= */
+function renderClip(){
+  const el=$("clipList");
+  $("clipCount").textContent=clips.length?`${clips.length} item`:"Kosong";
+  el.innerHTML=clips.length?clips.map((c,i)=>`<button class="clip-item" data-i="${i}">${esc(String(c).slice(0,110))}</button>`).join(""):`<div class="clip-empty">Belum ada teks dari HP</div>`;
+  renderToolsClips();
+}
+$("clipList").addEventListener("click",e=>{const b=e.target.closest("[data-i]");if(!b)return;const t=clips[+b.dataset.i];try{navigator.clipboard?.writeText(t);toast("Disalin ke clipboard","ok")}catch{toast("Gagal menyalin","err")}});
+$("clearClip").onclick=()=>{clips=[];saveClip(clips);renderClip()};
+function renderToolsClips(){
+  const box=$("toolsClips");if(!box)return;
+  const list=clips.slice(0,3);box.classList.toggle("hidden",!list.length);
+  box.innerHTML=list.length?`<span class="t-caption">Dari clipboard HP</span>`+list.map((c,i)=>`<button class="chip-pill" data-ci="${i}">${esc(String(c).slice(0,28))}</button>`).join(""):"";
+}
+
+/* ============================= modal helpers ============================= */
+function openModal(m){
+  lastFocusEl=document.activeElement;
+  m.classList.add("open");m.setAttribute("aria-hidden","false");document.body.classList.add("lock");
+  const f=m.querySelector("[data-autofocus]");(f||m.querySelector(".sheet")).focus({preventScroll:true});
+  syncNav();
+}
+function closeModal(m){
+  m.classList.remove("open");m.setAttribute("aria-hidden","true");
+  if(m===toolsModal){if(toolsDetach){toolsDetach();toolsDetach=null}toolsCode=null;document.querySelectorAll(".arm.armed").forEach(disarm)}
+  document.body.classList.toggle("lock",!!document.querySelector(".modal.open"));
+  syncNav();
+  if(lastFocusEl&&document.contains(lastFocusEl)&&!document.querySelector(".modal.open")){try{lastFocusEl.focus({preventScroll:true})}catch{}}
+}
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("pointerdown",e=>{m._bd=e.target===m}));
+document.querySelectorAll(".modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m&&m._bd)closeModal(m)}));
+
+function syncNav(){
+  const addOpen=$("addModal").classList.contains("open"),setOpen=$("setModal").classList.contains("open");
+  const cur=addOpen?"add":setOpen?"settings":selectMode?"multi":"home";
+  [["home","navHome"],["add","navAddBtn"],["multi","navMulti"],["settings","navSettings"]].forEach(([k,id])=>$(id).setAttribute("aria-current",k===cur?"true":"false"));
+}
 
 /* ============================= HOME GRID ============================= */
-const homeGrid=document.getElementById("homeGrid");
-const cardEls={}; // code -> root element
-let selectMode=false, selectedCodes=new Set();
-
 function renderEmptyState(){
   if(devices.length)return;
-  homeGrid.innerHTML=`<div class="empty-state"><b>Belum ada phone</b><span>Tap "Add" untuk pasangkan HP via kode 6 digit</span></div>`;
+  homeGrid.innerHTML=`<div class="empty"><div class="art">${ic("smartphone","i-lg")}</div><h3>Belum ada phone</h3><p>Pasangkan HP dengan kode 6 digit dari aplikasi KinoRemo untuk mulai mengontrol dari sini.</p><button class="btn primary" id="emptyAdd">${ic("plus")}Tambah phone</button></div>`;
+  $("emptyAdd").onclick=openAdd;
 }
+function clearEmpty(){const es=homeGrid.querySelector(".empty");if(es)es.remove()}
 function buildHomeCard(code){
   if(cardEls[code])return;
-  renderEmptyStateClear();
-  const card=document.createElement("div");card.className="dcard";card.dataset.code=code;
+  clearEmpty();
+  const card=document.createElement("div");card.className="dcard";card.dataset.code=code;card.tabIndex=0;card.setAttribute("role","button");card.setAttribute("aria-label","Phone "+code);
   card.innerHTML=`<div class="thumb">
-      <div class="ph-empty">Menyambungkan…</div>
-      <img draggable="false"/>
-      <div class="thumb-overlay off">OFF</div>
-      <div class="thumb-overlay offline">OFFLINE</div>
-      <div class="select-dot">✓</div>
+      <div class="ph" data-size="sm"></div>
+      <img alt="" draggable="false"/>
+      <div class="ov off sm"><span class="ov-chip">${ic("power","i-sm")}Layar mati</span></div>
+      <div class="ov offline sm"><span class="ov-chip">${ic("wifi-off","i-sm")}Offline</span></div>
+      <span class="lead-badge">${ic("lock","i-xs")}Lead</span>
+      <span class="select-dot">${ic("check","i-xs")}</span>
     </div>
-    <div class="meta"><span class="code-label">${code}</span><span class="status-pill st-offline">offline</span></div>`;
+    <div class="meta"><div class="meta-l"><span class="code-label">${esc(code)}</span><span class="sub">—</span></div><span class="pill" data-base="pill"><i class="dot"></i><span class="pl"></span></span></div>`;
   homeGrid.appendChild(card);
-  cardEls[code]=card;
-  const img=card.querySelector(".thumb img"),ph=card.querySelector(".ph-empty"),pill=card.querySelector(".status-pill"),offOv=card.querySelector(".off"),offlineOv=card.querySelector(".offline");
-  regOn(code,"img",img);regOn(code,"ph",ph);regOn(code,"status",pill);regOn(code,"off",offOv);regOn(code,"offline",offlineOv);
+  cardEls[code]=card;card._lead=card.querySelector(".lead-badge");
+  card._detach=attach(code,{img:card.querySelector("img"),ph:card.querySelector(".ph"),status:card.querySelector(".pill"),sub:card.querySelector(".sub"),off:card.querySelector(".ov.off"),offline:card.querySelector(".ov.offline")});
   paintStatus(code);paintPreview(code);
-  card.addEventListener("click",()=>{
-    if(selectMode){toggleSelect(code);return}
-    openFocus(code);
-  });
+  card.classList.toggle("sel-mode",selectMode);
+  card._lead.classList.toggle("show",code===lockedCode);
+  const activate=()=>{if(selectMode){toggleSelect(code);return}openFocus(code)};
+  card.addEventListener("click",activate);
+  card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}});
 }
-function renderEmptyStateClear(){const es=homeGrid.querySelector(".empty-state");if(es)es.remove()}
 function removeHomeCard(code){
   const card=cardEls[code];if(!card)return;
-  const img=card.querySelector(".thumb img"),ph=card.querySelector(".ph-empty"),pill=card.querySelector(".status-pill"),offOv=card.querySelector(".off"),offlineOv=card.querySelector(".offline");
-  regOff(code,"img",img);regOff(code,"ph",ph);regOff(code,"status",pill);regOff(code,"off",offOv);regOff(code,"offline",offlineOv);
+  if(card._detach)card._detach();
   card.remove();delete cardEls[code];
   renderEmptyState();
 }
-function updateDevCount(){document.getElementById("devCount").textContent=devices.length+" devices"}
+function updateDevCount(){const n=devices.length;$("devCount").textContent=n+(n===1?" device":" devices");scheduleSummary()}
 
 function toggleSelect(code){
   if(selectedCodes.has(code))selectedCodes.delete(code);else selectedCodes.add(code);
   const card=cardEls[code];
-  if(card)card.querySelector(".select-dot").classList.toggle("active",selectedCodes.has(code));
-  updateConfirmBar();
+  if(card){const on=selectedCodes.has(code);card.classList.toggle("selected",on);card.setAttribute("aria-checked",String(on))}
+  updateSelbar();
 }
-function updateConfirmBar(){
-  const bar=document.getElementById("confirmBar");
-  if(selectMode&&selectedCodes.size>0){bar.classList.remove("hidden");document.getElementById("confirmCount").textContent=selectedCodes.size+" dipilih"}
-  else bar.classList.add("hidden");
+function updateSelbar(){
+  const bar=$("confirmBar");bar.classList.toggle("hidden",!selectMode);
+  const n=selectedCodes.size;
+  $("confirmCount").textContent=n?`${n} dipilih`:"Ketuk phone untuk memilih";
+  $("confirmOpen").disabled=!n;
 }
 function enterSelectMode(){
   selectMode=true;selectedCodes.clear();
-  Object.values(cardEls).forEach(c=>{c.classList.add("sel-mode");c.querySelector(".select-dot").classList.remove("active")});
-  document.getElementById("navMulti").classList.add("active");
-  updateConfirmBar();
+  Object.values(cardEls).forEach(c=>{c.classList.add("sel-mode");c.classList.remove("selected");c.setAttribute("role","checkbox");c.setAttribute("aria-checked","false")});
+  updateSelbar();syncNav();
 }
 function exitSelectMode(){
   selectMode=false;selectedCodes.clear();
-  Object.values(cardEls).forEach(c=>c.classList.remove("sel-mode"));
-  document.getElementById("navMulti").classList.remove("active");
-  updateConfirmBar();
+  Object.values(cardEls).forEach(c=>{c.classList.remove("sel-mode","selected");c.setAttribute("role","button");c.removeAttribute("aria-checked")});
+  updateSelbar();syncNav();
 }
 
-/* ============================= FOCUS VIEW ============================= */
-const focusView=document.getElementById("focusView"),floatingNav=document.getElementById("floatingNav");
-let currentFocusCode=null,focusScreenEl=null;
+/* ============================= lead / broadcast indicators ============================= */
+function updateBroadcastUI(){
+  const on=$("broadcast").checked,eff=on&&!!lockedCode;
+  const chip=$("bcChip");chip.classList.toggle("hidden",!on);chip.classList.toggle("warn",eff);
+  chip.querySelector(".bc-t").textContent=eff?"Broadcast":"Broadcast · tanpa lead";
+  $("focusBc").classList.toggle("show",eff);
+}
+function paintLeadAll(){
+  Object.entries(cardEls).forEach(([c,card])=>card._lead.classList.toggle("show",c===lockedCode));
+  $("focusLead").classList.toggle("show",!!currentFocusCode&&currentFocusCode===lockedCode);
+  $("setLead").textContent=lockedCode||"Belum ada";
+  $("unlockLead").classList.toggle("hidden",!lockedCode);
+  const sw=$("leadSwitch");if(sw)sw.setAttribute("aria-checked",String(!!toolsCode&&lockedCode===toolsCode));
+  updateBroadcastUI();
+}
+function setLead(code){
+  lockedCode=code;localStorage.setItem("kinoremo_lock",lockedCode);paintLeadAll();
+}
+
+/* ============================= FOCUS ============================= */
 function openFocus(code){
+  if(currentFocusCode)closeFocus();
   currentFocusCode=code;focusedCode=code;
-  document.getElementById("focusCode").textContent=code;
-  const area=document.getElementById("focusScreenArea");
-  focusScreenEl=document.createElement("div");focusScreenEl.className="screen-el";
-  focusScreenEl.innerHTML=`<div class="ph-empty">Menyambungkan…</div><img draggable="false"/>`;
+  $("focusCode").textContent=code;
+  const area=$("focusArea");
+  focusScreenEl=document.createElement("div");focusScreenEl.className="screen-el";focusScreenEl.setAttribute("aria-label","Layar phone "+code);
+  focusScreenEl.innerHTML=`<div class="ph" data-size="lg"></div><img alt="" draggable="false"/>`;
   area.insertBefore(focusScreenEl,area.firstChild);
   bindScreen(focusScreenEl,code);
-  const img=focusScreenEl.querySelector("img"),ph=focusScreenEl.querySelector(".ph-empty");
-  regOn(code,"img",img);regOn(code,"ph",ph);
-  const fps=document.getElementById("focusFps"),rec=document.getElementById("focusRec"),loop=document.getElementById("focusLoop"),off=document.getElementById("focusOff"),offline=document.getElementById("focusOffline"),play=document.getElementById("focusPlay");
-  regOn(code,"fps",fps);regOn(code,"rec",rec);regOn(code,"loop",loop);regOn(code,"off",off);regOn(code,"offline",offline);regOn(code,"play",play);
-  focusView._consumers={img,ph,fps,rec,loop,off,offline,play};
-  paintStatus(code);paintPreview(code);
-  floatingNav.classList.add("hidden");
+  focusDetach=attach(code,{img:focusScreenEl.querySelector("img"),ph:focusScreenEl.querySelector(".ph"),status:$("focusPill"),fps:$("focusFps"),rec:$("focusRec"),loop:$("focusLoop"),off:$("focusOff"),offline:$("focusOffline"),play:$("focusPlay")});
+  paintStatus(code);paintPreview(code);paintLeadAll();
+  floatingNav.classList.add("hidden");$("confirmBar").classList.add("hidden");
   focusView.classList.remove("hidden");
 }
 function closeFocus(){
   if(!currentFocusCode)return;
-  const code=currentFocusCode,c=focusView._consumers;
-  if(c){regOff(code,"img",c.img);regOff(code,"ph",c.ph);regOff(code,"fps",c.fps);regOff(code,"rec",c.rec);regOff(code,"loop",c.loop);regOff(code,"off",c.off);regOff(code,"offline",c.offline);regOff(code,"play",c.play)}
+  if(focusDetach){focusDetach();focusDetach=null}
   if(focusScreenEl)focusScreenEl.remove();
   currentFocusCode=null;focusedCode=null;focusScreenEl=null;
   focusView.classList.add("hidden");
-  if(!selectMode)floatingNav.classList.remove("hidden");
+  floatingNav.classList.remove("hidden");updateSelbar();paintLeadAll();
 }
-document.getElementById("focusExit").onclick=closeFocus;
-document.getElementById("focusCtrlBar").addEventListener("click",e=>{const a=e.target.dataset.a;if(a&&currentFocusCode)cmd(currentFocusCode,{action:a})});
-document.querySelector(".vol-row").addEventListener("click",e=>{const a=e.target.dataset.a;if(a&&currentFocusCode)cmd(currentFocusCode,{action:a})});
-document.getElementById("focusToolsBtn").onclick=()=>{if(currentFocusCode)openTools(currentFocusCode)};
+$("focusExit").onclick=closeFocus;
+$("focusCtrlBar").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
+$("focusRocker").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
+$("focusToolsBtn").onclick=()=>{if(currentFocusCode)openTools(currentFocusCode)};
+$("focusWake").onclick=()=>{if(currentFocusCode)cmd(currentFocusCode,{action:"wake"})};
+$("focusStop").onclick=()=>{if(currentFocusCode)stopPlay(currentFocusCode)};
 
-/* ============================= MULTITASK VIEW ============================= */
-const multiView=document.getElementById("multiView"),multiGrid=document.getElementById("multiGrid");
-let multiCells={};
+/* ============================= MULTITASK ============================= */
+function pickCols(n,w){if(w<640)return n===1?1:2;if(n<=4)return n;if(n<=6)return 3;return 4}
+function layoutMulti(){
+  const n=Object.keys(multiCells).length;if(!n)return;
+  const cols=pickCols(n,window.innerWidth),rows=Math.ceil(n/cols);
+  multiGrid.style.gridTemplateColumns=`repeat(${cols},minmax(0,1fr))`;
+  if(rows<=2){multiGrid.style.gridTemplateRows=`repeat(${rows},minmax(0,1fr))`;multiGrid.style.gridAutoRows=""}
+  else{multiGrid.style.gridTemplateRows="";multiGrid.style.gridAutoRows="minmax(300px,1fr)"}
+  multiGrid.classList.toggle("single",n===1&&window.innerWidth>=640);
+}
+function updateMultiTitle(){$("multiCount").textContent=Object.keys(multiCells).length+" phone"}
+window.addEventListener("resize",()=>{if(!multiView.classList.contains("hidden"))layoutMulti()});
+
+function buildMultiCell(code){
+  const cell=document.createElement("div");cell.className="multi-cell";cell.dataset.code=code;
+  cell.innerHTML=`<div class="cell-top">
+      <div class="cell-id"><span class="code-label">${esc(code)}</span><span class="pill dot-only" data-base="pill dot-only"><i class="dot"></i><span class="pl"></span></span></div>
+      <div class="cell-tools"><span class="badge show mono sm">— fps</span><button class="icon-btn sm" data-tools aria-label="Tools ${esc(code)}" title="Tools">${ic("wrench","i-sm")}</button><button class="icon-btn sm" data-close aria-label="Keluarkan ${esc(code)} dari sesi" title="Keluarkan dari sesi">${ic("x","i-sm")}</button></div>
+    </div>
+    <div class="cell-screen">
+      <div class="ov off sm"><span class="ov-chip">${ic("power","i-sm")}Layar mati</span></div>
+      <div class="ov offline sm"><span class="ov-chip">${ic("wifi-off","i-sm")}Offline</span></div>
+      <div class="pb sm"><span class="pb-t"></span><button class="pb-stop" data-stop aria-label="Hentikan playback">${ic("stop","i-xs")}</button></div>
+    </div>
+    <div class="cell-nav">
+      <button data-a="back" aria-label="Back">${ic("back")}</button>
+      <button data-a="home" aria-label="Home">${ic("circle")}</button>
+      <button data-a="recents" aria-label="Recent apps">${ic("square")}</button>
+      <button data-a="power" aria-label="Power">${ic("power")}</button>
+    </div>`;
+  multiGrid.appendChild(cell);
+  const wrap=cell.querySelector(".cell-screen");
+  const screenEl=document.createElement("div");screenEl.className="screen-el";screenEl.setAttribute("aria-label","Layar phone "+code);
+  screenEl.innerHTML=`<div class="ph" data-size="sm"></div><img alt="" draggable="false"/>`;
+  wrap.insertBefore(screenEl,wrap.firstChild);
+  bindScreen(screenEl,code);
+  const detach=attach(code,{img:screenEl.querySelector("img"),ph:screenEl.querySelector(".ph"),status:cell.querySelector(".pill"),fps:cell.querySelector(".badge"),off:cell.querySelector(".ov.off"),offline:cell.querySelector(".ov.offline"),play:cell.querySelector(".pb")});
+  multiCells[code]={el:cell,detach};
+  paintStatus(code);paintPreview(code);
+  cell.addEventListener("click",e=>{
+    if(e.target.closest("[data-close]")){removeFromMultitask(code);return}
+    if(e.target.closest("[data-tools]")){openTools(code);return}
+    if(e.target.closest("[data-stop]")){stopPlay(code);return}
+    const b=e.target.closest("[data-a]");if(b)cmd(code,{action:b.dataset.a});
+  });
+}
 function startMultitask(){
-  if(!selectedCodes.size){toast("pilih minimal 1 device");return}
+  if(!selectedCodes.size){toast("Pilih minimal 1 phone","warn");return}
   const codes=[...selectedCodes];
   exitSelectMode();
-  document.getElementById("confirmBar").classList.add("hidden");
-  document.getElementById("multiTitle").textContent="Multitask · "+codes.length+" phone";
   multiGrid.innerHTML="";multiCells={};
-  const n=codes.length;
-  multiGrid.style.gridTemplateColumns= n<=1 ? "1fr" : (n===2 ? "repeat(2,1fr)" : "repeat(2,1fr)");
-  multiGrid.style.gridAutoRows = n<=2 ? "1fr" : "minmax(240px,1fr)";
-  codes.forEach(code=>{
-    const cell=document.createElement("div");cell.className="multi-cell";
-    cell.innerHTML=`<div class="cell-top"><div class="fl"><span class="focus-code">${code}</span><span class="fps-badge" id="mfps-${code}">— fps</span></div><button data-close="${code}">✕</button></div>
-      <div class="cell-screen">
-        <div class="ov off" id="moff-${code}"></div>
-        <div class="ov offline" id="moffline-${code}">OFFLINE</div>
-      </div>
-      <div class="cell-ctrl">
-        <button data-a="back">Back</button><button data-a="home">Home</button><button data-a="recents">Recent</button><button data-a="power">Pwr</button>
-        <button data-tools="${code}">Tools</button>
-      </div>`;
-    multiGrid.appendChild(cell);
-    const screenEl=document.createElement("div");screenEl.className="screen-el";screenEl.style.cursor="crosshair";
-    screenEl.innerHTML=`<div class="ph-empty">Menyambungkan…</div><img draggable="false"/>`;
-    cell.querySelector(".cell-screen").insertBefore(screenEl,cell.querySelector(".cell-screen").firstChild);
-    bindScreen(screenEl,code);
-    const img=screenEl.querySelector("img"),ph=screenEl.querySelector(".ph-empty"),fps=cell.querySelector(`#mfps-${code}`),off=cell.querySelector(`#moff-${code}`),offline=cell.querySelector(`#moffline-${code}`);
-    regOn(code,"img",img);regOn(code,"ph",ph);regOn(code,"fps",fps);regOn(code,"off",off);regOn(code,"offline",offline);
-    multiCells[code]={img,ph,fps,off,offline};
-    paintStatus(code);paintPreview(code);
-    cell.querySelector("[data-close]").onclick=()=>removeFromMultitask(code);
-    cell.querySelector(".cell-ctrl").addEventListener("click",e=>{const a=e.target.dataset.a;if(a)cmd(code,{action:a});const t=e.target.dataset.tools;if(t)openTools(t)});
-  });
+  codes.forEach(buildMultiCell);
+  layoutMulti();updateMultiTitle();
   floatingNav.classList.add("hidden");
   multiView.classList.remove("hidden");
 }
 function removeFromMultitask(code){
-  const c=multiCells[code];if(c){regOff(code,"img",c.img);regOff(code,"ph",c.ph);regOff(code,"fps",c.fps);regOff(code,"off",c.off);regOff(code,"offline",c.offline)}
-  delete multiCells[code];
-  const cellEl=[...multiGrid.children].find(ch=>ch.querySelector(`[data-close="${code}"]`));
-  if(cellEl)cellEl.remove();
-  if(!Object.keys(multiCells).length)closeMultitask();
+  const c=multiCells[code];if(!c)return;
+  c.detach();c.el.remove();delete multiCells[code];
+  if(!Object.keys(multiCells).length){closeMultitask();return}
+  layoutMulti();updateMultiTitle();
 }
 function closeMultitask(){
-  Object.keys(multiCells).forEach(code=>{const c=multiCells[code];regOff(code,"img",c.img);regOff(code,"ph",c.ph);regOff(code,"fps",c.fps);regOff(code,"off",c.off);regOff(code,"offline",c.offline)});
+  Object.values(multiCells).forEach(c=>c.detach());
   multiCells={};multiGrid.innerHTML="";
   multiView.classList.add("hidden");
   floatingNav.classList.remove("hidden");
 }
-document.getElementById("multiExit").onclick=closeMultitask;
+$("multiExit").onclick=closeMultitask;
 
-/* ============================= TOOLS SHEET (per device) ============================= */
-const toolsModal=document.getElementById("toolsModal");
-let toolsCode=null;
+/* ============================= TOOLS SHEET ============================= */
+function disarm(b){clearTimeout(b._t);if(b.classList.contains("armed")){b.classList.remove("armed");if(b._l)b.textContent=b._l}}
+function arm(b){document.querySelectorAll(".arm.armed").forEach(disarm);b.classList.add("armed");b._l=b.textContent;b.textContent="Tap lagi";b._t=setTimeout(()=>disarm(b),3000)}
+
 function openTools(code){
   toolsCode=code;
-  document.getElementById("toolsTitle").textContent="Tools · "+code;
-  const actions=document.getElementById("toolsActions");
-  actions.innerHTML=`
-    <button class="btn" data-a="hide_app">Hide app</button>
-    <button class="btn" data-a="unhide_app">Unhide</button>
-    <button class="btn" data-a="uninstall">Uninstall self</button>
-    <button class="btn" data-a="lock">${lockedCode===code?"Unlock":"Lock lead"}</button>
-    <button class="btn" data-a="capture_on">Capture ON</button>
-    <button class="btn" data-a="capture_off">Capture OFF</button>
-    <button class="btn" data-a="info">Device info</button>
-    <button class="btn danger" data-a="remove">Remove device</button>`;
-  const info=st[code]?.info||{};
-  document.getElementById("toolsInfo").innerHTML=`<div><b>Model</b> ${info.model||"—"}</div><div><b>Android</b> ${info.android||"—"}</div><div><b>Battery</b> ${info.battery!=null?info.battery+"%":"—"}${info.charging?" · charging":""}</div><div><b>RAM</b> ${fmtBytes(info.ramUsed)} / ${fmtBytes(info.ramTotal)}</div><div><b>Storage</b> ${fmtBytes(info.diskUsed)} / ${fmtBytes(info.diskTotal)}</div><div><b>Screen</b> ${info.screen||"—"}</div><div><b>IP</b> ${info.ip||"—"}</div>`;
-  document.getElementById("toolsInfo").classList.remove("open");
-  document.getElementById("pasteInput").value="";
-  toolsModal.classList.add("open");
+  $("toolsCode").textContent=code;
+  if(toolsDetach)toolsDetach();
+  toolsDetach=attach(code,{status:$("toolsPill")});
+  document.querySelectorAll(".arm.armed").forEach(disarm);
+  paintStatus(code);
+  $("pasteInput").value="";
+  renderToolsClips();
+  const sw=$("leadSwitch");sw.setAttribute("aria-checked",String(lockedCode===code));
+  $("toolsInfo")._h="";
+  openModal(toolsModal);
+  refreshTools();
 }
-document.getElementById("toolsClose").onclick=()=>toolsModal.classList.remove("open");
-document.getElementById("toolsActions").addEventListener("click",e=>{
-  const a=e.target.dataset.a;if(!a||!toolsCode)return;const code=toolsCode;
-  if(a==="lock"){lockedCode=lockedCode===code?"":code;localStorage.setItem("kinoremo_lock",lockedCode);openTools(code);return}
-  if(a==="info"){document.getElementById("toolsInfo").classList.toggle("open");return}
-  if(a==="remove"){removeDevice(code);toolsModal.classList.remove("open");return}
-  cmd(code,{action:a});
-});
-document.getElementById("sendPasteBtn").onclick=()=>{
-  if(!toolsCode)return;const inp=document.getElementById("pasteInput");const text=inp.value;if(!text)return;
-  cmd(toolsCode,{action:"paste",text});inp.value="";toast("sent");
-};
-document.querySelector(".gesture-grid").addEventListener("click",e=>{
-  const g=e.target.dataset.g;if(!g||!toolsCode)return;const code=toolsCode;
+function refreshTools(){
+  if(!toolsCode||!toolsModal.classList.contains("open"))return;
+  updateGestureUI();renderToolsInfo();
+}
+function renderToolsInfo(){
+  const el=$("toolsInfo"),s=st[toolsCode]||{},i=s.info||{};
+  const pct=(u,t)=>(u>0&&t>0)?Math.round(u/t*100):null;
+  const meter=(p,warn)=>p==null?"":`<div class="meter${warn?" warn":""}"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`;
+  const ramP=pct(i.ramUsed,i.ramTotal),diskP=pct(i.diskUsed,i.diskTotal),bat=i.battery!=null?Number(i.battery):null;
+  const rows=[
+    ["Model",esc(i.model||"—")],
+    ["Android",esc(i.android||"—")],
+    ["Baterai",(bat!=null&&!isNaN(bat)?bat+"%":"—")+(i.charging?" · mengisi":""),meter(bat!=null&&!isNaN(bat)?bat:null,bat!=null&&bat<20&&!i.charging)],
+    ["RAM",`${fmtBytes(i.ramUsed)} / ${fmtBytes(i.ramTotal)}`,meter(ramP,ramP!=null&&ramP>90)],
+    ["Storage",`${fmtBytes(i.diskUsed)} / ${fmtBytes(i.diskTotal)}`,meter(diskP,diskP!=null&&diskP>90)],
+    ["Layar",esc(i.screen||"—")],
+    ["IP",`<span class="mono">${esc(i.ip||"—")}</span>`],
+    ["Terakhir aktif",s.lastSeen?ago(s.lastSeen):"—"]
+  ];
+  const html=rows.map(([k,v,m])=>`<div class="irow"><span class="ik">${k}</span><span class="iv">${v}</span>${m||""}</div>`).join("");
+  if(el._h!==html){el._h=html;el.innerHTML=html}
+}
+function setG(b,label,icon,on){
+  const sp=b.querySelector("span"),u=b.querySelector("use");
+  if(sp.textContent!==label)sp.textContent=label;
+  u.setAttribute("href","#i-"+icon);b.classList.toggle("on",!!on);
+}
+function updateGestureUI(){
+  const code=toolsCode;if(!code)return;const s=st[code]||{};
+  [1,2].forEach(g=>{
+    const box=toolsModal.querySelector(`[data-gi="${g}"]`);if(!box)return;
+    const rec=!!s.recording&&s.recMode===g,anyRec=!!s.recording,anyPlay=!!s.playing,playThis=anyPlay&&s.playMode===g;
+    const saved=recMap[`${code}_g${g}`]?.events?.length||0;
+    const q=n=>box.querySelector(`[data-g="${n}${g}"]`);
+    const bRec=q("rec"),bSave=q("save"),bPlay=q("play"),bLoop=q("loop");
+    setG(bRec,rec?"Batal":"Rekam","rec",rec);bRec.disabled=(anyRec&&!rec)||anyPlay;
+    setG(bSave,"Simpan","save",false);bSave.disabled=!rec;
+    const idle=!anyPlay&&!anyRec&&saved>0;
+    if(playThis&&!s.loop){setG(bPlay,"Stop","stop",true);bPlay.disabled=false}else{setG(bPlay,"Putar","play",false);bPlay.disabled=playThis||!idle}
+    if(playThis&&s.loop){setG(bLoop,"Stop","stop",true);bLoop.disabled=false}else{setG(bLoop,"Loop","repeat",false);bLoop.disabled=playThis||!idle}
+    let d="Belum ada rekaman";
+    if(rec){const t=Math.floor((Date.now()-(s.recStart||Date.now()))/1000);d="Merekam · "+pad(t/60)+":"+pad(t%60)}
+    else if(playThis)d=s.countdown>0?"Mulai dalam "+s.countdown:(s.loop?"Loop berjalan":"Memutar…");
+    else if(saved)d=saved+" event tersimpan";
+    const de=$("gdesc"+g);if(de.textContent!==d)de.textContent=d;
+  });
+}
+function gestureAction(code,g){
   if(g==="rec1")return startRec(code,1);
   if(g==="rec2")return startRec(code,2);
   if(g==="save1"){st[code].recMode=1;return endRec(code,true)}
@@ -582,71 +1198,129 @@ document.querySelector(".gesture-grid").addEventListener("click",e=>{
   if(g==="loop1")return playRec(code,1,true);
   if(g==="play2")return playRec(code,2,false);
   if(g==="loop2")return playRec(code,2,true);
+}
+function sendPaste(){
+  if(!toolsCode)return;const inp=$("pasteInput");const text=inp.value;if(!text)return;
+  cmd(toolsCode,{action:"paste",text});inp.value="";toast("Teks dikirim ke phone","ok");
+}
+toolsModal.addEventListener("click",e=>{
+  const code=toolsCode;if(!code)return;
+  const ci=e.target.closest("[data-ci]");
+  if(ci){const inp=$("pasteInput");inp.value=String(clips[+ci.dataset.ci]||"");inp.focus();return}
+  const g=e.target.closest("[data-g]");
+  if(g){if(!g.disabled)gestureAction(code,g.dataset.g);return}
+  const b=e.target.closest("[data-a]");if(!b||b.disabled)return;
+  const a=b.dataset.a;
+  if(b.classList.contains("arm")&&!b.classList.contains("armed")){arm(b);return}
+  if(a==="lock"){
+    if(lockedCode===code){setLead("");toast("Lead dilepas","info")}
+    else{setLead(code);toast("Phone ini jadi lead","ok")}
+    return;
+  }
+  if(a==="remove"){disarm(b);removeDevice(code);closeModal(toolsModal);return}
+  if(st[code]?.playing){toast("Kontrol terkunci saat playback","warn");return}
+  disarm(b);
+  cmd(code,{action:a});
+  const n=targets(code).length;
+  toast(n>1?`Terkirim ke ${n} phone`:"Perintah terkirim","ok");
 });
+$("sendPasteBtn").onclick=sendPaste;
+$("pasteInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendPaste()}});
+$("toolsClose").onclick=()=>closeModal(toolsModal);
 
 /* ============================= DEVICE ADD / REMOVE ============================= */
 function addDevice(code){
-  if(devices.some(d=>d.code===code)){toast("already added");return}
+  if(devices.some(d=>d.code===code)){toast("Phone sudah ada di daftar","warn");return false}
   devices.push({code,addedAt:Date.now()});saveDevices(devices);
-  ensureSubscribed(code);buildHomeCard(code);updateDevCount();toast("added");
+  ensureSubscribed(code);buildHomeCard(code);updateDevCount();paintLeadAll();toast("Phone ditambahkan","ok");
+  return true;
 }
 function removeDevice(code){
   devices=devices.filter(x=>x.code!==code);
   if(lockedCode===code){lockedCode="";localStorage.setItem("kinoremo_lock","")}
   saveDevices(devices);setViewer(code,false);
-  removeHomeCard(code);updateDevCount();
   if(currentFocusCode===code)closeFocus();
   if(multiCells[code])removeFromMultitask(code);
   selectedCodes.delete(code);
-  toast("removed");
+  removeHomeCard(code);updateDevCount();updateSelbar();paintLeadAll();
+  toast("Phone dihapus","info");
 }
+function openAdd(){const inp=$("codeIn");inp.value="";$("addBtn").disabled=true;openModal($("addModal"))}
+function submitAdd(){
+  const code=$("codeIn").value.replace(/\D/g,"").slice(0,6);
+  if(code.length!==6){toast("Masukkan 6 digit kode","err");return}
+  if(addDevice(code))closeModal($("addModal"));
+}
+$("codeIn").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,6);e.target.value=v;$("addBtn").disabled=v.length!==6});
+$("codeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submitAdd()}});
+$("addBtn").onclick=submitAdd;
+$("addClose").onclick=()=>closeModal($("addModal"));
+$("headAdd").onclick=openAdd;
 
-/* ============================= NAV WIRING ============================= */
-document.getElementById("navHome").onclick=()=>{ if(selectMode)exitSelectMode(); closeFocus(); closeMultitask(); };
-document.getElementById("navAddBtn").onclick=()=>document.getElementById("addModal").classList.add("open");
-document.getElementById("addClose").onclick=()=>document.getElementById("addModal").classList.remove("open");
-document.getElementById("addBtn").onclick=()=>{
-  const code=document.getElementById("codeIn").value.replace(/\D/g,"").slice(0,6);
-  if(code.length!==6)return toast("6-digit code");
-  addDevice(code);document.getElementById("codeIn").value="";document.getElementById("addModal").classList.remove("open");
-};
-document.getElementById("navMulti").onclick=()=>{
+/* ============================= NAV + SETTINGS WIRING ============================= */
+$("navHome").onclick=()=>{if(selectMode)exitSelectMode();closeFocus();closeMultitask();syncNav()};
+$("navAddBtn").onclick=openAdd;
+$("navMulti").onclick=()=>{
   if(selectMode){startMultitask();return}
-  if(!devices.length){toast("belum ada phone");return}
+  if(!devices.length){toast("Belum ada phone","warn");return}
   enterSelectMode();
 };
-document.getElementById("confirmOpen").onclick=startMultitask;
-document.getElementById("confirmCancel").onclick=exitSelectMode;
-document.getElementById("navSettings").onclick=()=>document.getElementById("modal").classList.add("open");
-document.getElementById("closeSet").onclick=()=>document.getElementById("modal").classList.remove("open");
-document.getElementById("clearClip").onclick=()=>{clips=[];saveClip(clips);renderClip()};
-document.getElementById("quality").onchange=e=>{quality=e.target.value;localStorage.setItem("kinoremo_q",quality);devices.forEach(d=>set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()}))};
+$("confirmOpen").onclick=startMultitask;
+$("confirmCancel").onclick=exitSelectMode;
+$("navSettings").onclick=()=>openModal($("setModal"));
+$("closeSet").onclick=()=>closeModal($("setModal"));
 
-/* ============================= PWA install hint ============================= */
-let deferredPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;document.getElementById("installChip").classList.remove("hidden")});
-document.getElementById("installChip").onclick=async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;document.getElementById("installChip").classList.add("hidden")};
+function paintQuality(){
+  $("qSeg").querySelectorAll("[data-q]").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.q===quality)));
+  $("qDesc").textContent=Q_DESC[quality];
+}
+function setQuality(q){
+  quality=q;localStorage.setItem("kinoremo_q",quality);
+  devices.forEach(d=>set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()}));
+  paintQuality();
+}
+$("qSeg").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(b&&b.dataset.q!==quality)setQuality(b.dataset.q)});
+$("broadcast").addEventListener("change",()=>{
+  updateBroadcastUI();
+  if($("broadcast").checked)toast(lockedCode?"Broadcast aktif: perintah dikirim ke semua phone":"Pilih lead dulu lewat Tools",lockedCode?"warn":"info");
+});
+$("unlockLead").onclick=()=>{setLead("");toast("Lead dilepas","info")};
+
+/* ============================= PWA install ============================= */
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("installChip").classList.remove("hidden");$("setInstallRow").classList.remove("hidden")});
+async function doInstall(){
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();try{await deferredPrompt.userChoice}catch{}
+  deferredPrompt=null;$("installChip").classList.add("hidden");$("setInstallRow").classList.add("hidden");
+}
+$("installChip").onclick=doInstall;
+$("setInstallBtn").onclick=doInstall;
+window.addEventListener("appinstalled",()=>{deferredPrompt=null;$("installChip").classList.add("hidden");$("setInstallRow").classList.add("hidden")});
 
 /* ============================= INIT ============================= */
-document.getElementById("quality").value=quality;
+paintQuality();
 renderClip();
 updateDevCount();
 renderEmptyState();
 devices.forEach(d=>{ensureSubscribed(d.code);buildHomeCard(d.code)});
+paintLeadAll();
+updateSummary();
+syncNav();
 
-if(document.getElementById("powerOnRefresh").checked){
+if($("powerOnRefresh").checked){
   setTimeout(()=>{devices.forEach(d=>set(ref(db,`commands/${d.code}`),{action:"wake",ts:Date.now(),from:viewerId}))},800);
 }
 
-/* periodic: viewer presence ping, auto-restore persist, offline aging (since a silent
-   device never fires another devices/{code} update, we must age it out here) */
+/* periodic: viewer presence ping, auto-restore persist, offline aging (a silent device never fires
+   another devices/{code} update, so it has to be aged out here) */
 setInterval(()=>{
   if(document.visibilityState==="visible")devices.forEach(d=>setViewer(d.code,true));
-  if(document.getElementById("autoRestore").checked)saveDevices(devices);
+  if($("autoRestore").checked)saveDevices(devices);
   const now=Date.now();
   devices.forEach(d=>{const s=st[d.code];if(!s)return;const age=s.lastSeen?(now-s.lastSeen):999999;
     if(age>OFFLINE_MS&&s.online!==false){s.online=false;s.previewData=null;paintStatus(d.code);paintPreview(d.code)}
   });
+  refreshTools();
 },8000);
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
