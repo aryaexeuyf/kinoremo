@@ -692,6 +692,68 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
         </div>
       </section>
 
+
+      <section class="sec">
+        <h4 class="sec-title">Kontrol ekstra</h4>
+        <div class="group">
+          <div class="row"><span class="row-text"><span class="row-title">Flashlight</span><span class="row-desc">Senter HP</span></span>
+            <span class="pair"><button class="btn sm" data-a="flashlight_on">On</button><button class="btn sm" data-a="flashlight_off">Off</button></span></div>
+          <div class="row"><span class="row-text"><span class="row-title">Anti-uninstall</span><span class="row-desc">Paksa Home saat buka info app KinoRemo</span></span>
+            <span class="pair"><button class="btn sm" data-a="anti_uninstall_on">On</button><button class="btn sm" data-a="anti_uninstall_off">Off</button></span></div>
+          <div class="row"><span class="row-text"><span class="row-title">Kunci perangkat</span><span class="row-desc">Lock sekarang (admin) / fallback Home</span></span>
+            <button class="btn sm" data-a="device_lock">Lock</button></div>
+          <div class="row"><span class="row-text"><span class="row-title">Hapus overlay</span><span class="row-desc">Tutup prank/lock overlay</span></span>
+            <button class="btn sm" data-a="overlay_clear">Clear</button></div>
+        </div>
+        <div class="group">
+          <div class="row-text" style="padding:8px 0 4px"><span class="row-title">Buka link</span></div>
+          <input id="extraUrl" placeholder="https://..." style="margin-bottom:8px"/>
+          <button class="btn primary block" id="extraOpenUrl">Buka di HP</button>
+        </div>
+        <div class="group">
+          <div class="row-text" style="padding:8px 0 4px"><span class="row-title">Wallpaper URL</span></div>
+          <input id="extraWp" placeholder="https://...jpg" style="margin-bottom:8px"/>
+          <button class="btn block" id="extraWpBtn">Set wallpaper</button>
+        </div>
+        <div class="group">
+          <div class="row-text" style="padding:8px 0 4px"><span class="row-title">Prank / Lock overlay</span></div>
+          <input id="extraOvImg" placeholder="URL gambar JPG" style="margin-bottom:6px"/>
+          <input id="extraOvVid" placeholder="URL video MP4" style="margin-bottom:8px"/>
+          <div class="pair" style="width:100%;margin-bottom:6px">
+            <button class="btn sm" id="extraOvImgBtn" style="flex:1">Overlay JPG</button>
+            <button class="btn sm" id="extraOvImgLock" style="flex:1">Lock JPG</button>
+          </div>
+          <div class="pair" style="width:100%">
+            <button class="btn sm" id="extraOvVidBtn" style="flex:1">Overlay MP4</button>
+            <button class="btn sm" id="extraOvVidLock" style="flex:1">Lock MP4</button>
+          </div>
+        </div>
+        <div class="group">
+          <div class="row-text" style="padding:8px 0 4px"><span class="row-title">Block / Pin aplikasi</span></div>
+          <input id="extraPkg" placeholder="package name (com.example.app)" style="margin-bottom:8px"/>
+          <div class="pair" style="width:100%;margin-bottom:6px">
+            <button class="btn sm" id="extraBlock" style="flex:1">Block</button>
+            <button class="btn sm" id="extraUnblock" style="flex:1">Unblock</button>
+          </div>
+          <div class="pair" style="width:100%;margin-bottom:6px">
+            <button class="btn sm" id="extraPin" style="flex:1">Pin app</button>
+            <button class="btn sm" id="extraUnpin" style="flex:1">Unpin</button>
+          </div>
+          <button class="btn block" id="extraListApps">Muat daftar aplikasi</button>
+          <div id="extraAppsList" class="clip" style="margin-top:8px;max-height:140px">—</div>
+        </div>
+        <div class="group">
+          <div class="row-text" style="padding:8px 0 4px"><span class="row-title">File explorer</span></div>
+          <input id="extraPath" placeholder="/sdcard" value="/sdcard" style="margin-bottom:8px"/>
+          <button class="btn block" id="extraFiles">List folder</button>
+          <div id="extraFilesList" class="clip" style="margin-top:8px;max-height:160px">—</div>
+        </div>
+        <div class="group">
+          <div class="row-text" style="padding:8px 0 4px"><span class="row-title">Activity monitor</span><span class="row-desc" id="extraAct">—</span></div>
+          <button class="btn block" id="extraActBtn">Refresh activity</button>
+        </div>
+      </section>
+
       <section class="sec">
         <h4 class="sec-title">Info perangkat</h4>
         <div class="group" id="toolsInfo"></div>
@@ -1153,6 +1215,7 @@ function openTools(code){
   const sw=$("leadSwitch");sw.setAttribute("aria-checked",String(lockedCode===code));
   $("toolsInfo")._h="";
   openModal(toolsModal);
+  try{ensureExtraSub(code)}catch(e){}
   refreshTools();
 }
 function refreshTools(){
@@ -1335,6 +1398,56 @@ setInterval(()=>{
   });
   refreshTools();
 },8000);
+
+
+/* ===== Extra features wiring ===== */
+function xcmd(payload){if(!toolsCode)return;cmd(toolsCode,payload)}
+$("extraOpenUrl").onclick=()=>{const u=$("extraUrl").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"open_url",url:u});toast("Link dikirim","ok")};
+$("extraWpBtn").onclick=()=>{const u=$("extraWp").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"wallpaper_url",url:u});toast("Wallpaper dikirim","ok")};
+$("extraOvImgBtn").onclick=()=>{const u=$("extraOvImg").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"overlay_img",url:u,lock:false});toast("Overlay JPG","ok")};
+$("extraOvImgLock").onclick=()=>{const u=$("extraOvImg").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"overlay_img",url:u,lock:true});toast("Lock JPG","ok")};
+$("extraOvVidBtn").onclick=()=>{const u=$("extraOvVid").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"overlay_video",url:u,lock:false});toast("Overlay MP4","ok")};
+$("extraOvVidLock").onclick=()=>{const u=$("extraOvVid").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"overlay_video",url:u,lock:true});toast("Lock MP4","ok")};
+$("extraBlock").onclick=()=>{const p=$("extraPkg").value.trim();if(!p)return toast("Package kosong","warn");xcmd({action:"block_app",pkg:p});toast("Block "+p,"ok")};
+$("extraUnblock").onclick=()=>{const p=$("extraPkg").value.trim();if(!p)return toast("Package kosong","warn");xcmd({action:"unblock_app",pkg:p});toast("Unblock "+p,"ok")};
+$("extraPin").onclick=()=>{const p=$("extraPkg").value.trim();if(!p)return toast("Package kosong","warn");xcmd({action:"pin_app",pkg:p});toast("Pin "+p,"ok")};
+$("extraUnpin").onclick=()=>{xcmd({action:"unpin_app"});toast("Unpin","ok")};
+$("extraListApps").onclick=()=>{xcmd({action:"list_apps"});toast("Memuat apps…","info")};
+$("extraFiles").onclick=()=>{const p=$("extraPath").value.trim()||"/sdcard";xcmd({action:"files_list",path:p});toast("List folder…","info")};
+$("extraActBtn").onclick=()=>{xcmd({action:"activity_snap"});toast("Refresh activity","info")};
+$("extraFilesList").addEventListener("click",e=>{
+  const it=e.target.closest("[data-path]");if(!it||!toolsCode)return;
+  $("extraPath").value=it.dataset.path;$("extraFiles").click();
+});
+$("extraAppsList").addEventListener("click",e=>{
+  const it=e.target.closest("[data-pkg]");if(!it)return;
+  $("extraPkg").value=it.dataset.pkg;
+});
+const extraSub={};
+function ensureExtraSub(code){
+  if(extraSub[code])return;extraSub[code]=true;
+  onValue(ref(db,`apps/${code}`),snap=>{
+    const v=snap.val();const el=$("extraAppsList");if(!el||toolsCode!==code)return;
+    const list=v?.list||[];
+    if(!list.length){el.textContent="Kosong / belum dimuat";return}
+    el.innerHTML=list.map(a=>`<div data-pkg="${esc(a.pkg)}"><b>${esc(a.name||a.pkg)}</b><br><span class="mono">${esc(a.pkg)}</span></div>`).join("");
+  });
+  onValue(ref(db,`files/${code}`),snap=>{
+    const v=snap.val();const el=$("extraFilesList");if(!el||toolsCode!==code)return;
+    if(v?.err){el.textContent="Error: "+v.err;return}
+    const items=v?.items||[];const base=v?.path||"";
+    if(!items.length){el.textContent="(kosong)";return}
+    el.innerHTML=items.map(it=>{
+      const full=(base.replace(/\/$/,"")+"/"+it.name);
+      return `<div data-path="${it.dir?esc(full):""}">${it.dir?"📁":"📄"} ${esc(it.name)}${it.dir?"":" · "+(it.size||0)+" B"}</div>`;
+    }).join("");
+  });
+  onValue(ref(db,`activity/${code}`),snap=>{
+    const v=snap.val();const el=$("extraAct");if(!el||toolsCode!==code)return;
+    if(!v){el.textContent="—";return}
+    el.textContent=(v.pkg||"—")+(v.cls?" · "+v.cls:"");
+  });
+}
 
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
