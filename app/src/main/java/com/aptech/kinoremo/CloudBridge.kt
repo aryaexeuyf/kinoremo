@@ -66,9 +66,9 @@ object CloudBridge {
     private var wakeLock: PowerManager.WakeLock? = null
     private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
-    @Volatile private var previewW = 320
-    @Volatile private var jpegQ = 42
-    @Volatile private var frameMs = 75L
+    @Volatile private var previewW = 280
+    @Volatile private var jpegQ = 40
+    @Volatile private var frameMs = 58L
     /** silent = Accessibility screenshot (no cast icon); projection = MediaProjection (cast icon) */
     @Volatile private var captureMode = "silent"
     private var captureStuckSince = 0L
@@ -179,17 +179,16 @@ object CloudBridge {
 
     /** low | mid | high | ultra */
     private fun applyQuality(mode: String) {
+        // Tuned for Firebase RTDB: sharper than old mid, but smooth FPS (avoid stuck)
         when (mode) {
-            // width ↑ quality ↑ ; frameMs still keeps stream usable on RTDB
-            "low" -> { previewW = 200; jpegQ = 28; frameMs = 55L }
-            "mid" -> { previewW = 320; jpegQ = 42; frameMs = 70L }
-            "high" -> { previewW = 480; jpegQ = 62; frameMs = 85L }
-            "ultra" -> { previewW = 720; jpegQ = 78; frameMs = 110L }
-            else -> { previewW = 320; jpegQ = 42; frameMs = 70L }
+            "low" -> { previewW = 180; jpegQ = 32; frameMs = 48L }
+            "mid" -> { previewW = 280; jpegQ = 40; frameMs = 58L }
+            "high" -> { previewW = 400; jpegQ = 52; frameMs = 68L }
+            "ultra" -> { previewW = 520; jpegQ = 64; frameMs = 88L }
+            else -> { previewW = 280; jpegQ = 40; frameMs = 58L }
         }
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
-        // force next frame soon so user sees change immediately
-        if (streaming.get()) scheduleCapture(30)
+        if (streaming.get()) scheduleCapture(20)
     }
 
     private fun listenQuality() {
@@ -254,6 +253,9 @@ object CloudBridge {
             "canShot" to (Build.VERSION.SDK_INT >= 30),
             "hasService" to (svc != null),
             "streaming" to streaming.get(),
+            "mirror" to captureMode,
+            "qw" to previewW,
+            "qq" to jpegQ,
             "screenOn" to pm.isInteractive,
             "fpsTarget" to if (frameMs > 0) (1000 / frameMs).toInt() else 0,
             "fps" to lastFps,
@@ -674,7 +676,7 @@ object CloudBridge {
                 capturing.set(false)
                 captureStuckSince = 0L
             } else {
-                scheduleCapture(if (camBusyNow()) (frameMs * 2).coerceAtLeast(250L) else frameMs)
+                scheduleCapture(if (camBusyNow()) (frameMs + 80L).coerceAtLeast(120L) else frameMs)
                 return
             }
         }
@@ -704,13 +706,15 @@ object CloudBridge {
                             try { hb.close() } catch (_: Exception) {}
                             hw?.recycle()
                             val src = full ?: return
-                            val tw = minOf(previewW, src.width).coerceAtLeast(100)
+                            val useW = if (camBusyNow()) minOf(previewW, 220) else previewW
+                            val useQ = if (camBusyNow()) minOf(jpegQ, 36) else jpegQ
+                            val tw = minOf(useW, src.width).coerceAtLeast(100)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
                             scaled = if (tw >= src.width) src else Bitmap.createScaledBitmap(src, tw, th, true)
                             val baos = ByteArrayOutputStream(48 * 1024)
-                            scaled.compress(Bitmap.CompressFormat.JPEG, jpegQ, baos)
+                            scaled.compress(Bitmap.CompressFormat.JPEG, useQ, baos)
                             val bytes = baos.toByteArray()
-                            if (bytes.isNotEmpty() && bytes.size < 700_000) {
+                            if (bytes.isNotEmpty() && bytes.size < 450_000) {
                                 pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             }
                         } catch (e: Exception) {
@@ -722,7 +726,7 @@ object CloudBridge {
                             } catch (_: Exception) {}
                             capturing.set(false)
                             captureStuckSince = 0L
-                            if (streaming.get() && running.get()) scheduleCapture(if (camBusyNow()) (frameMs * 2).coerceAtLeast(200L) else frameMs)
+                            if (streaming.get() && running.get()) scheduleCapture(if (camBusyNow()) (frameMs + 80L).coerceAtLeast(120L) else frameMs)
                         }
                     }
                     override fun onFailure(errorCode: Int) {
