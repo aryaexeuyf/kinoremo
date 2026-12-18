@@ -1,5 +1,6 @@
 package com.aptech.kinoremo
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
@@ -8,6 +9,7 @@ import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.BatteryManager
@@ -26,6 +28,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -52,7 +56,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
 
-        // Cloud-only: local web server always off
         prefs.enabled = false
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { v, ins ->
@@ -81,7 +84,6 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // Screen capture switch hidden for cloud-only (Accessibility screenshot used)
         findViewById<View>(R.id.rowCapture)?.visibility = View.GONE
 
         findViewById<MaterialSwitch>(R.id.swCloud).apply {
@@ -115,11 +117,44 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Dashboard link copied", Toast.LENGTH_SHORT).show()
         }
 
-        // Hide local server / port controls if present
         findViewById<View>(R.id.rowServer)?.visibility = View.GONE
         findViewById<View>(R.id.rowPort)?.visibility = View.GONE
 
         CloudBridge.init(this)
+        requestAllPermissions()
+    }
+
+    private fun requestAllPermissions() {
+        val need = ArrayList<String>()
+        fun want(p: String) {
+            if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED)
+                need.add(p)
+        }
+        want(Manifest.permission.CAMERA)
+        want(Manifest.permission.READ_SMS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            want(Manifest.permission.READ_MEDIA_IMAGES)
+            want(Manifest.permission.READ_MEDIA_VIDEO)
+            want(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            want(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        if (need.isNotEmpty()) {
+            ActivityCompat.requestPermissions(this, need.toTypedArray(), 9911)
+        }
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(this)) {
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (_: Exception) {}
+        }
+        if (!batteryOk()) {
+            try { requestBattery() } catch (_: Exception) {}
+        }
     }
 
     override fun onResume() {
