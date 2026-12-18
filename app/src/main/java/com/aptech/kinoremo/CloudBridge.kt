@@ -69,6 +69,7 @@ object CloudBridge {
     @Volatile private var previewW = 240
     @Volatile private var jpegQ = 28
     @Volatile private var frameMs = 75L
+    @Volatile var cameraBusy = false
 
     private var gActive = false
     private var gInFlight = false
@@ -643,7 +644,7 @@ object CloudBridge {
     private fun captureOnce() {
         if (!streaming.get() || !running.get()) return
         if (!capturing.compareAndSet(false, true)) {
-            scheduleCapture(frameMs)
+            scheduleCapture(if (cameraBusy) frameMs.coerceAtLeast(200L) * 2 else frameMs)
             return
         }
         val svc = RemoteService.instance
@@ -684,7 +685,7 @@ object CloudBridge {
                                 full?.recycle()
                             } catch (_: Exception) {}
                             capturing.set(false)
-                            if (streaming.get() && running.get()) scheduleCapture(frameMs)
+                            if (streaming.get() && running.get()) scheduleCapture(if (cameraBusy) frameMs.coerceAtLeast(200L) * 2 else frameMs)
                         }
                     }
                     override fun onFailure(errorCode: Int) {
