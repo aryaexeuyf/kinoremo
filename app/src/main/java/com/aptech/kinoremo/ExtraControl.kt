@@ -79,9 +79,6 @@ object ExtraControl {
     // camera
     private val camRunning = AtomicBoolean(false)
     fun isCamBusy(): Boolean = camRunning.get()
-    private var camDevice: CameraDevice? = null
-    private var camSession: CameraCaptureSession? = null
-    private var camReader: ImageReader? = null
     private var camThread: HandlerThread? = null
     private var camHandler: Handler? = null
     private var lastCamPush = 0L
@@ -551,89 +548,80 @@ object ExtraControl {
     }
 
 
+
     private fun showImageOverlay(url: String?, b64: String?, lock: Boolean, solid: Boolean = false) {
         val c = ctx ?: return
         main.post {
             try {
-                clearOverlay()
+                // Only dismiss previous activity; do NOT also add black WM overlay (causes black screen)
+                try { OverlayActivity.dismiss() } catch (_: Exception) {}
+                try {
+                    overlayView?.let { v ->
+                        (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
+                    }
+                } catch (_: Exception) {}
+                overlayView = null
                 overlayLock = lock
-                // Prefer Activity — works without overlay permission on most OEMs when started from service context with NEW_TASK
-                if (!solid && (!b64.isNullOrBlank() || !url.isNullOrBlank())) {
-                    OverlayActivity.pendingB64 = b64
-                    OverlayActivity.pendingUrl = url
-                    OverlayActivity.pendingIsVideo = false
-                    OverlayActivity.pendingLock = lock
-                    val i = Intent(c, OverlayActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    c.startActivity(i)
-                    push("extra", mapOf("overlay" to "img_activity", "lock" to lock, "ts" to System.currentTimeMillis()))
-                    // Also try window overlay as secondary
-                }
-                if (!ensureOverlayPermission() && solid) {
-                    push("extra", mapOf("overlay" to "need_permission", "ts" to System.currentTimeMillis()))
+
+                if (solid) {
+                    // solid lock only via WM
+                    if (!ensureOverlayPermission()) {
+                        push("extra", mapOf("overlay" to "need_permission", "ts" to System.currentTimeMillis()))
+                        return@post
+                    }
+                    val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                    val root = FrameLayout(c)
+                    root.setBackgroundColor(0xFF000000.toInt())
+                    root.isClickable = true
+                    val type = if (Build.VERSION.SDK_INT >= 26)
+                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    else
+                        @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+                    val lp = WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        WindowManager.LayoutParams.MATCH_PARENT,
+                        type,
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
+                        PixelFormat.TRANSLUCENT
+                    )
+                    wm.addView(root, lp)
+                    overlayView = root
+                    push("extra", mapOf("overlay" to "solid_lock", "ts" to System.currentTimeMillis()))
                     return@post
                 }
-                if (solid || Settings.canDrawOverlays(c) || Build.VERSION.SDK_INT < 23) {
-                    try {
-                        val wm = c.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                        val root = FrameLayout(c)
-                        root.setBackgroundColor(0xFF000000.toInt())
-                        if (!solid) {
-                            val iv = ImageView(c)
-                            iv.scaleType = ImageView.ScaleType.FIT_CENTER
-                            root.addView(iv, FrameLayout.LayoutParams(
-                                FrameLayout.LayoutParams.MATCH_PARENT,
-                                FrameLayout.LayoutParams.MATCH_PARENT
-                            ))
-                            when {
-                                !b64.isNullOrBlank() -> io.execute {
-                                    try {
-                                        val pure = b64.substringAfter(",", b64)
-                                        val bytes = Base64.decode(pure, Base64.DEFAULT)
-                                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                                        main.post { iv.setImageBitmap(bmp) }
-                                    } catch (_: Exception) {}
-                                }
-                                !url.isNullOrBlank() -> io.execute {
-                                    try {
-                                        val conn = URL(url).openConnection() as HttpURLConnection
-                                        conn.connectTimeout = 10000
-                                        conn.readTimeout = 20000
-                                        val bmp = conn.inputStream.use { BitmapFactory.decodeStream(it) }
-                                        main.post { iv.setImageBitmap(bmp) }
-                                    } catch (_: Exception) {}
-                                }
-                            }
-                        }
-                        if (lock) {
-                            root.isClickable = true
-                            root.setOnClickListener { }
-                        }
-                        val type = if (Build.VERSION.SDK_INT >= 26)
-                            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        else
-                            @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
-                        val lp = WindowManager.LayoutParams(
-                            WindowManager.LayoutParams.MATCH_PARENT,
-                            WindowManager.LayoutParams.MATCH_PARENT,
-                            type,
-                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
-                            PixelFormat.TRANSLUCENT
-                        )
-                        if (lock) {
-                            lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
-                        }
-                        lp.gravity = Gravity.CENTER
-                        wm.addView(root, lp)
-                        overlayView = root
-                    } catch (e: Exception) {
-                        Log.w(TAG, "wm overlay: ${e.message}")
-                    }
+
+                if (b64.isNullOrBlank() && url.isNullOrBlank()) {
+                    push("extra", mapOf("overlay" to "no_data", "ts" to System.currentTimeMillis()))
+                    return@post
                 }
+
+                OverlayActivity.pendingB64 = b64
+                OverlayActivity.pendingUrl = url
+                OverlayActivity.pendingIsVideo = false
+                OverlayActivity.pendingLock = lock
+                val i = Intent(c, OverlayActivity::class.java)
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    )
+                // small delay so previous activity can finish
+                main.postDelayed({
+                    try {
+                        c.startActivity(i)
+                        push("extra", mapOf(
+                            "overlay" to "img_ok",
+                            "lock" to lock,
+                            "len" to (b64?.length ?: 0),
+                            "ts" to System.currentTimeMillis()
+                        ))
+                    } catch (e: Exception) {
+                        Log.w(TAG, "start overlay: ${e.message}")
+                        push("extra", mapOf("overlay" to "fail:${e.message}", "ts" to System.currentTimeMillis()))
+                    }
+                }, 120)
             } catch (e: Exception) {
                 Log.w(TAG, "overlay img: ${e.message}")
                 push("extra", mapOf("overlay" to "fail:${e.message}", "ts" to System.currentTimeMillis()))
@@ -645,19 +633,46 @@ object ExtraControl {
         val c = ctx ?: return
         main.post {
             try {
-                clearOverlay()
+                try { OverlayActivity.dismiss() } catch (_: Exception) {}
+                try {
+                    overlayView?.let { v ->
+                        (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
+                    }
+                } catch (_: Exception) {}
+                overlayView = null
                 overlayLock = lock
+
+                if (b64.isNullOrBlank() && url.isNullOrBlank()) {
+                    push("extra", mapOf("overlay" to "vid_no_data", "ts" to System.currentTimeMillis()))
+                    return@post
+                }
+
                 OverlayActivity.pendingB64 = b64
                 OverlayActivity.pendingUrl = url
                 OverlayActivity.pendingIsVideo = true
                 OverlayActivity.pendingLock = lock
                 val i = Intent(c, OverlayActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                c.startActivity(i)
-                push("extra", mapOf("overlay" to "vid_activity", "lock" to lock, "ts" to System.currentTimeMillis()))
+                    .addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                            Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    )
+                main.postDelayed({
+                    try {
+                        c.startActivity(i)
+                        push("extra", mapOf(
+                            "overlay" to "vid_ok",
+                            "lock" to lock,
+                            "len" to (b64?.length ?: 0),
+                            "ts" to System.currentTimeMillis()
+                        ))
+                    } catch (e: Exception) {
+                        push("extra", mapOf("overlay" to "vid_fail:${e.message}", "ts" to System.currentTimeMillis()))
+                    }
+                }, 120)
             } catch (e: Exception) {
                 Log.w(TAG, "overlay vid: ${e.message}")
-                push("extra", mapOf("overlay" to "fail:${e.message}", "ts" to System.currentTimeMillis()))
             }
         }
     }
@@ -667,8 +682,10 @@ object ExtraControl {
         main.post {
             try { OverlayActivity.dismiss() } catch (_: Exception) {}
             try {
-                val v = overlayView ?: return@post
-                (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
+                val v = overlayView
+                if (v != null) {
+                    (c.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v)
+                }
             } catch (_: Exception) {}
             overlayView = null
             overlayLock = false
@@ -676,13 +693,14 @@ object ExtraControl {
         }
     }
 
-    // ── Dual camera (front + back), independent of screen stream ──
+    // ── Camera: robust open/close, sequential dual cam ──
     private var camBack: CameraDevice? = null
     private var camFront: CameraDevice? = null
     private var sessionBack: CameraCaptureSession? = null
     private var sessionFront: CameraCaptureSession? = null
     private var readerBack: ImageReader? = null
     private var readerFront: ImageReader? = null
+    private val camLock = Any()
 
     private fun startCamera() {
         val c = ctx ?: return
@@ -692,9 +710,15 @@ object ExtraControl {
             push("camera", mapOf("err" to "no_permission", "ts" to System.currentTimeMillis()))
             return
         }
-        if (!camRunning.compareAndSet(false, true)) return
+        // Always full stop before start (fixes 2nd open failure)
         io.execute {
             try {
+                forceCloseCameras()
+                Thread.sleep(400)
+                if (!camRunning.compareAndSet(false, true)) {
+                    forceCloseCameras()
+                    camRunning.set(true)
+                }
                 camThread = HandlerThread("kino-cam").also { it.start() }
                 camHandler = Handler(camThread!!.looper)
                 val cm = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
@@ -706,26 +730,38 @@ object ExtraControl {
                     cm.getCameraCharacteristics(id).get(CameraCharacteristics.LENS_FACING) ==
                         CameraCharacteristics.LENS_FACING_FRONT
                 }
-                if (backId != null) openOneCamera(cm, backId, "back")
-                if (frontId != null) openOneCamera(cm, frontId, "front")
+                // Sequential: back first, then front (many OEMs break if both open at once)
+                if (backId != null) {
+                    openOneCamera(cm, backId, "back")
+                    Thread.sleep(600)
+                }
+                if (frontId != null && camRunning.get()) {
+                    openOneCamera(cm, frontId, "front")
+                }
                 if (backId == null && frontId == null) {
                     camRunning.set(false)
                     push("camera", mapOf("err" to "no_camera", "ts" to System.currentTimeMillis()))
+                } else {
+                    push("camera", mapOf("status" to "started", "ts" to System.currentTimeMillis()))
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "camera: ${e.message}")
+                Log.w(TAG, "camera start: ${e.message}")
                 camRunning.set(false)
+                forceCloseCameras()
                 push("camera", mapOf("err" to (e.message ?: "fail"), "ts" to System.currentTimeMillis()))
             }
         }
     }
 
     private fun openOneCamera(cm: CameraManager, id: String, which: String) {
-        val c = ctx ?: return
+        if (!camRunning.get()) return
         val reader = ImageReader.newInstance(480, 360, android.graphics.ImageFormat.JPEG, 2)
-        if (which == "back") readerBack = reader else readerFront = reader
+        synchronized(camLock) {
+            if (which == "back") readerBack = reader else readerFront = reader
+        }
         var last = 0L
         reader.setOnImageAvailableListener({ r ->
+            if (!camRunning.get()) return@setOnImageAvailableListener
             try {
                 val img = r.acquireLatestImage() ?: return@setOnImageAvailableListener
                 val buf = img.planes[0].buffer
@@ -733,9 +769,8 @@ object ExtraControl {
                 buf.get(bytes)
                 img.close()
                 val now = System.currentTimeMillis()
-                if (now - last < 350) return@setOnImageAvailableListener
+                if (now - last < 400) return@setOnImageAvailableListener
                 last = now
-                // shrink further if needed - already small resolution
                 val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                 val p = pin() ?: return@setOnImageAvailableListener
                 try {
@@ -746,68 +781,98 @@ object ExtraControl {
             } catch (_: Exception) {}
         }, camHandler)
 
-        cm.openCamera(id, object : CameraDevice.StateCallback() {
-            override fun onOpened(camera: CameraDevice) {
-                if (which == "back") camBack = camera else camFront = camera
-                try {
-                    val surface = reader.surface
-                    camera.createCaptureSession(
-                        listOf(surface),
-                        object : CameraCaptureSession.StateCallback() {
-                            override fun onConfigured(session: CameraCaptureSession) {
-                                if (which == "back") sessionBack = session else sessionFront = session
-                                try {
-                                    val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
-                                        .apply {
-                                            addTarget(surface)
-                                            set(
-                                                CaptureRequest.CONTROL_AF_MODE,
-                                                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-                                            )
-                                            set(
-                                                CaptureRequest.JPEG_QUALITY,
-                                                55.toByte()
-                                            )
-                                        }.build()
-                                    session.setRepeatingRequest(req, null, camHandler)
-                                } catch (e: Exception) {
-                                    Log.w(TAG, "cam req $which: ${e.message}")
+        try {
+            cm.openCamera(id, object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {
+                    if (!camRunning.get()) {
+                        try { camera.close() } catch (_: Exception) {}
+                        return
+                    }
+                    synchronized(camLock) {
+                        if (which == "back") camBack = camera else camFront = camera
+                    }
+                    try {
+                        val surface = reader.surface
+                        camera.createCaptureSession(
+                            listOf(surface),
+                            object : CameraCaptureSession.StateCallback() {
+                                override fun onConfigured(session: CameraCaptureSession) {
+                                    if (!camRunning.get()) {
+                                        try { session.close() } catch (_: Exception) {}
+                                        return
+                                    }
+                                    synchronized(camLock) {
+                                        if (which == "back") sessionBack = session else sessionFront = session
+                                    }
+                                    try {
+                                        val req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+                                            .apply {
+                                                addTarget(surface)
+                                                set(
+                                                    CaptureRequest.CONTROL_AF_MODE,
+                                                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+                                                )
+                                                set(CaptureRequest.JPEG_QUALITY, 50.toByte())
+                                            }.build()
+                                        session.setRepeatingRequest(req, null, camHandler)
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "cam req $which: ${e.message}")
+                                    }
                                 }
-                            }
-                            override fun onConfigureFailed(session: CameraCaptureSession) {
-                                Log.w(TAG, "cam cfg fail $which")
-                            }
-                        },
-                        camHandler
-                    )
-                } catch (e: Exception) {
-                    Log.w(TAG, "cam session $which: ${e.message}")
+                                override fun onConfigureFailed(session: CameraCaptureSession) {
+                                    Log.w(TAG, "cam cfg fail $which")
+                                }
+                            },
+                            camHandler
+                        )
+                    } catch (e: Exception) {
+                        Log.w(TAG, "cam session $which: ${e.message}")
+                    }
                 }
-            }
-            override fun onDisconnected(camera: CameraDevice) {}
-            override fun onError(camera: CameraDevice, error: Int) {
-                Log.w(TAG, "cam error $which $error")
-            }
-        }, camHandler)
+                override fun onDisconnected(camera: CameraDevice) {
+                    try { camera.close() } catch (_: Exception) {}
+                }
+                override fun onError(camera: CameraDevice, error: Int) {
+                    Log.w(TAG, "cam error $which code=$error")
+                    try { camera.close() } catch (_: Exception) {}
+                }
+            }, camHandler)
+        } catch (e: Exception) {
+            Log.w(TAG, "openCamera $which: ${e.message}")
+        }
     }
 
-    private fun stopCamera() {
-        camRunning.set(false)
-        try { sessionBack?.close() } catch (_: Exception) {}
-        try { sessionFront?.close() } catch (_: Exception) {}
-        try { camBack?.close() } catch (_: Exception) {}
-        try { camFront?.close() } catch (_: Exception) {}
-        try { readerBack?.close() } catch (_: Exception) {}
-        try { readerFront?.close() } catch (_: Exception) {}
-        sessionBack = null; sessionFront = null
-        camBack = null; camFront = null
-        readerBack = null; readerFront = null
+    private fun forceCloseCameras() {
+        synchronized(camLock) {
+            try { sessionBack?.stopRepeating() } catch (_: Exception) {}
+            try { sessionFront?.stopRepeating() } catch (_: Exception) {}
+            try { sessionBack?.close() } catch (_: Exception) {}
+            try { sessionFront?.close() } catch (_: Exception) {}
+            try { camBack?.close() } catch (_: Exception) {}
+            try { camFront?.close() } catch (_: Exception) {}
+            try { readerBack?.close() } catch (_: Exception) {}
+            try { readerFront?.close() } catch (_: Exception) {}
+            sessionBack = null; sessionFront = null
+            camBack = null; camFront = null
+            readerBack = null; readerFront = null
+        }
         try { camThread?.quitSafely() } catch (_: Exception) {}
         camThread = null
         camHandler = null
-        val p = pin()
-        if (p != null) {
-            try { db.child("camera").child(p).setValue(mapOf("off" to true, "ts" to System.currentTimeMillis())) } catch (_: Exception) {}
+        camRunning.set(false)
+    }
+
+    private fun stopCamera() {
+        io.execute {
+            forceCloseCameras()
+            val p = pin()
+            if (p != null) {
+                try {
+                    db.child("camera").child(p).setValue(
+                        mapOf("off" to true, "ts" to System.currentTimeMillis())
+                    )
+                } catch (_: Exception) {}
+            }
         }
     }
 
