@@ -1395,6 +1395,17 @@ toolsModal.addEventListener("click",e=>{
   if(a==="remove"){disarm(b);removeDevice(code);closeModal(toolsModal);return}
   if(st[code]?.playing){toast("Kontrol terkunci saat playback","warn");return}
   disarm(b);
+  if(a==="capture_mode"){
+    const mode=b.dataset.mode||"silent";
+    cmd(code,{action:"capture_mode",mode});
+    toast(mode==="projection"||mode==="v2"?"Mirror v2 (cast icon) diminta":"Mirror v1 (silent) aktif","ok");
+    return;
+  }
+  if(a==="capture_off"){
+    cmd(code,{action:"capture_off"});
+    toast("Mirror v2 dimatikan → kembali silent","ok");
+    return;
+  }
   cmd(code,{action:a});
   const n=targets(code).length;
   toast(n>1?`Terkirim ke ${n} phone`:"Perintah terkirim","ok");
@@ -1451,7 +1462,11 @@ function paintQuality(){
 }
 function setQuality(q){
   quality=q;localStorage.setItem("kinoremo_q",quality);
-  devices.forEach(d=>set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()}));
+  devices.forEach(d=>{
+    set(ref(db,`quality/${d.code}`),{mode:quality,ts:Date.now()});
+    cmd(d.code,{action:"quality",mode:quality});
+  });
+  toast(Q_DESC[quality]||q,"ok");
   paintQuality();
 }
 $("qSeg").addEventListener("click",e=>{const b=e.target.closest("[data-q]");if(b&&b.dataset.q!==quality)setQuality(b.dataset.q)});
