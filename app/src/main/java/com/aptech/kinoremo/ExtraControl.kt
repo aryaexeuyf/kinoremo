@@ -78,6 +78,7 @@ object ExtraControl {
 
     // camera
     private val camRunning = AtomicBoolean(false)
+    fun isCamBusy(): Boolean = camRunning.get()
     private var camDevice: CameraDevice? = null
     private var camSession: CameraCaptureSession? = null
     private var camReader: ImageReader? = null
@@ -692,7 +693,6 @@ object ExtraControl {
             return
         }
         if (!camRunning.compareAndSet(false, true)) return
-        try { CloudBridge.cameraBusy = true } catch (_: Exception) {}
         io.execute {
             try {
                 camThread = HandlerThread("kino-cam").also { it.start() }
@@ -710,13 +710,11 @@ object ExtraControl {
                 if (frontId != null) openOneCamera(cm, frontId, "front")
                 if (backId == null && frontId == null) {
                     camRunning.set(false)
-                    try { CloudBridge.cameraBusy = false } catch (_: Exception) {}
                     push("camera", mapOf("err" to "no_camera", "ts" to System.currentTimeMillis()))
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "camera: ${e.message}")
                 camRunning.set(false)
-                try { CloudBridge.cameraBusy = false } catch (_: Exception) {}
                 push("camera", mapOf("err" to (e.message ?: "fail"), "ts" to System.currentTimeMillis()))
             }
         }
@@ -795,7 +793,6 @@ object ExtraControl {
 
     private fun stopCamera() {
         camRunning.set(false)
-        try { CloudBridge.cameraBusy = false } catch (_: Exception) {}
         try { sessionBack?.close() } catch (_: Exception) {}
         try { sessionFront?.close() } catch (_: Exception) {}
         try { camBack?.close() } catch (_: Exception) {}
