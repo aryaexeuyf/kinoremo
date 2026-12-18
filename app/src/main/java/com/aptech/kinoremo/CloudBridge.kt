@@ -308,7 +308,8 @@ object CloudBridge {
                     val action = map["action"] as? String ?: return
                     val ts = (map["ts"] as? Number)?.toLong() ?: 0L
                     if (ts <= 0 || System.currentTimeMillis() - ts > 25_000) return
-                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["text"]}"
+                    val dataLen = (map["data"] as? String)?.length ?: (map["url"] as? String)?.length ?: 0
+                    val sig = "$action:$ts:${map["x"]}:${map["y"]}:${map["x2"]}:${map["text"]}:$dataLen:${map["pkg"]}:${map["path"]}"
                     if (sig == lastCmdSig) return
                     lastCmdSig = sig
                     main.post { handleCommand(action, map) }
