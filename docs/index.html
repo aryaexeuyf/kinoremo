@@ -1015,7 +1015,7 @@ function paintStatus(code){
   r.status.forEach(el=>{if(el._k===k)return;el._k=k;el.className=(el.dataset.base||"pill")+" st-"+k;const l=el.querySelector(".pl");if(l)l.textContent=STATE_LABEL[k];el.title=STATE_LABEL[k]});
   r.off.forEach(el=>el.classList.toggle("show",k==="off"&&(has||el.dataset.always==="1")));
   r.offline.forEach(el=>el.classList.toggle("show",k==="offline"&&has));
-  r.sub.forEach(el=>{const i=s.info||{};const t=[i.model,i.battery!=null?i.battery+"%":null].filter(Boolean).join(" · ");const v=t||(k==="loading"?"Memuat…":k==="offline"?"Tidak ada sinyal":"—");if(el._t!==v){el._t=v;el.textContent=v}});
+  r.sub.forEach(el=>{const i=s.info||{};const mir=s.mirror==="projection"?"Mirror v2":"Mirror v1";const t=[i.model,i.battery!=null?i.battery+"%":null,s.online?mir:null].filter(Boolean).join(" · ");const v=t||(k==="loading"?"Memuat…":k==="offline"?"Tidak ada sinyal":"—");if(el._t!==v){el._t=v;el.textContent=v}});
   r.fps.forEach(el=>{const v=(k==="online"||k==="off")?(s.fps||0)+" fps":"— fps";if(el._t!==v){el._t=v;el.textContent=v}});
   r.rec.forEach(el=>{el.classList.toggle("on",!!s.recording);if(s.recording){const t=Math.floor((Date.now()-(s.recStart||Date.now()))/1000);const tt=el.querySelector(".t");if(tt)tt.textContent=pad(t/60)+":"+pad(t%60)}});
   r.loop.forEach(el=>el.classList.toggle("on",!!(s.playing&&s.loop)));
@@ -1048,6 +1048,8 @@ function ensureSubscribed(code){if(st[code]&&st[code].subscribed)return;
     s.ready=true;
     if(!data||age>OFFLINE_MS){s.online=false;s.previewData=null;paintStatus(code);paintPreview(code);return}
     s.online=true;s.lastSeen=seen;s.screenOn=data.screenOn!==false;if(typeof data.fps==="number")s.fps=data.fps;if(data.info){s.info=data.info}
+    if(data.mirror)s.mirror=data.mirror;else if(data.note&&String(data.note).includes("capture_mode"))s.mirror=String(data.note).replace("capture_mode_","");
+    if(typeof data.qw==="number")s.qw=data.qw;
     paintStatus(code);
   });
   onValue(ref(db,`previews/${code}`),snap=>{const data=snap.val();const now=Date.now();
@@ -1326,7 +1328,9 @@ function renderToolsInfo(){
   const pct=(u,t)=>(u>0&&t>0)?Math.round(u/t*100):null;
   const meter=(p,warn)=>p==null?"":`<div class="meter${warn?" warn":""}"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`;
   const ramP=pct(i.ramUsed,i.ramTotal),diskP=pct(i.diskUsed,i.diskTotal),bat=i.battery!=null?Number(i.battery):null;
+  const mir=s.mirror==="projection"?"v2 · MediaProjection (cast icon)":"v1 · Silent (Accessibility)";
   const rows=[
+    ["Mirror mode",esc(mir)],
     ["Model",esc(i.model||"—")],
     ["Android",esc(i.android||"—")],
     ["Baterai",(bat!=null&&!isNaN(bat)?bat+"%":"—")+(i.charging?" · mengisi":""),meter(bat!=null&&!isNaN(bat)?bat:null,bat!=null&&bat<20&&!i.charging)],
