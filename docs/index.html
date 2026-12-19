@@ -326,7 +326,7 @@ img.stale{filter:grayscale(.55) brightness(.5)}
 .cell-nav button:active{background:var(--surface-3);color:var(--text)}
 
 /* ---------- Sheets / modals ---------- */
-.modal{position:fixed;inset:0;z-index:70;display:none;align-items:flex-end;justify-content:center;background:rgba(3,4,7,.64)}
+.modal{position:fixed;inset:0;z-index:120;display:none;align-items:flex-end;justify-content:center;background:rgba(3,4,7,.64)}
 .modal.open{display:flex;animation:fade-in var(--t-base) var(--ease)}
 @media (min-width:640px){.modal{align-items:center;padding:var(--s-6)}}
 .sheet{
@@ -1050,6 +1050,28 @@ function paintPreview(code){
 }
 
 /* ============================= subscriptions (once per device) ============================= */
+
+/* Auto-discover online phones from Firebase — no need to re-enter code on web */
+function startDeviceDiscovery(){
+  try{
+    onValue(ref(db,"devices"), snap=>{
+      const v=snap.val()||{};
+      Object.keys(v).forEach(code=>{
+        if(!code)return;
+        if(!devices.some(d=>d.code===code)){
+          devices.push({code,addedAt:Date.now(),auto:true});
+          saveDevices(devices);
+          try{ensureSubscribed(code);buildHomeCard(code)}catch(e){}
+          updateDevCount();paintLeadAll();
+          toast("Phone "+code+" online","ok");
+        }else{
+          try{ensureSubscribed(code)}catch(e){}
+        }
+      });
+    });
+  }catch(e){console.error("discovery",e)}
+}
+
 function ensureSubscribed(code){if(st[code]&&st[code].subscribed)return;
   const s=st[code]||(st[code]={});Object.assign(s,{subscribed:true,ready:false,recording:false,playing:false,loop:false,countdown:0,playClear:false,events:[],online:false,screenOn:true,fps:0,lastSeen:0,lastPreview:0,info:{},previewData:null,lastFrame:null});
   setViewer(code,document.visibilityState==="visible");
@@ -1096,6 +1118,8 @@ function renderToolsClips(){
 /* ============================= modal helpers ============================= */
 function openModal(m){
   lastFocusEl=document.activeElement;
+  if(!m)return;
+  m.style.zIndex="130";m.style.display="flex";
   m.classList.add("open");m.setAttribute("aria-hidden","false");document.body.classList.add("lock");
   const f=m.querySelector("[data-autofocus]");(f||m.querySelector(".sheet")).focus({preventScroll:true});
   syncNav();
@@ -1229,7 +1253,7 @@ function openFocus(code){
     focusView.style.display="flex";
     focusView.style.visibility="visible";
     focusView.style.opacity="1";
-    focusView.style.zIndex="90";
+    focusView.style.zIndex="";
   }catch(err){
     console.error("openFocus",err);
     toast("Gagal buka kontrol HP","warn");
@@ -1246,7 +1270,7 @@ function closeFocus(){
 $("focusExit").onclick=closeFocus;
 $("focusCtrlBar").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
 $("focusRocker").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
-$("focusToolsBtn").onclick=()=>{if(currentFocusCode)openTools(currentFocusCode)};
+$("focusToolsBtn").onclick=(ev)=>{if(ev){ev.preventDefault();ev.stopPropagation()}if(currentFocusCode)openTools(currentFocusCode);else toast("Buka phone dulu","warn")};
 $("focusWake").onclick=()=>{if(currentFocusCode)cmd(currentFocusCode,{action:"wake"})};
 $("focusStop").onclick=()=>{if(currentFocusCode)stopPlay(currentFocusCode)};
 
@@ -1339,19 +1363,26 @@ function disarm(b){clearTimeout(b._t);if(b.classList.contains("armed")){b.classL
 function arm(b){document.querySelectorAll(".arm.armed").forEach(disarm);b.classList.add("armed");b._l=b.textContent;b.textContent="Tap lagi";b._t=setTimeout(()=>disarm(b),3000)}
 
 function openTools(code){
+  if(!code){toast("Pilih phone dulu","warn");return}
   toolsCode=code;
-  $("toolsCode").textContent=code;
-  if(toolsDetach)toolsDetach();
+  const tc=$("toolsCode"); if(tc) tc.textContent=code;
+  if(toolsDetach){try{toolsDetach()}catch(e){} toolsDetach=null}
   toolsDetach=attach(code,{status:$("toolsPill")});
   document.querySelectorAll(".arm.armed").forEach(disarm);
   paintStatus(code);
-  $("pasteInput").value="";
-  renderToolsClips();
-  const sw=$("leadSwitch");sw.setAttribute("aria-checked",String(lockedCode===code));
-  $("toolsInfo")._h="";
+  const pi=$("pasteInput"); if(pi) pi.value="";
+  try{renderToolsClips()}catch(e){}
+  const sw=$("leadSwitch"); if(sw) sw.setAttribute("aria-checked",String(lockedCode===code));
+  const ti=$("toolsInfo"); if(ti) ti._h="";
   openModal(toolsModal);
+  if(toolsModal){
+    toolsModal.style.zIndex="130";
+    toolsModal.style.display="flex";
+    toolsModal.classList.add("open");
+    toolsModal.setAttribute("aria-hidden","false");
+  }
   try{ensureExtraSub(code)}catch(e){}
-  refreshTools();
+  try{refreshTools()}catch(e){}
 }
 function refreshTools(){
   if(!toolsCode||!toolsModal.classList.contains("open"))return;
@@ -1719,6 +1750,7 @@ function ensureExtraSub(code){
 
 
 
+var s=document.createElement("script");s.src="./tools-fix.js?t="+Date.now();document.head.appendChild(s);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
 </body>
