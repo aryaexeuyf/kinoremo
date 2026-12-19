@@ -12,7 +12,6 @@ class Prefs(ctx: Context) {
         get() = sp.getInt("port", 8080)
         set(v) = sp.edit().putInt("port", v).apply()
 
-    /** Local web server — forced off in cloud-only mode */
     var enabled: Boolean
         get() = sp.getBoolean("enabled", false)
         set(v) = sp.edit().putBoolean("enabled", v).apply()
@@ -21,8 +20,13 @@ class Prefs(ctx: Context) {
         get() = sp.getBoolean("cloud", true)
         set(v) = sp.edit().putBoolean("cloud", v).apply()
 
+    /** Premium / pairing code — also Firebase device key */
     val pin: String
         get() = sp.getString("pin", null) ?: newPin()
+
+    var activated: Boolean
+        get() = sp.getBoolean("activated", false)
+        set(v) = sp.edit().putBoolean("activated", v).apply()
 
     fun newPin(): String {
         val p = Random.nextInt(100000, 1000000).toString()
@@ -30,10 +34,10 @@ class Prefs(ctx: Context) {
         return p
     }
 
-    /** Pairing code from Fetchly web (same Firebase device path key) */
+    /** Accept alphanumeric premium codes */
     fun setPin(code: String): Boolean {
-        val c = code.trim().filter { it.isLetterOrDigit() }
-        if (c.length < 4 || c.length > 32) return false
+        val c = code.trim().filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+        if (c.length < 4 || c.length > 48) return false
         sp.edit().putString("pin", c).apply()
         return true
     }
