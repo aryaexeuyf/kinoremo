@@ -164,10 +164,42 @@ object CloudBridge {
                 p.activated = true
                 p.cloudEnabled = true
                 pairingConfirmed.set(false)
+
+                // Wait until the device presence and pairing confirmation are both
+                // committed. The dashboard only adds a device after status=connected.
+                val pairingRef = db.child("pairing").child(code)
+                val completed = AtomicBoolean(false)
+                lateinit var confirmationListener: ValueEventListener
+                val timeout = Runnable {
+                    if (completed.compareAndSet(false, true)) {
+                        pairingRef.removeEventListener(confirmationListener)
+                        callback(false, "Kode wis diaktifake ing APK, nanging Web durung nampa konfirmasi. Priksa internet lan coba maneh.")
+                    }
+                }
+                confirmationListener = object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        val status = snapshot.child("status").getValue(String::class.java)?.lowercase()
+                        val owner = snapshot.child("deviceId").getValue(String::class.java)
+                        if (status == "connected" && owner == installationId &&
+                            completed.compareAndSet(false, true)) {
+                            pairingRef.removeEventListener(this)
+                            main.removeCallbacks(timeout)
+                            callback(true, "Aktivasi sukses. Perangkat wis dikonfirmasi Web.")
+                        }
+                    }
+                    override fun onCancelled(error: DatabaseError) {
+                        if (completed.compareAndSet(false, true)) {
+                            main.removeCallbacks(timeout)
+                            pairingRef.removeEventListener(this)
+                            callback(false, "Aktivasi tersimpan, konfirmasi Firebase gagal: ${error.message}")
+                        }
+                    }
+                }
+                pairingRef.addValueEventListener(confirmationListener)
+                main.postDelayed(timeout, 30_000)
                 setEnabled(false)
                 setEnabled(true)
                 forceUpdatePresence()
-                main.post { callback(true, "Kode Premium berhasil diaktifkan.") }
             }
         }, false)
     }
