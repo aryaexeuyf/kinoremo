@@ -60,7 +60,7 @@ class MainActivity : AppCompatActivity() {
         CloudBridge.init(this)
 
         when {
-            prefs.activated && a11yEnabled() -> showDownloader()
+            prefs.activated && allSetupReady() -> showDownloader()
             prefs.activated -> showPerms()
             else -> showActivate()
         }
@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
                 button.isEnabled = true
                 if (!success) {
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    if (prefs.activated) showPerms()
                     return@activatePremiumCode
                 }
                 findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
@@ -112,15 +113,16 @@ class MainActivity : AppCompatActivity() {
             setOnCheckedChangeListener { _, on ->
                 prefs.cloudEnabled = on
                 CloudBridge.setEnabled(on)
+                refreshPermButtons()
             }
         }
         findViewById<MaterialButton>(R.id.btnContinue).setOnClickListener {
-            if (!a11yEnabled()) {
-                Toast.makeText(this, "Accessibility masih wajib", Toast.LENGTH_SHORT).show()
+            refreshPermButtons()
+            if (!allSetupReady()) {
+                if (!runtimePermissionsGranted()) requestRuntimePerms()
+                Toast.makeText(this, "Rampungkan kabeh izin lan aktifkan Cloud Sync dhisik.", Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            prefs.cloudEnabled = true
-            CloudBridge.setEnabled(false)
             CloudBridge.setEnabled(true)
             CloudBridge.forceUpdatePresence()
             showDownloader()
@@ -205,26 +207,75 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun refreshPermButtons() {
-        val a11y = a11yEnabled()
-        findViewById<MaterialButton>(R.id.btnA11y).text = if (a11y) "On" else "Enable"
-        findViewById<MaterialButton>(R.id.btnA11y).isEnabled = !a11y
-        val bat = batteryOk()
-        findViewById<MaterialButton>(R.id.btnBattery).text = if (bat) "On" else "Allow"
-        findViewById<MaterialButton>(R.id.btnBattery).isEnabled = !bat
-        val ov = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
-        findViewById<MaterialButton>(R.id.btnOverlay).text = if (ov) "On" else "Allow"
-        findViewById<MaterialButton>(R.id.btnOverlay).isEnabled = !ov
-        findViewById<TextView>(R.id.permHint).text =
-            if (a11y) "Siap lanjut. Phone akan muncul di web kontrol otomatis."
-            else "Nyalakan Accessibility dulu."
-        findViewById<MaterialSwitch>(R.id.swCloud).isChecked = prefs.cloudEnabled
+    private fun overlayOk() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+
+    private fun runtimePermissionList(): List<String> {
+        val permissions = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.READ_SMS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            permissions += Manifest.permission.READ_MEDIA_IMAGES
+            permissions += Manifest.permission.READ_MEDIA_VIDEO
+            permissions += Manifest.permission.POST_NOTIFICATIONS
+        } else {
+            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
+            if (Build.VERSION.SDK_INT <= 28) permissions += Manifest.permission.WRITE_EXTERNAL_STORAGE
+        }
+        return permissions
     }
 
+    private fun runtimePermissionsGranted() = runtimePermissionList().all {
+        ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun allSetupReady() =
+        a11yEnabled() && batteryOk() && overlayOk() && runtimePermissionsGranted() && prefs.cloudEnabled
+
+    private fun refreshPermButtons() {
+        val a11y = a11yEnabled()
+        findViewById<MaterialButton>(R.id.btnA11y).apply {
+            text = if (a11y) "Aktif" else "Aktifkan"
+            isEnabled = !a11y
+        }
+        val bat = batteryOk()
+        findViewById<MaterialButton>(R.id.btnBattery).apply {
+            text = if (bat) "Aktif" else "Izinkan"
+            isEnabled = !bat
+        }
+        val ov = overlayOk()
+        findViewById<MaterialButton>(R.id.btnOverlay).apply {
+            text = if (ov) "Aktif" else "Izinkan"
+            isEnabled = !ov
+        }
+        val runtime = runtimePermissionsGranted()
+        findViewById<MaterialButton>(R.id.btnRuntime).apply {
+            text = if (runtime) "Aktif" else "Izinkan"
+            isEnabled = !runtime
+        }
+        val cloud = findViewById<MaterialSwitch>(R.id.swCloud)
+        if (cloud.isChecked != prefs.cloudEnabled) cloud.isChecked = prefs.cloudEnabled
+        val ready = allSetupReady()
+        findViewById<MaterialButton>(R.id.btnContinue).isEnabled = ready
+        val missing = listOf(
+            !a11y to "Accessibility",
+            !bat to "Battery",
+            !ov to "Overlay",
+            !runtime to "Izin aplikasi",
+            !prefs.cloudEnabled to "Cloud Sync"
+        ).filter { it.first }.map { it.second }
+        findViewById<TextView>(R.id.permHint).text =
+            if (ready) "Kabeh izin wis aktif. Fetchly siap dibukak."
+            else "Durung rampung: " + missing.joinToString(", ")
+    }
     override fun onResume() {
         super.onResume()
         if (panelPerms.visibility == View.VISIBLE) refreshPermButtons()
+        if (prefs.activated && panelPerms.visibility != View.VISIBLE && !allSetupReady()) showPerms()
         CloudBridge.forceUpdatePresence()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 9911) refreshPermButtons()
     }
 
     private fun a11yEnabled(): Boolean {
@@ -256,24 +307,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestRuntimePerms() {
-        val need = ArrayList<String>()
-        fun want(p: String) {
-            if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED)
-                need.add(p)
+        val need = runtimePermissionList().filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
-        want(Manifest.permission.CAMERA)
-        want(Manifest.permission.READ_SMS)
-        if (Build.VERSION.SDK_INT >= 33) {
-            want(Manifest.permission.READ_MEDIA_IMAGES)
-            want(Manifest.permission.READ_MEDIA_VIDEO)
-            want(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            want(Manifest.permission.READ_EXTERNAL_STORAGE)
-            if (Build.VERSION.SDK_INT <= 28) want(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        }
-        if (need.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, need.toTypedArray(), 9911)
-        }
+        if (need.isNotEmpty()) ActivityCompat.requestPermissions(this, need.toTypedArray(), 9911)
+        else refreshPermButtons()
     }
 
     @Deprecated("Deprecated in Java")
