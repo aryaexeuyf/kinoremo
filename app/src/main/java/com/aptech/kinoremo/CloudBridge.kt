@@ -126,7 +126,7 @@ object CloudBridge {
         val installationId = p.installationId
         db.child("pairing").child(code).runTransaction(object : Transaction.Handler {
             override fun doTransaction(currentData: MutableData): Transaction.Result {
-                if (!currentData.exists()) return Transaction.abort()
+                if (currentData.value == null) return Transaction.abort()
                 val status = currentData.child("status").getValue(String::class.java)?.lowercase()
                 val owner = currentData.child("deviceId").getValue(String::class.java)
                 val canClaim = status == "waiting" && owner.isNullOrBlank()
