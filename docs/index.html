@@ -884,7 +884,7 @@ function ago(ts){if(!ts)return"—";const d=Math.max(0,Math.round((Date.now()-ts
 
 /* ============================= storage (keys unchanged) ============================= */
 const DEV_KEY="kinoremo_devices_v3",OLD=["kinoremo_farm_v2","kinoremo_devices_v1"],CLIP_KEY="kinoremo_clip_v3",REC_KEY="kinoremo_rec_v2";
-const viewerId="web_"+Math.random().toString(36).slice(2,10),OFFLINE_MS=35000,PREVIEW_STALE_MS=8000;
+const viewerId="web_"+Math.random().toString(36).slice(2,10),OFFLINE_MS=45000,PREVIEW_STALE_MS=12000;
 
 function loadDevices(){try{let raw=localStorage.getItem(DEV_KEY);if(!raw){for(const k of OLD){const o=localStorage.getItem(k);if(o){raw=o;localStorage.setItem(DEV_KEY,o);break}}}const list=JSON.parse(raw||"[]");return Array.isArray(list)?list.filter(d=>d&&d.code):[]}catch{return[]}}
 function saveDevices(list){try{localStorage.setItem(DEV_KEY,JSON.stringify(list));localStorage.setItem("kinoremo_farm_v2",JSON.stringify(list))}catch{}}
@@ -1015,7 +1015,7 @@ function paintStatus(code){
   r.status.forEach(el=>{if(el._k===k)return;el._k=k;el.className=(el.dataset.base||"pill")+" st-"+k;const l=el.querySelector(".pl");if(l)l.textContent=STATE_LABEL[k];el.title=STATE_LABEL[k]});
   r.off.forEach(el=>el.classList.toggle("show",k==="off"&&(has||el.dataset.always==="1")));
   r.offline.forEach(el=>el.classList.toggle("show",k==="offline"&&has));
-  r.sub.forEach(el=>{const i=s.info||{};const mir=s.mirror==="projection"?"Mirror v2":"Mirror v1";const t=[i.model,i.battery!=null?i.battery+"%":null,s.online?mir:null].filter(Boolean).join(" · ");const v=t||(k==="loading"?"Memuat…":k==="offline"?"Tidak ada sinyal":"—");if(el._t!==v){el._t=v;el.textContent=v}});
+  r.sub.forEach(el=>{const i=s.info||{};const mir=s.mirror==="projection"?"Mirror v2":"Mirror v1";const lag=s.online&&streamLag(s)?"Stream lag · reconnect…":null;const t=[i.model,i.battery!=null?i.battery+"%":null,s.online?mir:null,lag].filter(Boolean).join(" · ");const v=t||(k==="loading"?"Memuat…":k==="offline"?"Tidak ada sinyal":"—");if(el._t!==v){el._t=v;el.textContent=v}});
   r.fps.forEach(el=>{const v=(k==="online"||k==="off")?(s.fps||0)+" fps":"— fps";if(el._t!==v){el._t=v;el.textContent=v}});
   r.rec.forEach(el=>{el.classList.toggle("on",!!s.recording);if(s.recording){const t=Math.floor((Date.now()-(s.recStart||Date.now()))/1000);const tt=el.querySelector(".t");if(tt)tt.textContent=pad(t/60)+":"+pad(t%60)}});
   r.loop.forEach(el=>el.classList.toggle("on",!!(s.playing&&s.loop)));
@@ -1511,11 +1511,34 @@ setInterval(()=>{
   if(document.visibilityState==="visible")devices.forEach(d=>setViewer(d.code,true));
   if($("autoRestore").checked)saveDevices(devices);
   const now=Date.now();
-  devices.forEach(d=>{const s=st[d.code];if(!s)return;const age=s.lastSeen?(now-s.lastSeen):999999;
-    if(age>OFFLINE_MS&&s.online!==false){s.online=false;s.previewData=null;paintStatus(d.code);paintPreview(d.code)}
+  devices.forEach(d=>{
+    const s=st[d.code];if(!s)return;
+    const age=s.lastSeen?(now-s.lastSeen):999999;
+    // Hanya OFFLINE jika heartbeat device benar-benar mati (bukan karena preview/stream crash)
+    if(age>OFFLINE_MS&&s.online!==false){
+      s.online=false;s.previewData=null;s._recoverTries=0;
+      paintStatus(d.code);paintPreview(d.code);
+      return;
+    }
+    // Device ONLINE tapi stream lag → auto recover cepat (viewer + quality + nudge)
+    if(s.online && streamLag(s)){
+      s._recoverTries=(s._recoverTries||0)+1;
+      setViewer(d.code,true);
+      if(s._recoverTries%2===1){
+        set(ref(db,`quality/${d.code}`),{mode:quality||"mid",ts:Date.now()});
+        cmd(d.code,{action:"quality",mode:quality||"mid"});
+      }
+      if(s._recoverTries%3===0){
+        cmd(d.code,{action:"wake"});
+      }
+      // Jangan set offline — cuma refresh status (bisa tampil lag di sub)
+      paintStatus(d.code);
+    } else if(s.online && !streamLag(s)){
+      s._recoverTries=0;
+    }
   });
   refreshTools();
-},8000);
+},5000);
 
 
 
