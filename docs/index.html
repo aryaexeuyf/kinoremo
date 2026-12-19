@@ -1072,6 +1072,21 @@ function paintPreview(code){
 
 /* Discover only Premium keys that have completed the Firebase pairing handshake. */
 function syncPairingDiscovery(){
+  /* Keep legacy six-digit device IDs discoverable while their Firebase presence is fresh. */
+  Object.entries(liveCloudDevices).forEach(([code,device])=>{
+    if(!/^\d{6}$/.test(code))return;
+    const seen=Number(device?.info?.lastSeen||device?.ts||0);
+    if(!seen||Date.now()-seen>OFFLINE_MS)return;
+    if(!devices.some(d=>d.code===code)){
+      devices.push({code,addedAt:Date.now(),auto:true});
+      saveDevices(devices);
+      try{ensureSubscribed(code);buildHomeCard(code)}catch(e){console.error("legacy auto add",e)}
+      updateDevCount();paintLeadAll();
+      toast("Phone "+code+" online","ok");
+    }else{
+      try{ensureSubscribed(code)}catch(e){}
+    }
+  });
   Object.entries(pairingRecords).forEach(([code,pair])=>{
     if(!/^F\d{6}$/.test(code)||pair?.status!=="connected"||!liveCloudDevices[code])return;
     const previous=pairingSeen[code];
