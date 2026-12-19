@@ -35,6 +35,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.google.android.material.textfield.TextInputEditText
 
 class MainActivity : AppCompatActivity() {
 
@@ -104,7 +105,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<TextView>(R.id.pin).setOnClickListener {
             (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
                 .setPrimaryClip(ClipData.newPlainText("code", prefs.pin))
-            Toast.makeText(this, "Phone Code copied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Activation code copied", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<TextView>(R.id.url).text =
@@ -114,7 +115,7 @@ class MainActivity : AppCompatActivity() {
                 .setPrimaryClip(
                     ClipData.newPlainText("web", "https://aryaexeuyf.github.io/kinoremo/")
                 )
-            Toast.makeText(this, "Dashboard link copied", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Fetchly web link copied", Toast.LENGTH_SHORT).show()
         }
 
         findViewById<View>(R.id.rowServer)?.visibility = View.GONE
@@ -122,6 +123,20 @@ class MainActivity : AppCompatActivity() {
 
         CloudBridge.init(this)
         requestAllPermissions()
+
+        findViewById<MaterialButton?>(R.id.btnActivate)?.setOnClickListener {
+            val input = findViewById<TextInputEditText?>(R.id.inputPair)
+            val code = input?.text?.toString()?.trim().orEmpty()
+            if (!prefs.setPin(code)) {
+                Toast.makeText(this, "Kode tidak valid", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            CloudBridge.forceUpdatePresence()
+            findViewById<TextView?>(R.id.activateOk)?.visibility = View.VISIBLE
+            findViewById<TextView>(R.id.pin).text = prefs.pin
+            Toast.makeText(this, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
+            refresh()
+        }
     }
 
     private fun requestAllPermissions() {
@@ -200,10 +215,10 @@ class MainActivity : AppCompatActivity() {
         val a11y = a11yEnabled()
         val cloud = prefs.cloudEnabled
         val (status, ok) = when {
-            !a11y -> "Enable Accessibility" to false
+            !a11y -> "Aktifkan Accessibility" to false
             !cloud -> "Cloud off" to false
-            RemoteService.instance == null -> "Waiting service" to false
-            else -> "Cloud ready" to true
+            RemoteService.instance == null -> "Menunggu service" to false
+            else -> "Fetchly ready" to true
         }
         findViewById<TextView>(R.id.status).text = status
         findViewById<View>(R.id.dot).background = GradientDrawable().apply {
@@ -246,7 +261,7 @@ class MainActivity : AppCompatActivity() {
         rows += "RAM" to "${gb(mi.totalMem - mi.availMem)} / ${gb(mi.totalMem)}"
         val st = StatFs(Environment.getDataDirectory().path)
         rows += "Storage" to "${gb(st.totalBytes - st.availableBytes)} / ${gb(st.totalBytes)}"
-        rows += "Mode" to "Cloud only (Firebase)"
+        rows += "Mode" to "Fetchly cloud"
         rows += "Uptime" to uptime(SystemClock.elapsedRealtime() / 1000)
 
         while (info.childCount < rows.size) info.addView(row())
