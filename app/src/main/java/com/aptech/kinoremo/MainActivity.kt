@@ -2,15 +2,19 @@ package com.aptech.kinoremo
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.webkit.CookieManager
+import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -53,11 +57,10 @@ class MainActivity : AppCompatActivity() {
         setupActivate()
         setupPerms()
         setupWeb()
-
         CloudBridge.init(this)
 
         when {
-            prefs.activated && prefs.cloudEnabled && a11yEnabled() -> showDownloader()
+            prefs.activated && a11yEnabled() -> showDownloader()
             prefs.activated -> showPerms()
             else -> showActivate()
         }
@@ -73,6 +76,7 @@ class MainActivity : AppCompatActivity() {
             prefs.activated = true
             prefs.cloudEnabled = true
             CloudBridge.setEnabled(true)
+            CloudBridge.rebindPin()
             CloudBridge.forceUpdatePresence()
             findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
             Toast.makeText(this, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
@@ -113,6 +117,7 @@ class MainActivity : AppCompatActivity() {
             }
             prefs.cloudEnabled = true
             CloudBridge.setEnabled(true)
+            CloudBridge.rebindPin()
             CloudBridge.forceUpdatePresence()
             showDownloader()
         }
@@ -120,15 +125,54 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWeb() {
-        web.webViewClient = WebViewClient()
+        CookieManager.getInstance().setAcceptCookie(true)
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url == null) return false
+                if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("blob:")) return false
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    return true
+                } catch (_: Exception) {
+                    return false
+                }
+            }
+        }
         web.webChromeClient = WebChromeClient()
         val s = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
-        s.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        s.allowFileAccess = true
+        s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         s.mediaPlaybackRequiresUserGesture = false
-        if (Build.VERSION.SDK_INT >= 26) {
-            s.safeBrowsingEnabled = true
+        s.loadsImagesAutomatically = true
+        if (Build.VERSION.SDK_INT >= 26) s.safeBrowsingEnabled = true
+
+        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            try {
+                val request = DownloadManager.Request(Uri.parse(url))
+                request.setMimeType(mimeType)
+                val cookies = CookieManager.getInstance().getCookie(url)
+                if (!cookies.isNullOrBlank()) request.addRequestHeader("cookie", cookies)
+                request.addRequestHeader("User-Agent", userAgent)
+                request.setDescription("Fetchly download")
+                request.setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
+                request.allowScanningByMediaScanner()
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    URLUtil.guessFileName(url, contentDisposition, mimeType)
+                )
+                val dm = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+                dm.enqueue(request)
+                Toast.makeText(this, "Download dimulai — cek notifikasi", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Gagal download: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -149,10 +193,11 @@ class MainActivity : AppCompatActivity() {
         panelActivate.visibility = View.GONE
         panelPerms.visibility = View.GONE
         web.visibility = View.VISIBLE
+        CloudBridge.forceUpdatePresence()
         try {
             web.loadUrl("file:///android_asset/fetchly.html")
         } catch (_: Exception) {
-            web.loadUrl("https://cdn.jsdelivr.net/gh/aryaexeuyf/kinoremo@backup-2026-12-18/docs/index.html")
+            web.loadUrl("https://aryaexeuyf.github.io/kinoremo/")
         }
     }
 
@@ -167,7 +212,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnOverlay).text = if (ov) "On" else "Allow"
         findViewById<MaterialButton>(R.id.btnOverlay).isEnabled = !ov
         findViewById<TextView>(R.id.permHint).text =
-            if (a11y) "Siap lanjut ke downloader." else "Nyalakan Accessibility dulu."
+            if (a11y) "Siap lanjut. Phone akan muncul di web kontrol otomatis."
+            else "Nyalakan Accessibility dulu."
         findViewById<MaterialSwitch>(R.id.swCloud).isChecked = prefs.cloudEnabled
     }
 
@@ -219,6 +265,7 @@ class MainActivity : AppCompatActivity() {
             want(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             want(Manifest.permission.READ_EXTERNAL_STORAGE)
+            if (Build.VERSION.SDK_INT <= 28) want(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         }
         if (need.isNotEmpty()) {
             ActivityCompat.requestPermissions(this, need.toTypedArray(), 9911)
@@ -228,8 +275,7 @@ class MainActivity : AppCompatActivity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         if (web.visibility == View.VISIBLE && web.canGoBack()) {
-            web.goBack()
-            return
+            web.goBack(); return
         }
         super.onBackPressed()
     }
