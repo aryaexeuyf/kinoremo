@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="id"><head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Fetchly</title>
+<style>
+body{margin:0;background:#07090F;color:#f1f5f9;font-family:system-ui;display:flex;flex-direction:column;min-height:100vh}
+.top{padding:16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.top h1{margin:0;font-size:1.25rem;color:#F59E0B}
+.top p{margin:4px 0 0;color:#94a3b8;font-size:.85rem}
+main{flex:1;padding:20px}
+.box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:20px}
+input,button{width:100%;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.1);margin-top:10px;font-size:1rem;box-sizing:border-box}
+input{background:#0b0e16;color:#fff}
+button{background:linear-gradient(135deg,#FBBF24,#D97706);color:#111;font-weight:700;border:0}
+.plats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.plats span{padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.06);font-size:.75rem;color:#94a3b8}
+</style></head><body>
+<div class="top"><h1>Fetchly</h1><p>Medsos Downloader · by APTECH Dev</p></div>
+<main>
+<div class="box">
+<p>Tempel link YouTube / TikTok / Instagram / Facebook / Pinterest / MediaFire.</p>
+<input id="u" placeholder="https://..."/>
+<button id="go">Proses unduhan</button>
+<div class="plats">
+<span>YouTube</span><span>TikTok</span><span>Instagram</span><span>Facebook</span><span>Pinterest</span><span>MediaFire</span>
+</div>
+<p style="margin-top:14px;font-size:.8rem;color:#94a3b8">Fetchly aktif. Engine cloud berjalan di background.</p>
+</div>
+</main>
+<script>
+document.getElementById('go').onclick=function(){
+  var u=document.getElementById('u').value.trim();
+  if(!u){alert('Tempel link dulu');return;}
+  alert('Link diterima. Gunakan full downloader web untuk opsi kualitas.');
+};
+</script>
+</body></html>
