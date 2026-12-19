@@ -907,6 +907,7 @@ async function genPremCode(){
     }
     if(!committed)throw new Error("Tidak bisa membuat kode unik");
     const inp=$("codeIn");if(inp)inp.value=c;
+    syncPairingDiscovery();
     try{await navigator.clipboard.writeText(c)}catch(e){}
     toast("Kode premium: "+c+" — tempel di app Fetchly","ok");
     return c;
