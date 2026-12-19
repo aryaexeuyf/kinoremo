@@ -198,6 +198,9 @@ h2,h3,h4{font-weight:inherit}
 .dcard .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
 img.stale{filter:grayscale(.55) brightness(.5)}
 .dcard .meta{display:flex;align-items:center;justify-content:space-between;gap:var(--s-2);padding:10px 12px 11px;border-top:1px solid var(--border)}
+.dcard-tools{width:30px;height:30px;flex:none;display:grid;place-items:center;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text-2);cursor:pointer;z-index:2}
+.dcard-tools:active{background:var(--surface-3);color:var(--text);transform:scale(.94)}
+.dcard.sel-mode .dcard-tools{display:none}
 .meta-l{min-width:0;display:flex;flex-direction:column;gap:1px}
 .code-label{font-family:var(--mono);font-size:12.5px;font-weight:600;letter-spacing:.02em}
 .dcard .sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1210,7 +1213,7 @@ function buildHomeCard(code){
       <span class="lead-badge">${ic("lock","i-xs")}Lead</span>
       <span class="select-dot">${ic("check","i-xs")}</span>
     </div>
-    <div class="meta"><div class="meta-l"><span class="code-label">${esc(code)}</span><span class="sub">—</span></div><span class="pill" data-base="pill"><i class="dot"></i><span class="pl"></span></span></div>`;
+    <div class="meta"><div class="meta-l"><span class="code-label">${esc(code)}</span><span class="sub">—</span></div><span class="pill" data-base="pill"><i class="dot"></i><span class="pl"></span></span><button class="dcard-tools" type="button" data-card-tools aria-label="Tools ${esc(code)}" title="Tools">${ic("wrench","i-sm")}</button></div>`;
   homeGrid.appendChild(card);
   cardEls[code]=card;card._lead=card.querySelector(".lead-badge");
   card._detach=attach(code,{img:card.querySelector("img"),ph:card.querySelector(".ph"),status:card.querySelector(".pill"),sub:card.querySelector(".sub"),off:card.querySelector(".ov.off"),offline:card.querySelector(".ov.offline")});
@@ -1218,8 +1221,8 @@ function buildHomeCard(code){
   card.classList.toggle("sel-mode",selectMode);
   card._lead.classList.toggle("show",code===lockedCode);
   const activate=()=>{if(selectMode){toggleSelect(code);return}openFocus(code)};
-  card.addEventListener("click",activate);
-  card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}});
+  card.addEventListener("click",e=>{const tools=e.target.closest("[data-card-tools]");if(tools){e.preventDefault();e.stopPropagation();if(!selectMode)openTools(code);return}activate()});
+  card.addEventListener("keydown",e=>{if(e.target.closest("[data-card-tools]"))return;if(e.key==="Enter"||e.key===" "){e.preventDefault();activate()}});
 }
 function removeHomeCard(code){
   const card=cardEls[code];if(!card)return;
