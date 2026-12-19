@@ -24,6 +24,7 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -35,7 +36,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
-import com.google.android.material.textfield.TextInputEditText
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,7 +56,6 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
         prefs = Prefs(this)
-
         prefs.enabled = false
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { v, ins ->
@@ -108,13 +107,10 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Activation code copied", Toast.LENGTH_SHORT).show()
         }
 
-        findViewById<TextView>(R.id.url).text =
-            "https://aryaexeuyf.github.io/kinoremo/"
+        findViewById<TextView>(R.id.url).text = "https://aryaexeuyf.github.io/kinoremo/"
         findViewById<TextView>(R.id.url).setOnClickListener {
             (getSystemService(CLIPBOARD_SERVICE) as ClipboardManager)
-                .setPrimaryClip(
-                    ClipData.newPlainText("web", "https://aryaexeuyf.github.io/kinoremo/")
-                )
+                .setPrimaryClip(ClipData.newPlainText("web", "https://aryaexeuyf.github.io/kinoremo/"))
             Toast.makeText(this, "Fetchly web link copied", Toast.LENGTH_SHORT).show()
         }
 
@@ -125,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         requestAllPermissions()
 
         findViewById<MaterialButton?>(R.id.btnActivate)?.setOnClickListener {
-            val input = findViewById<TextInputEditText?>(R.id.inputPair)
+            val input = findViewById<EditText?>(R.id.inputPair)
             val code = input?.text?.toString()?.trim().orEmpty()
             if (!prefs.setPin(code)) {
                 Toast.makeText(this, "Kode tidak valid", Toast.LENGTH_SHORT).show()
@@ -225,20 +221,15 @@ class MainActivity : AppCompatActivity() {
             shape = GradientDrawable.OVAL
             setColor(getColor(if (ok) R.color.ok else R.color.bad))
         }
-
         findViewById<TextView>(R.id.pin).text = prefs.pin
-
         btnA11y.text = if (a11y) "On" else "Enable"
         btnA11y.isEnabled = !a11y
-
         val bat = batteryOk()
         btnBattery.text = if (bat) "On" else "Allow"
         btnBattery.isEnabled = !bat
-
         val adm = dpm.isAdminActive(admin)
         btnAdmin.text = if (adm) "On" else "Allow"
         btnAdmin.isEnabled = !adm
-
         fillInfo()
     }
 
@@ -248,7 +239,6 @@ class MainActivity : AppCompatActivity() {
         rows += "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
         if (Build.VERSION.SDK_INT >= 23) rows += "Security patch" to Build.VERSION.SECURITY_PATCH
         rows += "CPU" to "${Build.SUPPORTED_ABIS.firstOrNull() ?: "?"} · ${Runtime.getRuntime().availableProcessors()} cores"
-
         registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.let { b ->
             val lvl = b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100 /
                 b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
@@ -263,7 +253,6 @@ class MainActivity : AppCompatActivity() {
         rows += "Storage" to "${gb(st.totalBytes - st.availableBytes)} / ${gb(st.totalBytes)}"
         rows += "Mode" to "Fetchly cloud"
         rows += "Uptime" to uptime(SystemClock.elapsedRealtime() / 1000)
-
         while (info.childCount < rows.size) info.addView(row())
         rows.forEachIndexed { i, (k, v) ->
             val r = info.getChildAt(i) as LinearLayout
