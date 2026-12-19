@@ -108,6 +108,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<MaterialButton>(R.id.btnRuntime).setOnClickListener { requestRuntimePerms() }
+        findViewById<MaterialButton>(R.id.btnRuntime).setOnClickListener { requestRuntimePerms() }
         findViewById<MaterialSwitch>(R.id.swCloud).apply {
             isChecked = prefs.cloudEnabled
             setOnCheckedChangeListener { _, on ->
