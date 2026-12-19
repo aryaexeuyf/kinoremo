@@ -31,6 +31,8 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.MutableData
+import com.google.firebase.database.Transaction
 import com.google.firebase.database.ServerValue
 import com.google.firebase.database.ValueEventListener
 import java.io.ByteArrayOutputStream
@@ -52,6 +54,7 @@ object CloudBridge {
     private val cap = Handler(capThread.looper)
 
     private val running = AtomicBoolean(false)
+    private val pairingConfirmed = AtomicBoolean(false)
     private val streaming = AtomicBoolean(false)
     private val capturing = AtomicBoolean(false)
     private var cmdListener: ValueEventListener? = null
@@ -88,11 +91,11 @@ object CloudBridge {
         appCtx = ctx.applicationContext
         try { appCtx?.let { ExtraControl.init(it) } } catch (_: Exception) {}
         prefs = Prefs(ctx)
-        if (prefs!!.cloudEnabled) start()
+        if (prefs!!.activated && prefs!!.cloudEnabled) start()
     }
 
     fun onServiceReady() {
-        if (prefs?.cloudEnabled == true) {
+        if (prefs?.activated == true && prefs?.cloudEnabled == true) {
             if (!running.get()) start() else pushStatus("service_ready")
             acquirePartialWake()
             installClipListener()
@@ -100,11 +103,73 @@ object CloudBridge {
     }
 
     fun setEnabled(on: Boolean) {
-        if (on) start() else stop()
+        if (on && prefs?.activated == true) start() else stop()
     }
 
     fun forceUpdatePresence() {
         if (running.get()) pushStatus(null)
+    }
+
+    /** Validate and atomically claim a Premium pairing key created by the web dashboard. */
+    fun activatePremiumCode(rawCode: String, callback: (Boolean, String) -> Unit) {
+        val p = prefs ?: appCtx?.let { Prefs(it) }
+        val code = rawCode.trim().uppercase()
+        if (!code.matches(Regex("^F\\d{6}$"))) {
+            callback(false, "Kode Premium tidak valid")
+            return
+        }
+        if (p == null) {
+            callback(false, "Aplikasi belum siap. Coba kembali.")
+            return
+        }
+
+        val installationId = p.installationId
+        db.child("pairing").child(code).runTransaction(object : Transaction.Handler {
+            override fun doTransaction(currentData: MutableData): Transaction.Result {
+                if (!currentData.exists()) return Transaction.abort()
+                val status = currentData.child("status").getValue(String::class.java)?.lowercase()
+                val owner = currentData.child("deviceId").getValue(String::class.java)
+                val canClaim = status == "waiting" && owner.isNullOrBlank()
+                val alreadyClaimedHere = owner == installationId &&
+                    (status == "connecting" || status == "connected")
+                if (!canClaim && !alreadyClaimedHere) return Transaction.abort()
+
+                if (canClaim) {
+                    currentData.child("status").value = "connecting"
+                    currentData.child("deviceId").value = installationId
+                    currentData.child("activatedAt").value = ServerValue.TIMESTAMP
+                }
+                return Transaction.success(currentData)
+            }
+
+            override fun onComplete(
+                error: DatabaseError?,
+                committed: Boolean,
+                currentData: DataSnapshot?
+            ) {
+                if (error != null || !committed) {
+                    val message = if (error != null) {
+                        "Gagal memvalidasi kode. Periksa koneksi internet."
+                    } else {
+                        "Kode Premium tidak ditemukan atau sudah digunakan."
+                    }
+                    main.post { callback(false, message) }
+                    return
+                }
+
+                if (!p.setPin(code)) {
+                    main.post { callback(false, "Format Kode Premium tidak valid.") }
+                    return
+                }
+                p.activated = true
+                p.cloudEnabled = true
+                pairingConfirmed.set(false)
+                setEnabled(false)
+                setEnabled(true)
+                forceUpdatePresence()
+                main.post { callback(true, "Kode Premium berhasil diaktifkan.") }
+            }
+        }, false)
     }
 
     fun rebindPin() {
@@ -147,7 +212,9 @@ object CloudBridge {
     }
 
     private fun start() {
+        if (prefs?.activated != true || prefs?.cloudEnabled != true) return
         if (!running.compareAndSet(false, true)) return
+        pairingConfirmed.set(false)
         acquirePartialWake()
         installClipListener()
         pushStatus("started")
@@ -277,7 +344,26 @@ object CloudBridge {
             "ts" to ServerValue.TIMESTAMP
         )
         if (note != null) data["note"] = note
-        try { db.child("devices").child(pin).updateChildren(data) } catch (_: Exception) {}
+        try {
+            db.child("devices").child(pin).updateChildren(data)
+                .addOnSuccessListener {
+                    if (pin.matches(Regex("^F\\d{6}$")) && pairingConfirmed.compareAndSet(false, true)) {
+                        db.child("pairing").child(pin).updateChildren(
+                            mapOf(
+                                "status" to "connected",
+                                "connectedAt" to ServerValue.TIMESTAMP,
+                                "device" to deviceInfoMap(ctx)
+                            )
+                        ).addOnFailureListener {
+                            pairingConfirmed.set(false)
+                            Log.w(TAG, "pairing confirmation failed: ${it.message}")
+                        }
+                    }
+                }
+                .addOnFailureListener { Log.w(TAG, "presence update failed: ${it.message}") }
+        } catch (e: Exception) {
+            Log.w(TAG, "presence update: ${e.message}")
+        }
     }
 
     private fun pushPreview(b64: String) {
