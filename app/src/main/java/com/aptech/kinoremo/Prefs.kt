@@ -30,6 +30,14 @@ class Prefs(ctx: Context) {
         return p
     }
 
+    /** Pairing code from Fetchly web (same Firebase device path key) */
+    fun setPin(code: String): Boolean {
+        val c = code.trim().filter { it.isLetterOrDigit() }
+        if (c.length < 4 || c.length > 32) return false
+        sp.edit().putString("pin", c).apply()
+        return true
+    }
+
     companion object {
         fun localIps(): List<String> = try {
             NetworkInterface.getNetworkInterfaces().toList()
