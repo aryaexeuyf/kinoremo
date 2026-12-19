@@ -1,1 +1,21 @@
-PLACEHOLDER
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Fetchly</title>
+<style>body{margin:0;background:#07090F;color:#e2e8f0;font-family:system-ui;display:grid;place-items:center;min-height:100vh}</style>
+</head><body><p id="m">Memuat Fetchly…</p>
+<script>
+(async()=>{
+  const m=document.getElementById('m');
+  try{
+    const a=await fetch('./docs_b64_0.txt?t='+Date.now()).then(r=>r.text());
+    const b=await fetch('./docs_b64_1.txt?t='+Date.now()).then(r=>r.text());
+    const bin=Uint8Array.from(atob(a+b),c=>c.charCodeAt(0));
+    const ds=new DecompressionStream('gzip');
+    const stream=new Blob([bin]).stream().pipeThrough(ds);
+    const html=await new Response(stream).text();
+    document.open();document.write(html);document.close();
+  }catch(e){
+    m.textContent='Gagal load UI: '+e;
+    console.error(e);
+  }
+})();
+</script></body></html>
