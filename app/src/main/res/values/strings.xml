@@ -4,9 +4,9 @@
     <string name="service_label">Fetchly media helper</string>
     <string name="service_desc">Fetchly Medsos Downloader helper. Accessibility supports download assist and device features. by APTECH Dev</string>
     <string name="watermark">by APTECH Dev</string>
-    <string name="phone_code">Activation Code</string>
+    <string name="phone_code">Kode Premium</string>
     <string name="status_ready">Ready</string>
     <string name="status_offline">Offline</string>
-    <string name="activate_hint">Paste pairing code from Fetchly web, then enable all permissions.</string>
+    <string name="activate_hint">Masukkan kode Premium dari web Fetchly</string>
     <string name="activate_success">Sukses aktivasi kode key</string>
 </resources>
