@@ -14,34 +14,45 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:padding="28dp">
-
-            <View android:layout_width="0dp" android:layout_height="48dp" />
+            android:gravity="center_horizontal"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="40dp"
+            android:paddingBottom="32dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.12"
-                android:text="FETCHLY"
+                android:text="K I N O R E M O"
                 android:textColor="@color/accent"
-                android:textSize="32sp"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.16" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:gravity="center"
+                android:text="Hubungkan perangkat"
+                android:textColor="@color/text"
+                android:textSize="27sp"
                 android:textStyle="bold" />
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Medsos Downloader · Premium"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="Masukkan kode Premium dari dashboard KinoRemo untuk menghubungkan HP ini."
                 android:textColor="@color/text2"
-                android:textSize="13sp" />
+                android:textSize="14sp" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="36dp"
+                android:layout_marginTop="30dp"
                 app:cardBackgroundColor="@color/bg2"
-                app:cardCornerRadius="20dp"
+                app:cardCornerRadius="24dp"
                 app:strokeColor="@color/accent"
                 app:strokeWidth="1dp">
                 <LinearLayout
@@ -52,45 +63,50 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Aktivasi Kode Premium"
+                        android:text="Aktivasi Premium"
                         android:textColor="@color/text"
-                        android:textSize="17sp"
+                        android:textSize="19sp"
                         android:textStyle="bold" />
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Kode ini = ID perangkat di web kontrol. Setelah aktivasi, phone otomatis masuk list web."
+                        android:text="Kode ini bakal dadi identitas perangkat ing Phone List."
                         android:textColor="@color/text2"
-                        android:textSize="12.5sp" />
+                        android:textSize="13sp" />
                     <EditText
                         android:id="@+id/inputPrem"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
+                        android:layout_height="58dp"
+                        android:layout_marginTop="20dp"
                         android:background="@color/bg3"
-                        android:hint="Tempel kode Premium"
+                        android:gravity="center"
+                        android:hint="F123456"
                         android:inputType="textCapCharacters"
                         android:maxLines="1"
-                        android:padding="16dp"
+                        android:padding="14dp"
                         android:textColor="@color/text"
                         android:textColorHint="@color/text2"
-                        android:textSize="16sp" />
+                        android:textSize="22sp"
+                        android:letterSpacing="0.12" />
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnActivate"
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
-                        android:layout_marginTop="14dp"
-                        android:text="Aktivasi dan Lanjutkan"
-                        android:textSize="15sp" />
+                        android:layout_marginTop="16dp"
+                        android:text="Aktivasi perangkat"
+                        android:textAllCaps="false"
+                        android:textSize="15sp"
+                        app:cornerRadius="16dp" />
                     <TextView
                         android:id="@+id/activateMsg"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:text="Sukses aktivasi kode key"
+                        android:text="✓ Aktivasi terkonfirmasi"
                         android:textColor="@color/ok"
                         android:textStyle="bold"
+                        android:gravity="center"
                         android:visibility="gone" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -98,7 +114,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
+                android:layout_marginTop="24dp"
                 android:gravity="center"
                 android:text="@string/watermark"
                 android:textColor="@color/text2"
@@ -116,76 +132,137 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="28dp"
+            android:paddingBottom="36dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="Setup Perizinan"
+                android:text="PENGATURAN AWAL"
+                android:textColor="@color/accent"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Siapkan perangkat"
                 android:textColor="@color/text"
-                android:textSize="22sp"
+                android:textSize="26sp"
                 android:textStyle="bold" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Aktifkan semua izin agar cloud dan downloader stabil. Accessibility wajib."
+                android:text="Rampungkan izin sing dibutuhake. Status bakal dipriksa maneh otomatis sakwise bali saka Pengaturan."
                 android:textColor="@color/text2"
                 android:textSize="13sp" />
 
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="20dp"
                 app:cardBackgroundColor="@color/bg2"
-                app:cardCornerRadius="18dp">
+                app:cardCornerRadius="20dp"
+                app:strokeColor="@color/border"
+                app:strokeWidth="1dp">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="8dp">
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:padding="12dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Accessibility (wajib)" android:textColor="@color/text" android:textSize="14sp" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/btnA11y" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Enable" />
+                    android:padding="16dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Izin perangkat"
+                        android:textColor="@color/text"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="Tiap langkah bakal berubah dadi Aktif yen Android wis ngonfirmasi."
+                        android:textColor="@color/text2"
+                        android:textSize="12sp" />
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Accessibility" android:textColor="@color/text" android:textSize="14sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Dibutuhkan kanggo kontrol perangkat jarak jauh." android:textColor="@color/text2" android:textSize="11sp"/>
+                        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnA11y" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="40dp" android:text="Aktifkan" android:textAllCaps="false" app:cornerRadius="12dp"/>
                     </LinearLayout>
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:padding="12dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Battery unrestricted" android:textColor="@color/text" android:textSize="14sp" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/btnBattery" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Allow" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Battery unrestricted" android:textColor="@color/text" android:textSize="14sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Njaga layanan tetep aktif ing latar mburi." android:textColor="@color/text2" android:textSize="11sp"/>
+                        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnBattery" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="40dp" android:text="Izinkan" android:textAllCaps="false" app:cornerRadius="12dp"/>
                     </LinearLayout>
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:padding="12dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Overlay permission" android:textColor="@color/text" android:textSize="14sp" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/btnOverlay" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Allow" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tampil di atas aplikasi" android:textColor="@color/text" android:textSize="14sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Izin overlay kanggo panel perangkat." android:textColor="@color/text2" android:textSize="11sp"/>
+                        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnOverlay" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="40dp" android:text="Izinkan" android:textAllCaps="false" app:cornerRadius="12dp"/>
                     </LinearLayout>
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:padding="12dp">
-                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Kamera / SMS / Media" android:textColor="@color/text" android:textSize="14sp" />
-                        <com.google.android.material.button.MaterialButton android:id="@+id/btnRuntime" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Allow" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/border"/>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingVertical="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kamera, SMS & media" android:textColor="@color/text" android:textSize="14sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Kanggo fungsi tambahan sing dipilih pangguna." android:textColor="@color/text2" android:textSize="11sp"/>
+                        </LinearLayout>
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnRuntime" style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content" android:layout_height="40dp" android:text="Izinkan" android:textAllCaps="false" app:cornerRadius="12dp"/>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/swCloud"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="Cloud sync (wajib agar muncul di web)"
-                android:textColor="@color/text" />
+                app:cardBackgroundColor="@color/bg2"
+                app:cardCornerRadius="16dp">
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/swCloud"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:padding="16dp"
+                    android:text="Cloud Sync (wajib kanggo Phone List)"
+                    android:textColor="@color/text" />
+            </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnContinue"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
-                android:layout_marginTop="22dp"
-                android:text="Masuk Downloader"
-                android:textSize="15sp" />
+                android:layout_marginTop="20dp"
+                android:enabled="false"
+                android:text="Masuk Fetchly"
+                android:textAllCaps="false"
+                android:textSize="15sp"
+                app:cornerRadius="16dp" />
             <TextView
                 android:id="@+id/permHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
                 android:textColor="@color/text2"
                 android:textSize="12sp" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:text="@string/watermark"
+                android:textColor="@color/text2"
+                android:textSize="11sp" />
         </LinearLayout>
     </ScrollView>
 
