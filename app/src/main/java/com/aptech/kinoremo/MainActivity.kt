@@ -67,21 +67,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupActivate() {
-        findViewById<MaterialButton>(R.id.btnActivate).setOnClickListener {
+        val button = findViewById<MaterialButton>(R.id.btnActivate)
+        button.setOnClickListener {
             val code = findViewById<EditText>(R.id.inputPrem).text?.toString()?.trim().orEmpty()
-            if (!prefs.setPin(code)) {
-                Toast.makeText(this, "Kode Premium tidak valid (min 4 karakter)", Toast.LENGTH_SHORT).show()
+            if (code.isBlank()) {
+                Toast.makeText(this, "Masukkan Kode Premium", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            prefs.activated = true
-            prefs.cloudEnabled = true
-            CloudBridge.setEnabled(false)
-            CloudBridge.setEnabled(true)
-            CloudBridge.forceUpdatePresence()
-            findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
-            Toast.makeText(this, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
-            requestRuntimePerms()
-            showPerms()
+            button.isEnabled = false
+            CloudBridge.activatePremiumCode(code) { success, message ->
+                button.isEnabled = true
+                if (!success) {
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    return@activatePremiumCode
+                }
+                findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
+                Toast.makeText(this, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
+                requestRuntimePerms()
+                showPerms()
+            }
         }
     }
 
