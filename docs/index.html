@@ -1321,7 +1321,7 @@ function closeFocus(){
 $("focusExit").onclick=closeFocus;
 $("focusCtrlBar").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
 $("focusRocker").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
-$("focusToolsBtn").onclick=(ev)=>{if(ev){ev.preventDefault();ev.stopPropagation()}if(currentFocusCode)openTools(currentFocusCode);else toast("Buka phone dulu","warn")};
+$("focusToolsBtn").onclick=()=>{if(currentFocusCode)openTools(currentFocusCode)};
 $("focusWake").onclick=()=>{if(currentFocusCode)cmd(currentFocusCode,{action:"wake"})};
 $("focusStop").onclick=()=>{if(currentFocusCode)stopPlay(currentFocusCode)};
 
@@ -1414,21 +1414,19 @@ function disarm(b){clearTimeout(b._t);if(b.classList.contains("armed")){b.classL
 function arm(b){document.querySelectorAll(".arm.armed").forEach(disarm);b.classList.add("armed");b._l=b.textContent;b.textContent="Tap lagi";b._t=setTimeout(()=>disarm(b),3000)}
 
 function openTools(code){
-  if(!code){toast("Pilih phone dulu","warn");return}
   toolsCode=code;
-  const tc=$("toolsCode"); if(tc) tc.textContent=code;
-  if(toolsDetach){try{toolsDetach()}catch(e){} toolsDetach=null}
+  $("toolsCode").textContent=code;
+  if(toolsDetach)toolsDetach();
   toolsDetach=attach(code,{status:$("toolsPill")});
   document.querySelectorAll(".arm.armed").forEach(disarm);
   paintStatus(code);
-  const pi=$("pasteInput"); if(pi) pi.value="";
-  try{renderToolsClips()}catch(e){}
-  const sw=$("leadSwitch"); if(sw) sw.setAttribute("aria-checked",String(lockedCode===code));
-  const ti=$("toolsInfo"); if(ti) ti._h="";
-  const tm=toolsModal||$("toolsModal");if(!tm){toast("Panel tools hilang","warn");return}openModal(tm);
-  const tm2=toolsModal||$("toolsModal");if(tm2){tm2.style.zIndex="130";tm2.style.display="flex";tm2.classList.add("open");tm2.setAttribute("aria-hidden","false");}
+  $("pasteInput").value="";
+  renderToolsClips();
+  const sw=$("leadSwitch");sw.setAttribute("aria-checked",String(lockedCode===code));
+  $("toolsInfo")._h="";
+  openModal(toolsModal);
   try{ensureExtraSub(code)}catch(e){}
-  try{refreshTools()}catch(e){}
+  refreshTools();
 }
 function refreshTools(){
   if(!toolsCode||!toolsModal.classList.contains("open"))return;
@@ -1527,7 +1525,7 @@ toolsModal.addEventListener("click",e=>{
 });
 $("sendPasteBtn").onclick=sendPaste;
 $("pasteInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();sendPaste()}});
-$("toolsClose").onclick=(ev)=>{if(ev){ev.preventDefault();ev.stopPropagation()}closeModal(toolsModal||$("toolsModal"))};
+$("toolsClose").onclick=()=>closeModal(toolsModal);
 
 /* ============================= DEVICE ADD / REMOVE ============================= */
 function addDevice(code){
