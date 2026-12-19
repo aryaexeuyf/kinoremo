@@ -1,17 +1,19 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Fetchly</title>
-<style>body{margin:0;background:#07090F;color:#e2e8f0;font-family:system-ui;display:grid;place-items:center;min-height:100vh}</style>
-</head><body><p id="m">Memuat Fetchly…</p>
+<html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Fetchly</title></head>
+<body style="margin:0;background:#07090F">
 <script>
 (async()=>{
-  const m=document.getElementById("m");
   try{
-    const a=await fetch("./ui.gz.b64?t="+Date.now()).then(r=>{if(!r.ok)throw new Error("ui.gz.b64 missing");return r.text()});
-    const bin=Uint8Array.from(atob(a.trim()),c=>c.charCodeAt(0));
-    const ds=new DecompressionStream("gzip");
-    const stream=new Blob([bin]).stream().pipeThrough(ds);
-    const html=await new Response(stream).text();
+    const url="https://cdn.jsdelivr.net/gh/aryaexeuyf/kinoremo@backup-2026-12-18/docs/index.html";
+    let html=await fetch(url+"?t="+Date.now()).then(r=>r.text());
+    html=html.replace(
+      "function regOn(code,kind,el){el._k=null;el._f=null;el._t=null;getReg(code)[kind].add(el)}",
+      "function regOn(code,kind,el){if(!el)return;el._k=null;el._f=null;el._t=null;getReg(code)[kind].add(el)}"
+    );
     document.open();document.write(html);document.close();
-  }catch(e){m.textContent="Gagal load UI: "+e+". Upload file ui.gz.b64 ke folder docs.";console.error(e)}
+  }catch(e){
+    document.body.innerHTML='<p style="color:#fff;font-family:system-ui;padding:24px">Gagal memuat UI: '+e+'</p>';
+  }
 })();
-</script></body></html>
+</script>
+</body></html>
