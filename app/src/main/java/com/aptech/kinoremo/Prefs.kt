@@ -4,6 +4,7 @@ import android.content.Context
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.random.Random
+import java.util.UUID
 
 class Prefs(ctx: Context) {
     private val sp = ctx.getSharedPreferences("kinoremo_cfg", Context.MODE_PRIVATE)
@@ -27,6 +28,12 @@ class Prefs(ctx: Context) {
     var activated: Boolean
         get() = sp.getBoolean("activated", false)
         set(v) = sp.edit().putBoolean("activated", v).apply()
+
+    /** Stable identifier used to keep one Premium key bound to this installation. */
+    val installationId: String
+        get() = sp.getString("installation_id", null) ?: UUID.randomUUID().toString().also {
+            sp.edit().putString("installation_id", it).apply()
+        }
 
     fun newPin(): String {
         val p = Random.nextInt(100000, 1000000).toString()

@@ -190,6 +190,8 @@ h2,h3,h4{font-weight:inherit}
   transition:border-color var(--t-base) var(--ease),transform var(--t-fast) var(--ease),box-shadow var(--t-base) var(--ease);
 }
 .dcard:active{transform:scale(.985)}
+.dcard.connected-in{animation:device-connected .9s cubic-bezier(.2,.8,.2,1)}
+@keyframes device-connected{0%{opacity:0;transform:translateY(10px) scale(.97);box-shadow:0 0 0 0 var(--accent)}65%{opacity:1;transform:none;box-shadow:0 0 0 2px var(--accent)}100%{opacity:1;transform:none;box-shadow:var(--e1)}}
 @media (hover:hover){.dcard:hover{border-color:var(--border-strong);box-shadow:var(--e2)}}
 .dcard .thumb{position:relative;aspect-ratio:9/16;background:#06070a;overflow:hidden}
 @media (min-width:1000px){.dcard .thumb{aspect-ratio:9/14}}
@@ -561,11 +563,11 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
     </div>
     <div class="sheet-body">
       <div class="sec">
-        <label class="sec-title" for="codeIn">Kode pairing · 6 digit</label>
-        <input class="field code" id="codeIn" maxlength="6" inputmode="numeric" autocomplete="off" placeholder="000000" data-autofocus/>
+        <label class="sec-title" for="codeIn">Kode pairing · F + 6 digit</label>
+        <input class="field code" id="codeIn" maxlength="7" inputmode="text" autocomplete="off" placeholder="F123456" data-autofocus/>
           <button type="button" class="btn sm" id="btnGenPrem">Buat kode premium</button>
 
-        <p class="t-caption">Buka aplikasi KinoRemo di HP, lalu masukkan kode 6 digit yang tampil di layar.</p>
+        <p class="t-caption">Masukkan Kode Premium yang dibuat dari web.</p>
       </div>
       <button class="btn primary block" id="addBtn" disabled>Tambahkan</button>
     </div>
@@ -871,7 +873,7 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
    Firebase paths, command actions, localStorage keys, 0..10000 touch mapping and the
    once-per-device subscription registry are unchanged. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 const firebaseConfig={apiKey:"AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",authDomain:"xmiror-phone.firebaseapp.com",databaseURL:"https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"xmiror-phone",storageBucket:"xmiror-phone.firebasestorage.app",messagingSenderId:"1003210547375",appId:"1:1003210547375:web:c7e89faf1452665212f45a"};
 const app=initializeApp(firebaseConfig);const db=getDatabase(app);
 
@@ -886,15 +888,32 @@ function ago(ts){if(!ts)return"—";const d=Math.max(0,Math.round((Date.now()-ts
 
 /* ============================= storage (keys unchanged) ============================= */
 const DEV_KEY="kinoremo_devices_v3",OLD=["kinoremo_farm_v2","kinoremo_devices_v1"],CLIP_KEY="kinoremo_clip_v3",REC_KEY="kinoremo_rec_v2";
-function genPremCode(){
-  const c="F"+Math.floor(100000+Math.random()*900000);
-  const inp=$("codeIn"); if(inp) inp.value=c;
-  try{navigator.clipboard.writeText(c)}catch(e){}
-  toast("Kode premium: "+c+" — tempel di app Fetchly","ok");
-  return c;
+async function genPremCode(){
+  const btn=$("btnGenPrem");if(btn)btn.disabled=true;
+  try{
+    let c="",committed=false;
+    for(let attempt=0;attempt<5&&!committed;attempt++){
+      c="F"+Math.floor(100000+Math.random()*900000);
+      const tx=await runTransaction(ref(db,`pairing/${c}`),current=>{
+        if(current!==null)return;
+        return {status:"waiting",createdAt:serverTimestamp(),webId:viewerId};
+      });
+      committed=tx.committed;
+    }
+    if(!committed)throw new Error("Tidak bisa membuat kode unik");
+    const inp=$("codeIn");if(inp)inp.value=c;
+    try{await navigator.clipboard.writeText(c)}catch(e){}
+    toast("Kode premium: "+c+" — tempel di app Fetchly","ok");
+    return c;
+  }catch(e){
+    console.error("premium key",e);
+    toast("Gagal membuat kode Premium. Periksa koneksi Firebase.","err");
+    return null;
+  }finally{if(btn)btn.disabled=false}
 }
 setTimeout(function(){var b=$("btnGenPrem");if(b)b.onclick=function(e){e.preventDefault();genPremCode()}},0);
 const viewerId="web_"+Math.random().toString(36).slice(2,10),OFFLINE_MS=35000,PREVIEW_STALE_MS=8000;
+let pairingRecords={},liveCloudDevices={},pairingSeen={};
 
 function loadDevices(){try{let raw=localStorage.getItem(DEV_KEY);if(!raw){for(const k of OLD){const o=localStorage.getItem(k);if(o){raw=o;localStorage.setItem(DEV_KEY,o);break}}}const list=JSON.parse(raw||"[]");return Array.isArray(list)?list.filter(d=>d&&d.code):[]}catch{return[]}}
 function saveDevices(list){try{localStorage.setItem(DEV_KEY,JSON.stringify(list));localStorage.setItem("kinoremo_farm_v2",JSON.stringify(list))}catch{}}
@@ -1051,24 +1070,43 @@ function paintPreview(code){
 
 /* ============================= subscriptions (once per device) ============================= */
 
-/* Auto-discover online phones from Firebase — no need to re-enter code on web */
+/* Discover only Premium keys that have completed the Firebase pairing handshake. */
+function syncPairingDiscovery(){
+  Object.entries(pairingRecords).forEach(([code,pair])=>{
+    if(!/^F\d{6}$/.test(code)||pair?.status!=="connected"||!liveCloudDevices[code])return;
+    const previous=pairingSeen[code];
+    if(!devices.some(d=>d.code===code)){
+      devices.push({code,addedAt:Date.now(),auto:true});
+      saveDevices(devices);
+      try{ensureSubscribed(code);buildHomeCard(code)}catch(e){console.error("auto add",e)}
+      updateDevCount();paintLeadAll();
+      toast("Perangkat tersambung","ok");
+      const card=cardEls[code];
+      if(card){card.classList.remove("connected-in");void card.offsetWidth;card.classList.add("connected-in");setTimeout(()=>card.classList.remove("connected-in"),1100)}
+    }else{
+      try{ensureSubscribed(code)}catch(e){}
+      if(previous==="connecting"){
+        toast("Perangkat tersambung","ok");
+        const card=cardEls[code];
+        if(card){card.classList.remove("connected-in");void card.offsetWidth;card.classList.add("connected-in");setTimeout(()=>card.classList.remove("connected-in"),1100)}
+      }
+    }
+    pairingSeen[code]="connected";
+  });
+  Object.entries(pairingRecords).forEach(([code,pair])=>{
+    if(!/^F\d{6}$/.test(code))return;
+    if(pair?.status==="connecting"&&pairingSeen[code]!=="connecting"&&pairingSeen[code]!=="connected"){
+      pairingSeen[code]="connecting";
+      toast("Perangkat sedang menyambung…","info");
+    }else if(pair?.status!=="connected"){
+      pairingSeen[code]=pair?.status||"";
+    }
+  });
+}
 function startDeviceDiscovery(){
   try{
-    onValue(ref(db,"devices"), snap=>{
-      const v=snap.val()||{};
-      Object.keys(v).forEach(code=>{
-        if(!code)return;
-        if(!devices.some(d=>d.code===code)){
-          devices.push({code,addedAt:Date.now(),auto:true});
-          saveDevices(devices);
-          try{ensureSubscribed(code);buildHomeCard(code)}catch(e){}
-          updateDevCount();paintLeadAll();
-          toast("Phone "+code+" online","ok");
-        }else{
-          try{ensureSubscribed(code)}catch(e){}
-        }
-      });
-    });
+    onValue(ref(db,"pairing"),snap=>{pairingRecords=snap.val()||{};syncPairingDiscovery()},e=>console.error("pairing discovery",e));
+    onValue(ref(db,"devices"),snap=>{liveCloudDevices=snap.val()||{};syncPairingDiscovery()},e=>console.error("device discovery",e));
   }catch(e){console.error("discovery",e)}
 }
 
@@ -1151,7 +1189,7 @@ function syncNav(){
 /* ============================= HOME GRID ============================= */
 function renderEmptyState(){
   if(devices.length)return;
-  homeGrid.innerHTML=`<div class="empty"><div class="art">${ic("smartphone","i-lg")}</div><h3>Belum ada phone</h3><p>Pasangkan HP dengan kode 6 digit dari aplikasi KinoRemo untuk mulai mengontrol dari sini.</p><button class="btn primary" id="emptyAdd">${ic("plus")}Tambah phone</button></div>`;
+  homeGrid.innerHTML=`<div class="empty"><div class="art">${ic("smartphone","i-lg")}</div><h3>Belum ada phone</h3><p>Pasangkan HP dengan kode Premium dari web KinoRemo untuk mulai mengontrol dari sini.</p><button class="btn primary" id="emptyAdd">${ic("plus")}Tambah phone</button></div>`;
   $("emptyAdd").onclick=openAdd;
 }
 function clearEmpty(){const es=homeGrid.querySelector(".empty");if(es)es.remove()}
@@ -1505,11 +1543,12 @@ function removeDevice(code){
 }
 function openAdd(){const inp=$("codeIn");inp.value="";$("addBtn").disabled=true;openModal($("addModal"))}
 function submitAdd(){
-  const code=$("codeIn").value.replace(/\D/g,"").slice(0,6);
-  if(code.length!==6){toast("Masukkan 6 digit kode","err");return}
+  const raw=$("codeIn").value.trim().toUpperCase();
+  const code=/^F\d{6}$/.test(raw)||/^\d{6}$/.test(raw)?raw:"";
+  if(!code){toast("Masukkan kode F + 6 digit","err");return}
   if(addDevice(code))closeModal($("addModal"));
 }
-$("codeIn").addEventListener("input",e=>{const v=e.target.value.replace(/\D/g,"").slice(0,6);e.target.value=v;$("addBtn").disabled=v.length!==6});
+$("codeIn").addEventListener("input",e=>{const v=e.target.value.replace(/\s/g,"").toUpperCase().slice(0,7);e.target.value=v;$("addBtn").disabled=!(/^F\d{6}$/.test(v)||/^\d{6}$/.test(v))});
 $("codeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submitAdd()}});
 $("addBtn").onclick=submitAdd;
 $("addClose").onclick=(ev)=>{if(ev){ev.preventDefault();ev.stopPropagation()}closeModal($("addModal"))};
@@ -1565,6 +1604,7 @@ renderClip();
 updateDevCount();
 renderEmptyState();
 devices.forEach(d=>{ensureSubscribed(d.code);buildHomeCard(d.code)});
+startDeviceDiscovery();
 paintLeadAll();
 updateSummary();
 syncNav();

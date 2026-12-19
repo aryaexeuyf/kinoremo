@@ -20,7 +20,7 @@ class BootReceiver : BroadcastReceiver() {
         Log.i("KinoRemo", "boot/replace — cloud standby until Accessibility binds")
         try {
             val prefs = Prefs(context)
-            if (prefs.cloudEnabled) {
+            if (prefs.activated && prefs.cloudEnabled) {
                 // Warm init; actual capture starts when service connects + web viewers appear
                 CloudBridge.init(context.applicationContext)
             }
