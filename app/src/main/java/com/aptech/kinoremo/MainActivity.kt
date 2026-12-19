@@ -75,8 +75,8 @@ class MainActivity : AppCompatActivity() {
             }
             prefs.activated = true
             prefs.cloudEnabled = true
+            CloudBridge.setEnabled(false)
             CloudBridge.setEnabled(true)
-            CloudBridge.rebindPin()
             CloudBridge.forceUpdatePresence()
             findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
             Toast.makeText(this, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
@@ -116,8 +116,8 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             prefs.cloudEnabled = true
+            CloudBridge.setEnabled(false)
             CloudBridge.setEnabled(true)
-            CloudBridge.rebindPin()
             CloudBridge.forceUpdatePresence()
             showDownloader()
         }
