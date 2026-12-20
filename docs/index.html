@@ -978,7 +978,50 @@ function shownRect(screen){
   return{left:sr.left,top:sr.top,w:sr.width,h:sr.height};
 }
 function mapTouch(screen,e){const b=shownRect(screen);if(b.w<1||b.h<1)return null;const x=Math.round(((e.clientX-b.left)/b.w)*10000);const y=Math.round(((e.clientY-b.top)/b.h)*10000);return[Math.max(0,Math.min(10000,x)),Math.max(0,Math.min(10000,y))]}
-function bindScreen(screen,code){let down=false,x0=0,y0=0,lastMove=0;screen.tabIndex=0;screen.addEventListener("pointerdown",e=>{focusedCode=code;screen.focus({preventScroll:true});if(st[code]?.playing)return;const p=mapTouch(screen,e);if(!p)return;down=true;try{screen.setPointerCapture(e.pointerId)}catch{}[x0,y0]=p;cmd(code,{action:"td",x:x0,y:y0})});screen.addEventListener("pointermove",e=>{if(!down||st[code]?.playing)return;const now=Date.now();if(now-lastMove<16)return;lastMove=now;const p=mapTouch(screen,e);if(!p)return;cmd(code,{action:"tm",x:p[0],y:p[1]})});const up=e=>{if(!down)return;down=false;const p=mapTouch(screen,e)||[x0,y0];cmd(code,{action:"tu",x:p[0],y:p[1]})};screen.addEventListener("pointerup",up);screen.addEventListener("pointercancel",up);screen.addEventListener("wheel",e=>{if(st[code]?.playing)return;e.preventDefault();const p=mapTouch(screen,e)||[5000,5000];const dy=Math.max(-2800,Math.min(2800,Math.round(e.deltaY*12)));const dx=Math.max(-2800,Math.min(2800,Math.round(e.deltaX*12)));if(Math.abs(dy)<40&&Math.abs(dx)<40)return;cmd(code,{action:"swipe",x:p[0],y:p[1],x2:p[0]-dx,y2:p[1]-dy,dur:150})},{passive:false})}
+function bindScreen(screen,code){
+  let down=false,x0=0,y0=0,lastMove=0,pid=null;
+  screen.tabIndex=0;
+  const endPress=(e)=>{
+    if(!down)return;
+    down=false;
+    const p=(e&&mapTouch(screen,e))||[x0,y0];
+    pid=null;
+    try{cmd(code,{action:"tu",x:p[0],y:p[1]})}catch(_){}
+  };
+  screen.addEventListener("pointerdown",e=>{
+    focusedCode=code;
+    try{screen.focus({preventScroll:true})}catch(_){}
+    if(st[code]?.playing)return;
+    if(e.button!=null&&e.button!==0)return;
+    const p=mapTouch(screen,e);if(!p)return;
+    down=true;pid=e.pointerId;[x0,y0]=p;
+    try{screen.setPointerCapture(e.pointerId)}catch(_){}
+    cmd(code,{action:"td",x:x0,y:y0});
+  });
+  screen.addEventListener("pointermove",e=>{
+    if(!down||st[code]?.playing)return;
+    if(pid!=null&&e.pointerId!==pid)return;
+    const now=Date.now();if(now-lastMove<12)return;lastMove=now;
+    const p=mapTouch(screen,e);if(!p)return;
+    x0=p[0];y0=p[1];
+    cmd(code,{action:"tm",x:p[0],y:p[1]});
+  });
+  screen.addEventListener("pointerup",endPress);
+  screen.addEventListener("pointercancel",endPress);
+  screen.addEventListener("lostpointercapture",endPress);
+  // Safety: if finger leaves window while still "down"
+  window.addEventListener("pointerup",e=>{if(down&&(pid==null||e.pointerId===pid))endPress(e)});
+  window.addEventListener("blur",()=>endPress(null));
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)endPress(null)});
+  screen.addEventListener("wheel",e=>{
+    if(st[code]?.playing)return;e.preventDefault();
+    const p=mapTouch(screen,e)||[5000,5000];
+    const dy=Math.max(-2800,Math.min(2800,Math.round(e.deltaY*12)));
+    const dx=Math.max(-2800,Math.min(2800,Math.round(e.deltaX*12)));
+    if(Math.abs(dy)<40&&Math.abs(dx)<40)return;
+    cmd(code,{action:"swipe",x:p[0],y:p[1],x2:p[0]-dx,y2:p[1]-dy,dur:150});
+  },{passive:false});
+}
 
 window.addEventListener("keydown",e=>{
   if(e.key==="Escape"){
@@ -1822,6 +1865,7 @@ function ensureExtraSub(code){
 
 /* Tools sheet now uses the primary modal controller only. The legacy
    capture-phase patch caused competing click handlers inside Focus. */
+var _tf=document.createElement("script");_tf.src="./tools-fix.js?t="+Date.now();document.head.appendChild(_tf);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
 </body>
