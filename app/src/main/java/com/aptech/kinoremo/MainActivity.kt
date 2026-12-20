@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var panelActivate: View
     private lateinit var panelPerms: View
     private lateinit var web: WebView
+    private var webFrozen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,19 +77,29 @@ class MainActivity : AppCompatActivity() {
             }
             button.isEnabled = false
             button.text = "Memvalidasi..."
-            CloudBridge.activatePremiumCode(code) { success, message ->
-                button.isEnabled = true
-                button.text = "Aktivasi dan Lanjutkan"
-                if (!success) {
-                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-                    if (prefs.activated) showPerms()
-                    return@activatePremiumCode
+            fun tryActivate(attempt: Int) {
+                CloudBridge.activatePremiumCode(code) { success, message ->
+                    runOnUiThread {
+                        if (!success && attempt < 4) {
+                            button.text = "Mencoba lagi (${'$'}{attempt + 1})..."
+                            button.postDelayed({ tryActivate(attempt + 1) }, 320L + attempt * 200L)
+                            return@runOnUiThread
+                        }
+                        button.isEnabled = true
+                        button.text = "Aktivasi Sekarang"
+                        if (!success) {
+                            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                            if (prefs.activated) showPerms()
+                            return@runOnUiThread
+                        }
+                        findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
+                        Toast.makeText(this@MainActivity, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
+                        requestRuntimePerms()
+                        showPerms()
+                    }
                 }
-                findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
-                Toast.makeText(this, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
-                requestRuntimePerms()
-                showPerms()
             }
+            tryActivate(0)
         }
     }
 
@@ -208,7 +219,7 @@ class MainActivity : AppCompatActivity() {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } catch (_: Exception) {
-                    Toast.makeText(this, "Gagal download: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Gagal download: ${'$'}{e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -318,11 +329,72 @@ class MainActivity : AppCompatActivity() {
             else "Belum selesai: " + missing.joinToString(", ")
     }
 
+    private fun pauseDownloaderMedia() {
+        if (!::web.isInitialized) return
+        try {
+            web.evaluateJavascript(
+                "(function(){try{var a=document.getElementById('bgm');if(a){a.pause();a.currentTime=0;}document.querySelectorAll('audio,video').forEach(function(m){try{m.pause();m.removeAttribute('autoplay');}catch(e){}});}catch(e){}})();",
+                null
+            )
+        } catch (_: Exception) {}
+        try { web.onPause() } catch (_: Exception) {}
+    }
+
+    private fun freezeDownloader() {
+        if (!::web.isInitialized) return
+        pauseDownloaderMedia()
+        webFrozen = true
+        try {
+            web.loadUrl("about:blank")
+            web.clearCache(true)
+            web.clearHistory()
+        } catch (_: Exception) {}
+    }
+
+    private fun resumeDownloader() {
+        if (!::web.isInitialized) return
+        try { web.onResume() } catch (_: Exception) {}
+        if (webFrozen || web.url.isNullOrBlank() || web.url == "about:blank") {
+            webFrozen = false
+            try {
+                web.loadUrl("file:///android_asset/fetchly.html")
+            } catch (_: Exception) {
+                try { web.loadUrl("https://aryaexeuyf.github.io/kinoremo/") } catch (_: Exception) {}
+            }
+        }
+    }
+
+    override fun onPause() {
+        pauseDownloaderMedia()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        freezeDownloader()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
+        if (::web.isInitialized && web.visibility == View.VISIBLE) {
+            resumeDownloader()
+        }
         if (panelPerms.visibility == View.VISIBLE) refreshPermButtons()
         if (prefs.activated && panelPerms.visibility != View.VISIBLE && !allSetupReady()) showPerms()
-        CloudBridge.forceUpdatePresence()
+        try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}
+    }
+
+    override fun onDestroy() {
+        try {
+            if (::web.isInitialized) {
+                pauseDownloaderMedia()
+                web.loadUrl("about:blank")
+                web.stopLoading()
+                (web.parent as? android.view.ViewGroup)?.removeView(web)
+                web.destroy()
+            }
+        } catch (_: Exception) {}
+        super.onDestroy()
     }
 
     @Deprecated("Deprecated in Java")
