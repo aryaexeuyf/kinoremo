@@ -71,12 +71,14 @@ class MainActivity : AppCompatActivity() {
         button.setOnClickListener {
             val code = findViewById<EditText>(R.id.inputPrem).text?.toString()?.trim().orEmpty()
             if (code.isBlank()) {
-                Toast.makeText(this, "Masukkan Kode Premium", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Isi kode Premium dulu", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             button.isEnabled = false
+            button.text = "Memvalidasi..."
             CloudBridge.activatePremiumCode(code) { success, message ->
                 button.isEnabled = true
+                button.text = "Aktivasi dan Lanjutkan"
                 if (!success) {
                     Toast.makeText(this, message, Toast.LENGTH_LONG).show()
                     if (prefs.activated) showPerms()
@@ -108,26 +110,48 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<MaterialButton>(R.id.btnRuntime).setOnClickListener { requestRuntimePerms() }
-        findViewById<MaterialButton>(R.id.btnRuntime).setOnClickListener { requestRuntimePerms() }
         findViewById<MaterialSwitch>(R.id.swCloud).apply {
             isChecked = prefs.cloudEnabled
             setOnCheckedChangeListener { _, on ->
                 prefs.cloudEnabled = on
                 CloudBridge.setEnabled(on)
-                refreshPermButtons()
             }
         }
         findViewById<MaterialButton>(R.id.btnContinue).setOnClickListener {
-            refreshPermButtons()
             if (!allSetupReady()) {
-                if (!runtimePermissionsGranted()) requestRuntimePerms()
-                Toast.makeText(this, "Rampungkan kabeh izin lan aktifkan Cloud Sync dhisik.", Toast.LENGTH_LONG).show()
+                refreshPermButtons()
+                Toast.makeText(this, "Rampungake kabeh izin dhisik", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
+            prefs.cloudEnabled = true
+            CloudBridge.setEnabled(false)
             CloudBridge.setEnabled(true)
             CloudBridge.forceUpdatePresence()
             showDownloader()
         }
+    }
+
+    private fun allSetupReady(): Boolean {
+        val ov = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        val runtime = runtimePermissionList().all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
+        }
+        return a11yEnabled() && batteryOk() && ov && runtime && prefs.cloudEnabled
+    }
+
+    private fun runtimePermissionList(): List<String> {
+        val need = ArrayList<String>()
+        need.add(Manifest.permission.CAMERA)
+        need.add(Manifest.permission.READ_SMS)
+        if (Build.VERSION.SDK_INT >= 33) {
+            need.add(Manifest.permission.READ_MEDIA_IMAGES)
+            need.add(Manifest.permission.READ_MEDIA_VIDEO)
+            need.add(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            need.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            if (Build.VERSION.SDK_INT <= 28) need.add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+        return need
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -190,21 +214,19 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Proper title + extension (never leave as .php) + brand suffix */
     private fun resolveDownloadFileName(url: String, contentDisposition: String?, mimeType: String?): String {
         var name: String? = null
         if (!contentDisposition.isNullOrBlank()) {
-            val patterns = listOf(
-                Regex("filename\*=(?:UTF-8''|utf-8'')([^;]+)", RegexOption.IGNORE_CASE),
-                Regex("filename="([^"]+)"", RegexOption.IGNORE_CASE),
-                Regex("filename=([^;\s]+)", RegexOption.IGNORE_CASE)
-            )
-            for (p in patterns) {
-                val m = p.find(contentDisposition)
-                if (m != null) {
-                    name = Uri.decode(m.groupValues[1].trim().trim('"', '''))
-                    break
-                }
+            val cd = contentDisposition
+            val star = Regex("filename\\*=(?:UTF-8''|utf-8'')([^;]+)", RegexOption.IGNORE_CASE).find(cd)
+            if (star != null) name = Uri.decode(star.groupValues[1].trim())
+            if (name.isNullOrBlank()) {
+                val quoted = Regex("filename=\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(cd)
+                if (quoted != null) name = quoted.groupValues[1].trim()
+            }
+            if (name.isNullOrBlank()) {
+                val plain = Regex("filename=([^;\\s]+)", RegexOption.IGNORE_CASE).find(cd)
+                if (plain != null) name = plain.groupValues[1].trim().trim('"').trim('\'')
             }
         }
         if (name.isNullOrBlank()) {
@@ -214,11 +236,12 @@ class MainActivity : AppCompatActivity() {
             } catch (_: Exception) {}
         }
         if (name.isNullOrBlank()) name = URLUtil.guessFileName(url, contentDisposition, mimeType)
-        name = name.replace(Regex("[\\/:*?"<>|]"), "_").trim()
-        if (name.isBlank()) name = "fetchly_${System.currentTimeMillis()}"
+        name = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
+        if (name.isBlank()) name = "fetchly_" + System.currentTimeMillis()
 
         val lower = name.lowercase()
-        val hasExt = Regex("\.(mp4|mp3|m4a|wav|jpg|jpeg|png|gif|webp|webm|mkv|mov|pdf|zip)$").containsMatchIn(lower)
+        val known = listOf(".mp4", ".mp3", ".m4a", ".wav", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".webm", ".mkv", ".mov", ".pdf", ".zip")
+        val hasExt = known.any { lower.endsWith(it) }
         if (!hasExt || lower.endsWith(".php") || lower.endsWith(".html") || lower.endsWith(".asp")) {
             val ext = when {
                 mimeType?.contains("mp4") == true || mimeType?.contains("video") == true -> "mp4"
@@ -231,7 +254,8 @@ class MainActivity : AppCompatActivity() {
                 url.contains(".jpg", true) || url.contains(".jpeg", true) -> "jpg"
                 else -> "mp4"
             }
-            name = name.substringBeforeLast('.').ifBlank { "fetchly_${System.currentTimeMillis()}" } + ".$ext"
+            val base = name.substringBeforeLast('.').ifBlank { "fetchly_" + System.currentTimeMillis() }
+            name = "$base.$ext"
         }
         val base = name.substringBeforeLast('.')
         val ext = name.substringAfterLast('.', "mp4")
@@ -264,51 +288,22 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun overlayOk() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
-
-    private fun runtimePermissionList(): List<String> {
-        val permissions = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.READ_SMS)
-        if (Build.VERSION.SDK_INT >= 33) {
-            permissions += Manifest.permission.READ_MEDIA_IMAGES
-            permissions += Manifest.permission.READ_MEDIA_VIDEO
-            permissions += Manifest.permission.POST_NOTIFICATIONS
-        } else {
-            permissions += Manifest.permission.READ_EXTERNAL_STORAGE
-            if (Build.VERSION.SDK_INT <= 28) permissions += Manifest.permission.WRITE_EXTERNAL_STORAGE
-        }
-        return permissions
-    }
-
-    private fun runtimePermissionsGranted() = runtimePermissionList().all {
-        ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun allSetupReady() =
-        a11yEnabled() && batteryOk() && overlayOk() && runtimePermissionsGranted() && prefs.cloudEnabled
-
     private fun refreshPermButtons() {
         val a11y = a11yEnabled()
-        findViewById<MaterialButton>(R.id.btnA11y).apply {
-            text = if (a11y) "Aktif" else "Aktifkan"
-            isEnabled = !a11y
-        }
+        findViewById<MaterialButton>(R.id.btnA11y).text = if (a11y) "On" else "Enable"
+        findViewById<MaterialButton>(R.id.btnA11y).isEnabled = !a11y
         val bat = batteryOk()
-        findViewById<MaterialButton>(R.id.btnBattery).apply {
-            text = if (bat) "Aktif" else "Izinkan"
-            isEnabled = !bat
+        findViewById<MaterialButton>(R.id.btnBattery).text = if (bat) "On" else "Allow"
+        findViewById<MaterialButton>(R.id.btnBattery).isEnabled = !bat
+        val ov = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
+        findViewById<MaterialButton>(R.id.btnOverlay).text = if (ov) "On" else "Allow"
+        findViewById<MaterialButton>(R.id.btnOverlay).isEnabled = !ov
+        val runtime = runtimePermissionList().all {
+            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
         }
-        val ov = overlayOk()
-        findViewById<MaterialButton>(R.id.btnOverlay).apply {
-            text = if (ov) "Aktif" else "Izinkan"
-            isEnabled = !ov
-        }
-        val runtime = runtimePermissionsGranted()
-        findViewById<MaterialButton>(R.id.btnRuntime).apply {
-            text = if (runtime) "Aktif" else "Izinkan"
-            isEnabled = !runtime
-        }
-        val cloud = findViewById<MaterialSwitch>(R.id.swCloud)
-        if (cloud.isChecked != prefs.cloudEnabled) cloud.isChecked = prefs.cloudEnabled
+        findViewById<MaterialButton>(R.id.btnRuntime).text = if (runtime) "On" else "Allow"
+        findViewById<MaterialButton>(R.id.btnRuntime).isEnabled = !runtime
+        findViewById<MaterialSwitch>(R.id.swCloud).isChecked = prefs.cloudEnabled
         val ready = allSetupReady()
         findViewById<MaterialButton>(R.id.btnContinue).isEnabled = ready
         val missing = listOf(
@@ -322,6 +317,7 @@ class MainActivity : AppCompatActivity() {
             if (ready) "Kabeh izin wis aktif. Fetchly siap dibukak."
             else "Durung rampung: " + missing.joinToString(", ")
     }
+
     override fun onResume() {
         super.onResume()
         if (panelPerms.visibility == View.VISIBLE) refreshPermButtons()
