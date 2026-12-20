@@ -290,7 +290,12 @@ object CloudBridge {
         }
         projectionPreviewW = previewW
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
-        if (streaming.get()) scheduleCapture(20)
+        if (streaming.get()) {
+            if (captureMode == "projection") {
+                CaptureService.instance?.setJpegStreaming(true, projectionPreviewW, jpegQ)
+            }
+            scheduleCapture(20)
+        }
     }
 
     private fun listenQuality() {
@@ -913,8 +918,11 @@ object CloudBridge {
                 return
             }
             try {
-                // The reader is started once when a cloud viewer appears, not once per frame.
                 val jpeg = cap.latestJpeg(1200)
+                if (jpeg == null) {
+                    // Re-arm the reader if its surface was detached during a display change.
+                    cap.ensureJpegMirror(projectionPreviewW.coerceAtLeast(240), jpegQ)
+                }
                 if (jpeg != null && jpeg.isNotEmpty() && jpeg.size <= MAX_PREVIEW_BYTES) {
                     pushPreview(Base64.encodeToString(jpeg, Base64.NO_WRAP))
                     capturing.set(false)
