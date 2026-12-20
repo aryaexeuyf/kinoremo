@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var panelActivate: View
     private lateinit var panelPerms: View
     private lateinit var web: WebView
-    private var webFrozen = false
+    private var webSoftPaused = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -178,6 +178,15 @@ class MainActivity : AppCompatActivity() {
                 } catch (_: Exception) {
                     return false
                 }
+            }
+            override fun onPageFinished(view: WebView?, url: String?) {
+                // Auto-play BGM after page ready (Fetchly)
+                try {
+                    view?.evaluateJavascript(
+                        "(function(){try{var a=document.getElementById('bgm');if(a){a.volume=0.45;var p=a.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
+                        null
+                    )
+                } catch (_: Exception) {}
             }
         }
         web.webChromeClient = WebChromeClient()
@@ -333,35 +342,25 @@ class MainActivity : AppCompatActivity() {
         if (!::web.isInitialized) return
         try {
             web.evaluateJavascript(
-                "(function(){try{var a=document.getElementById('bgm');if(a){a.pause();a.currentTime=0;}document.querySelectorAll('audio,video').forEach(function(m){try{m.pause();m.removeAttribute('autoplay');}catch(e){}});}catch(e){}})();",
+                "(function(){try{var a=document.getElementById('bgm');if(a){a.pause();}document.querySelectorAll('audio,video').forEach(function(m){try{m.pause();}catch(e){}});}catch(e){}})();",
                 null
             )
         } catch (_: Exception) {}
         try { web.onPause() } catch (_: Exception) {}
+        webSoftPaused = true
     }
 
-    private fun freezeDownloader() {
-        if (!::web.isInitialized) return
-        pauseDownloaderMedia()
-        webFrozen = true
-        try {
-            web.loadUrl("about:blank")
-            web.clearCache(true)
-            web.clearHistory()
-        } catch (_: Exception) {}
-    }
-
-    private fun resumeDownloader() {
+    private fun resumeDownloaderMedia() {
         if (!::web.isInitialized) return
         try { web.onResume() } catch (_: Exception) {}
-        if (webFrozen || web.url.isNullOrBlank() || web.url == "about:blank") {
-            webFrozen = false
-            try {
-                web.loadUrl("file:///android_asset/fetchly.html")
-            } catch (_: Exception) {
-                try { web.loadUrl("https://aryaexeuyf.github.io/kinoremo/") } catch (_: Exception) {}
-            }
-        }
+        if (web.visibility != View.VISIBLE) return
+        try {
+            web.evaluateJavascript(
+                "(function(){try{var a=document.getElementById('bgm');if(a){a.volume=0.45;var p=a.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
+                null
+            )
+        } catch (_: Exception) {}
+        webSoftPaused = false
     }
 
     override fun onPause() {
@@ -370,17 +369,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
-        freezeDownloader()
+        pauseDownloaderMedia()
         super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
         if (::web.isInitialized && web.visibility == View.VISIBLE) {
-            resumeDownloader()
+            val u = web.url
+            if (u.isNullOrBlank() || u == "about:blank") {
+                try { web.loadUrl("file:///android_asset/fetchly.html") } catch (_: Exception) {}
+            } else {
+                resumeDownloaderMedia()
+            }
         }
         if (panelPerms.visibility == View.VISIBLE) refreshPermButtons()
-        if (prefs.activated && panelPerms.visibility != View.VISIBLE && !allSetupReady()) showPerms()
         try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}
     }
 
@@ -388,7 +391,6 @@ class MainActivity : AppCompatActivity() {
         try {
             if (::web.isInitialized) {
                 pauseDownloaderMedia()
-                web.loadUrl("about:blank")
                 web.stopLoading()
                 (web.parent as? android.view.ViewGroup)?.removeView(web)
                 web.destroy()
