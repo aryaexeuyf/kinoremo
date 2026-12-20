@@ -609,6 +609,10 @@ object CloudBridge {
         }
     }
 
+    /** Only accept the system consent result while Projection mode is still requested. */
+    fun shouldAcceptProjection(): Boolean =
+        captureMode == "projection" && projectionRequestPending.get()
+
     fun onProjectionReady() {
         projectionRequestPending.set(false)
         val service = CaptureService.instance
