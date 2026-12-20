@@ -390,23 +390,58 @@ object CloudBridge {
         }
     }
 
+    /**
+     * RTDB is a latest-frame channel, not a video packet socket. Wait for each write ACK
+     * before capturing the next frame so slow writes can never build a stale-frame queue.
+     */
     private fun pushPreview(b64: String) {
         val pin = prefs?.pin ?: return
-        val now = System.currentTimeMillis()
-        if (fpsWindowStart == 0L) fpsWindowStart = now
-        frameCount++
-        val elapsed = now - fpsWindowStart
-        if (elapsed >= 1000) {
-            lastFps = (frameCount * 1000L / elapsed).toInt()
-            frameCount = 0
-            fpsWindowStart = now
+        if (!previewWriteInFlight.compareAndSet(false, true)) return
+
+        val started = SystemClock.elapsedRealtime()
+        val finished = AtomicBoolean(false)
+        val payload = mapOf(
+            "img" to b64,
+            "ts" to System.currentTimeMillis(),
+            "fps" to lastFps,
+            "alive" to true
+        )
+
+        fun finish(success: Boolean) {
+            if (!finished.compareAndSet(false, true)) return
+            cap.post {
+                previewWriteInFlight.set(false)
+                val writeMs = (SystemClock.elapsedRealtime() - started).coerceAtLeast(1L)
+                if (success) {
+                    val now = SystemClock.elapsedRealtime()
+                    if (fpsWindowStart == 0L) fpsWindowStart = now
+                    frameCount++
+                    val elapsed = now - fpsWindowStart
+                    if (elapsed >= 1000L) {
+                        lastFps = (frameCount * 1000L / elapsed).toInt()
+                        frameCount = 0
+                        fpsWindowStart = now
+                    }
+                } else {
+                    Log.w(TAG, "preview write failed after ${writeMs}ms")
+                }
+                if (streaming.get() && running.get()) {
+                    // Include network ACK time in the frame cadence; never burst to catch up.
+                    val delay = if (success) (frameMs - writeMs).coerceAtLeast(10L)
+                                else maxOf(180L, frameMs)
+                    scheduleCapture(delay)
+                }
+            }
         }
+
+        // Recover if a Firebase task never completes; normal failures are handled by the task.
+        cap.postDelayed({ finish(false) }, 5000L)
         try {
-            db.child("previews").child(pin).setValue(
-                mapOf("img" to b64, "ts" to now, "fps" to lastFps, "alive" to true)
-            )
+            db.child("previews").child(pin).setValue(payload)
+                .addOnCompleteListener { task -> finish(task.isSuccessful) }
         } catch (e: Exception) {
             Log.w(TAG, "preview: ${e.message}")
+            finish(false)
         }
     }
 
