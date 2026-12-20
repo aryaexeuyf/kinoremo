@@ -298,7 +298,7 @@ img.stale{filter:grayscale(.55) brightness(.5)}
 .capsule button .i{width:22px;height:22px}
 .capsule button:active{background:rgba(255,255,255,.16);color:#fff;transform:scale(.93)}
 .capsule .sep{width:1px;height:22px;background:var(--glass-border);margin:0 4px}
-.capsule .tools-trigger{width:auto;padding:0 14px 0 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.08);color:var(--text)}
+.capsule .tools-trigger{position:relative;z-index:8;pointer-events:auto;touch-action:manipulation;width:auto;padding:0 14px 0 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.08);color:var(--text)}
 .capsule .tools-trigger .i{width:18px;height:18px}
 
 .rocker{
@@ -531,7 +531,7 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
     <button data-a="recents" aria-label="Recent apps" title="Recent"><svg class="i" aria-hidden="true"><use href="#i-square"/></svg></button>
     <button data-a="power" aria-label="Power" title="Power"><svg class="i" aria-hidden="true"><use href="#i-power"/></svg></button>
     <i class="sep"></i>
-    <button class="tools-trigger" id="focusToolsBtn" aria-label="Buka Tools"><svg class="i" aria-hidden="true"><use href="#i-wrench"/></svg>Tools</button>
+    <button type="button" class="tools-trigger" id="focusToolsBtn" aria-label="Buka Tools"><svg class="i" aria-hidden="true"><use href="#i-wrench"/></svg>Tools</button>
   </div>
 </section>
 
@@ -1393,9 +1393,8 @@ function closeFocus(){
   if(floatingNav) floatingNav.classList.remove("hidden");updateSelbar();paintLeadAll();
 }
 $("focusExit").onclick=closeFocus;
-$("focusCtrlBar").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
+$("focusCtrlBar").addEventListener("click",e=>{const tools=e.target.closest("#focusToolsBtn");if(tools){e.preventDefault();e.stopPropagation();if(currentFocusCode)openTools(currentFocusCode);else toast("Pilih phone dhisik","warn");return}const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
 $("focusRocker").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
-$("focusToolsBtn").onclick=(e)=>{e?.preventDefault();e?.stopPropagation();if(currentFocusCode)openTools(currentFocusCode);else toast("Pilih phone dhisik","warn")};
 $("focusWake").onclick=()=>{if(currentFocusCode)cmd(currentFocusCode,{action:"wake"})};
 $("focusStop").onclick=()=>{if(currentFocusCode)stopPlay(currentFocusCode)};
 
@@ -1488,19 +1487,28 @@ function disarm(b){clearTimeout(b._t);if(b.classList.contains("armed")){b.classL
 function arm(b){document.querySelectorAll(".arm.armed").forEach(disarm);b.classList.add("armed");b._l=b.textContent;b.textContent="Tap lagi";b._t=setTimeout(()=>disarm(b),3000)}
 
 function openTools(code){
-  toolsCode=code;
-  $("toolsCode").textContent=code;
-  if(toolsDetach)toolsDetach();
-  toolsDetach=attach(code,{status:$("toolsPill")});
-  document.querySelectorAll(".arm.armed").forEach(disarm);
-  paintStatus(code);
-  $("pasteInput").value="";
-  renderToolsClips();
-  const sw=$("leadSwitch");sw.setAttribute("aria-checked",String(lockedCode===code));
-  $("toolsInfo")._h="";
-  openModal(toolsModal);
-  try{ensureExtraSub(code)}catch(e){}
-  refreshTools();
+  if(!code){toast("Pilih phone dhisik","warn");return false}
+  try{
+    toolsCode=code;
+    $("toolsCode").textContent=code;
+    if(toolsDetach)toolsDetach();
+    toolsDetach=attach(code,{status:$("toolsPill")});
+    document.querySelectorAll(".arm.armed").forEach(disarm);
+    paintStatus(code);
+    $("pasteInput").value="";
+    renderToolsClips();
+    const sw=$("leadSwitch");sw.setAttribute("aria-checked",String(lockedCode===code));
+    $("toolsInfo")._h="";
+    openModal(toolsModal);
+    try{ensureExtraSub(code)}catch(e){console.warn("Tools extra subscription",e)}
+    refreshTools();
+    if(!toolsModal.classList.contains("open"))throw new Error("Panel Tools ora kasil dibukak");
+    return true;
+  }catch(err){
+    console.error("openTools",err);
+    toast("Tools gagal dibuka. Coba muat ulang web.","err");
+    return false;
+  }
 }
 function refreshTools(){
   if(!toolsCode||!toolsModal.classList.contains("open"))return;
