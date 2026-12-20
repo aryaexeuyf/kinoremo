@@ -21,18 +21,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Assemble CloudBridge from parts (if present)
+      - name: Assemble CloudBridge from parts (if complete)
         run: |
           PARTS_DIR="app/src/main/java/com/aptech/kinoremo/cbparts"
           OUT="app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          if [ -f "$PARTS_DIR/part_0.b64" ]; then
+          if [ -f "$PARTS_DIR/part_0.b64" ] && [ -f "$PARTS_DIR/part_7.b64" ]; then
             echo "Assembling CloudBridge.kt from base64 parts..."
             cat "$PARTS_DIR"/part_*.b64 | tr -d '\n' | base64 -d > "$OUT"
             echo "Assembled $(wc -c < "$OUT") bytes"
             head -c 80 "$OUT"; echo
-            tail -c 80 "$OUT"; echo
           else
-            echo "No cbparts — using committed CloudBridge.kt"
+            echo "cbparts incomplete or missing — using committed CloudBridge.kt"
           fi
 
       - name: Set up JDK 17
@@ -43,10 +42,7 @@ jobs:
 
       - name: Setup Android SDK packages
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ls -la $ANDROID_HOME || true
           SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager -type f 2>/dev/null | head -n 1)
-          echo "sdkmanager = $SDKMANAGER"
           if [ -n "$SDKMANAGER" ]; then
             yes | $SDKMANAGER --licenses || true
             $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
