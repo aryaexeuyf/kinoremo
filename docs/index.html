@@ -1,19 +1,19 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>KinoRemo</title>
 <style>body{margin:0;background:#0a0b0f;color:#eceef4;font-family:system-ui;display:grid;place-items:center;min-height:100vh}</style>
-</head><body><p id="m">Memuat panel…</p>
+</head><body><p id="m">Memuat…</p>
 <script>
 (async()=>{
   const m=document.getElementById("m");
   try{
     const texts=[];
-    for(let i=0;i<6;i++){
-      const t=await fetch("./docpart_"+i+".txt?t="+Date.now()).then(r=>{if(!r.ok)throw new Error("part "+i);return r.text()});
+    for(let i=0;i<8;i++){
+      const t=await fetch("./fixd_"+i+".txt?t="+Date.now()).then(r=>{if(!r.ok)throw new Error("part "+i);return r.text()});
       texts.push(t.trim());
     }
     const bin=Uint8Array.from(atob(texts.join("")),c=>c.charCodeAt(0));
     const html=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
     document.open();document.write(html);document.close();
-  }catch(e){m.textContent="Gagal load: "+e;console.error(e)}
+  }catch(e){m.textContent="Gagal: "+e;console.error(e)}
 })();
 </script></body></html>
