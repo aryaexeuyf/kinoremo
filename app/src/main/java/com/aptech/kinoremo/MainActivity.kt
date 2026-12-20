@@ -41,7 +41,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var webSoftPaused = false
     private var downloaderRequested = false
-    private var downloaderLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -187,7 +186,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onPageFinished(view: WebView?, url: String?) {
-                downloaderLoaded = true
                 // Embedded Fetchly does not need the cinematic web splash or remote background
                 // media. Hide any stale splash synchronously, then start optional BGM.
                 try {
@@ -358,7 +356,6 @@ class MainActivity : AppCompatActivity() {
         val currentUrl = web.url.orEmpty()
         if (!downloaderRequested || currentUrl.isBlank() || currentUrl == "about:blank") {
             downloaderRequested = true
-            downloaderLoaded = false
             web.loadUrl(expectedUrl)
         }
     }
