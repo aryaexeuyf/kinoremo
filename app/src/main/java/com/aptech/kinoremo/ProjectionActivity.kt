@@ -21,11 +21,14 @@ class ProjectionActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (resultCode == RESULT_OK && data != null) {
+        val stillRequested = CloudBridge.shouldAcceptProjection()
+        if (resultCode == RESULT_OK && data != null && stillRequested) {
             CaptureService.start(this, resultCode, data)
         } else {
             CloudBridge.onProjectionDenied()
-            RemoteService.instance?.notifyAll("err", "Screen capture was denied on the phone")
+            if (stillRequested) {
+                RemoteService.instance?.notifyAll("err", "Screen capture was denied on the phone")
+            }
         }
         finish()
     }
