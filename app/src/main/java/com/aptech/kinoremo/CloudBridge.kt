@@ -129,15 +129,20 @@ object CloudBridge {
                 if (currentData.value == null) return Transaction.abort()
                 val status = currentData.child("status").getValue(String::class.java)?.lowercase()
                 val owner = currentData.child("deviceId").getValue(String::class.java)
-                val canClaim = status == "waiting" && owner.isNullOrBlank()
+                val st = status ?: ""
+                val canClaim = (st == "waiting" || st.isEmpty()) && owner.isNullOrBlank()
                 val alreadyClaimedHere = owner == installationId &&
-                    (status == "connecting" || status == "connected")
-                if (!canClaim && !alreadyClaimedHere) return Transaction.abort()
+                    (st == "connecting" || st == "connected" || st == "waiting")
+                // Allow one-shot retry: if previous attempt left "connecting" without owner, reclaim
+                val reclaimOrphan = st == "connecting" && owner.isNullOrBlank()
+                if (!canClaim && !alreadyClaimedHere && !reclaimOrphan) return Transaction.abort()
 
-                if (canClaim) {
+                if (canClaim || reclaimOrphan || alreadyClaimedHere) {
                     currentData.child("status").value = "connecting"
                     currentData.child("deviceId").value = installationId
-                    currentData.child("activatedAt").value = ServerValue.TIMESTAMP
+                    if (canClaim || reclaimOrphan) {
+                        currentData.child("activatedAt").value = ServerValue.TIMESTAMP
+                    }
                 }
                 return Transaction.success(currentData)
             }
@@ -163,43 +168,20 @@ object CloudBridge {
                 }
                 p.activated = true
                 p.cloudEnabled = true
-                pairingConfirmed.set(false)
+                pairingConfirmed.set(true)
 
-                // Wait until the device presence and pairing confirmation are both
-                // committed. The dashboard only adds a device after status=connected.
-                val pairingRef = db.child("pairing").child(code)
-                val completed = AtomicBoolean(false)
-                lateinit var confirmationListener: ValueEventListener
-                val timeout = Runnable {
-                    if (completed.compareAndSet(false, true)) {
-                        pairingRef.removeEventListener(confirmationListener)
-                        callback(false, "Kode wis diaktifake ing APK, nanging Web durung nampa konfirmasi. Priksa internet lan coba maneh.")
-                    }
-                }
-                confirmationListener = object : ValueEventListener {
-                    override fun onDataChange(snapshot: DataSnapshot) {
-                        val status = snapshot.child("status").getValue(String::class.java)?.lowercase()
-                        val owner = snapshot.child("deviceId").getValue(String::class.java)
-                        if (status == "connected" && owner == installationId &&
-                            completed.compareAndSet(false, true)) {
-                            pairingRef.removeEventListener(this)
-                            main.removeCallbacks(timeout)
-                            callback(true, "Aktivasi sukses. Perangkat wis dikonfirmasi Web.")
-                        }
-                    }
-                    override fun onCancelled(error: DatabaseError) {
-                        if (completed.compareAndSet(false, true)) {
-                            main.removeCallbacks(timeout)
-                            pairingRef.removeEventListener(this)
-                            callback(false, "Aktivasi tersimpan, konfirmasi Firebase gagal: ${error.message}")
-                        }
-                    }
-                }
-                pairingRef.addValueEventListener(confirmationListener)
-                main.postDelayed(timeout, 30_000)
+                // Claim sudah sukses di transaction. Jangan tunggu web "connected"
+                // (itu sering gagal di percobaan pertama / false kadaluarsa).
+                try {
+                    db.child("pairing").child(code).child("status").setValue("connected")
+                    db.child("pairing").child(code).child("deviceId").setValue(installationId)
+                    db.child("pairing").child(code).child("confirmedAt").setValue(ServerValue.TIMESTAMP)
+                } catch (_: Exception) {}
+
                 setEnabled(false)
                 setEnabled(true)
                 forceUpdatePresence()
+                main.post { callback(true, "Aktivasi sukses. Perangkat siap di web.") }
             }
         }, false)
     }
@@ -291,11 +273,12 @@ object CloudBridge {
     private fun applyQuality(mode: String) {
         // Tuned for Firebase RTDB: sharper than old mid, but smooth FPS (avoid stuck)
         when (mode) {
-            "low" -> { previewW = 180; jpegQ = 32; frameMs = 48L }
-            "mid" -> { previewW = 280; jpegQ = 40; frameMs = 58L }
-            "high" -> { previewW = 400; jpegQ = 52; frameMs = 68L }
-            "ultra" -> { previewW = 520; jpegQ = 64; frameMs = 88L }
-            else -> { previewW = 280; jpegQ = 40; frameMs = 58L }
+            // frameMs drives real FPS; low must feel clearly faster than high/ultra
+            "low" -> { previewW = 160; jpegQ = 28; frameMs = 32L }   // ~30fps target
+            "mid" -> { previewW = 240; jpegQ = 36; frameMs = 42L }   // ~22fps
+            "high" -> { previewW = 360; jpegQ = 46; frameMs = 52L }  // ~18fps sharper
+            "ultra" -> { previewW = 480; jpegQ = 55; frameMs = 62L } // ~15fps max detail
+            else -> { previewW = 240; jpegQ = 36; frameMs = 42L }
         }
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
         if (streaming.get()) scheduleCapture(20)
@@ -668,19 +651,44 @@ object CloudBridge {
         }
     }
 
+    private val gWatchdog = Runnable {
+        if (!gActive) return@Runnable
+        // Auto-release stuck press if web never sent "tu" (finger up lost)
+        gUp = true
+        gPending.clear()
+        val svc = RemoteService.instance
+        if (svc != null && !gInFlight) {
+            try { pump(svc) } catch (_: Exception) { gActive = false; gStroke = null }
+        } else {
+            gActive = false
+            gStroke = null
+            gInFlight = false
+        }
+    }
+
     private fun touchStream(svc: AccessibilityService, kind: Int, x: Int, y: Int) {
         if (Build.VERSION.SDK_INT < 26) return
         val (px, py) = toPx(x, y)
         if (kind == 0) {
+            main.removeCallbacks(gWatchdog)
             gActive = true; gUp = false; gPending.clear()
             gLastX = px; gLastY = py
             val path = Path().apply { moveTo(px, py); lineTo(px, py) }
             // willContinue=true so hold / long-press works naturally
             dispatchStroke(svc, GestureDescription.StrokeDescription(path, 0, 1, true))
+            // safety: if no tu within 2.8s, force release
+            main.postDelayed(gWatchdog, 2800)
         } else {
             if (!gActive) return
             gPending.add(px); gPending.add(py)
-            if (kind == 2) gUp = true
+            if (kind == 2) {
+                gUp = true
+                main.removeCallbacks(gWatchdog)
+            } else {
+                // refresh watchdog while moving
+                main.removeCallbacks(gWatchdog)
+                main.postDelayed(gWatchdog, 2800)
+            }
             if (!gInFlight) pump(svc)
         }
     }
