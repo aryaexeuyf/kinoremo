@@ -3,7 +3,6 @@
     var style=document.createElement("style");
     style.textContent=".modal{z-index:130!important}.modal.open{display:flex!important;z-index:130!important}";
     document.head.appendChild(style);
-
     if(typeof closeModal==="function"){
       var _cm=closeModal;
       window.closeModal=function(m){
@@ -46,14 +45,70 @@
         else if(m){m.classList.remove("open");m.style.display="none";document.body.classList.remove("lock")}
       }, true);
     });
-    document.querySelectorAll(".modal").forEach(function(m){
-      m.addEventListener("click",function(e){
-        if(e.target===m){
-          if(typeof closeModal==="function")closeModal(m);
-          else{m.classList.remove("open");m.style.display="none";document.body.classList.remove("lock")}
-        }
-      });
+
+    function installStuckTouchGuard(screen, code){
+      if(!screen || screen.__krTouchGuard) return;
+      screen.__krTouchGuard = true;
+      var down=false, x0=5000, y0=5000, pid=null;
+      function map(e){
+        if(typeof mapTouch==="function") return mapTouch(screen, e);
+        var b=screen.getBoundingClientRect();
+        if(b.width<1||b.height<1) return [x0,y0];
+        return [
+          Math.max(0,Math.min(10000,Math.round(((e.clientX-b.left)/b.width)*10000))),
+          Math.max(0,Math.min(10000,Math.round(((e.clientY-b.top)/b.height)*10000)))
+        ];
+      }
+      function end(e){
+        if(!down) return;
+        down=false; pid=null;
+        var p = e ? map(e) : [x0,y0];
+        if(typeof cmd==="function") cmd(code,{action:"tu",x:p[0],y:p[1]});
+      }
+      screen.addEventListener("pointerup", end, true);
+      screen.addEventListener("pointercancel", end, true);
+      screen.addEventListener("lostpointercapture", end, true);
+      screen.addEventListener("pointerdown", function(e){
+        down=true; pid=e.pointerId;
+        var p=map(e); x0=p[0]; y0=p[1];
+      }, true);
+      window.addEventListener("pointerup", function(e){
+        if(down && (pid==null || e.pointerId===pid)) end(e);
+      }, true);
+      window.addEventListener("blur", function(){ end(null); });
+      document.addEventListener("visibilitychange", function(){ if(document.hidden) end(null); });
+    }
+
+    if(typeof bindScreen==="function"){
+      var _bs=bindScreen;
+      window.bindScreen=function(screen, code){
+        var r=_bs(screen, code);
+        try{ installStuckTouchGuard(screen, code); }catch(e){}
+        return r;
+      };
+    }
+    document.querySelectorAll("[data-code],.phone-screen,.focus-screen").forEach(function(el){
+      var code = el.getAttribute("data-code") || window.currentFocusCode || window.focusedCode;
+      if(code) try{ installStuckTouchGuard(el, code); }catch(e){}
     });
-    console.log("[tools-fix] close+open patched");
+    try{
+      var mo=new MutationObserver(function(muts){
+        muts.forEach(function(m){
+          m.addedNodes && m.addedNodes.forEach(function(n){
+            if(n.nodeType!==1) return;
+            var screens = [];
+            if(n.matches && n.matches("[data-code]")) screens.push(n);
+            if(n.querySelectorAll) screens = screens.concat([].slice.call(n.querySelectorAll("[data-code],.phone-screen,.focus-screen")));
+            screens.forEach(function(el){
+              var code=el.getAttribute("data-code")||window.currentFocusCode||window.focusedCode;
+              if(code) installStuckTouchGuard(el, code);
+            });
+          });
+        });
+      });
+      mo.observe(document.body,{childList:true,subtree:true});
+    }catch(e){}
+
+    console.log("[tools-fix] touch-guard + modal ok");
   }catch(e){console.error("[tools-fix]",e)}
 })();
