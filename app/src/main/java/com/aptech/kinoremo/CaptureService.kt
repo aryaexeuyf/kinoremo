@@ -22,8 +22,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.os.IBinder
 import android.view.Surface
+import android.util.Log
 import java.io.ByteArrayOutputStream
 
 /**
@@ -50,21 +52,34 @@ class CaptureService : Service() {
         const val MSG_FRAME = 4
     }
 
+    // Keep ImageReader bitmap/JPEG work off the MediaCodec callback thread.
     private val thread = HandlerThread("kino-enc").apply { start() }
     private val h = Handler(thread.looper)
+    private val jpegThread = HandlerThread("kino-jpeg").apply { start() }
+    private val jpegHandler = Handler(jpegThread.looper)
 
-    private var projection: MediaProjection? = null
-    private var display: VirtualDisplay? = null
+    @Volatile private var projection: MediaProjection? = null
+    // Android 14+ allows exactly one createVirtualDisplay() per projection session.
+    // Both transports reuse this display and only switch its output Surface.
+    private var virtualDisplay: VirtualDisplay? = null
+    @Volatile private var attachedSurface: Surface? = null
+    private var displayW = 0
+    private var displayH = 0
+    private var displayDpi = 0
+    private var displayListenerRegistered = false
     private var jpegReader: ImageReader? = null
-    private var jpegDisplay: VirtualDisplay? = null
     private var jpegW = 0
     private var jpegH = 0
+    private var jpegQuality = 42
     @Volatile private var lastJpegBytes: ByteArray? = null
     @Volatile private var lastJpegAt = 0L
     private var codec: MediaCodec? = null
     private var surface: Surface? = null
+    @Volatile private var jpegStreaming = false
 
     private var wantW = 0
+    private var encoderW = 0
+    private var encoderH = 0
     private var kbps = 2000
     private var fps = 30
     private var curKey = ""
@@ -77,7 +92,12 @@ class CaptureService : Service() {
         override fun onDisplayAdded(displayId: Int) {}
         override fun onDisplayRemoved(displayId: Int) {}
         override fun onDisplayChanged(displayId: Int) {
-            h.post { if (projection != null && wantW > 0) reconfigure() }
+            h.post {
+                if (projection != null) {
+                    if (jpegStreaming) ensureJpegMirrorNow(jpegW.takeIf { it > 0 } ?: 480, jpegQuality)
+                    else if (wantW > 0) reconfigure()
+                }
+            }
         }
     }
 
@@ -88,18 +108,28 @@ class CaptureService : Service() {
         val code = intent?.getIntExtra("code", 0) ?: 0
         @Suppress("DEPRECATION")
         val data = intent?.getParcelableExtra<Intent>("data")
-        if (data == null || projection != null) return START_NOT_STICKY
+        if (projection != null) return START_NOT_STICKY
+        if (data == null) {
+            CloudBridge.onProjectionDenied()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val p = try { mpm.getMediaProjection(code, data) } catch (_: Exception) { null }
-        if (p == null) { stopSelf(); return START_NOT_STICKY }
+        if (p == null) {
+            CloudBridge.onProjectionDenied()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { h.post { release() }; stopSelf() }
         }, h)
         projection = p
         instance = this
         (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displayListener, h)
-        ensureJpegMirror(480)
+        displayListenerRegistered = true
         RemoteService.instance?.onCaptureChanged()
+        CloudBridge.onProjectionReady()
         return START_NOT_STICKY
     }
 
@@ -122,10 +152,20 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         instance = null
-        (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener)
-        h.post { release(); projection?.stop(); projection = null }
+        if (displayListenerRegistered) {
+            try { (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener) } catch (_: Exception) {}
+            displayListenerRegistered = false
+        }
+        h.post {
+            release()
+            val oldProjection = projection
+            projection = null
+            try { oldProjection?.stop() } catch (_: Exception) {}
+        }
         thread.quitSafely()
+        jpegThread.quitSafely()
         RemoteService.instance?.onCaptureChanged()
+        CloudBridge.onProjectionLost()
         super.onDestroy()
     }
 
@@ -140,78 +180,180 @@ class CaptureService : Service() {
 
     fun hasProjection(): Boolean = projection != null
 
-    fun ensureJpegMirror(maxW: Int = 480) {
+    /** Enable Firebase JPEG output. It shares the single projection display with H.264. */
+    fun setJpegStreaming(enabled: Boolean, maxW: Int = 480, quality: Int = 42) {
         h.post {
-            val p = projection ?: return@post
-            val sz = DeviceInfo.screenSize(this)
-            val tw = (minOf(maxW.coerceAtLeast(160), sz.x) / 2 * 2).coerceAtLeast(160)
-            val th = ((sz.y.toLong() * tw / sz.x).toInt() / 2 * 2).coerceAtLeast(2)
-            if (jpegReader != null && jpegW == tw && jpegH == th) return@post
-            releaseJpeg()
-            try {
-                val reader = ImageReader.newInstance(tw, th, PixelFormat.RGBA_8888, 2)
-                reader.setOnImageAvailableListener({ r ->
-                    val img = try { r.acquireLatestImage() } catch (_: Exception) { null } ?: return@setOnImageAvailableListener
-                    try {
-                        val plane = img.planes[0]
-                        val buf = plane.buffer
-                        val pixelStride = plane.pixelStride
-                        val rowStride = plane.rowStride
-                        val rowPadding = rowStride - pixelStride * tw
-                        val bmp = Bitmap.createBitmap(tw + rowPadding / pixelStride, th, Bitmap.Config.ARGB_8888)
-                        bmp.copyPixelsFromBuffer(buf)
-                        val cropped = if (bmp.width != tw) Bitmap.createBitmap(bmp, 0, 0, tw, th) else bmp
-                        val baos = ByteArrayOutputStream(48 * 1024)
-                        cropped.compress(Bitmap.CompressFormat.JPEG, 42, baos)
-                        lastJpegBytes = baos.toByteArray()
-                        lastJpegAt = System.currentTimeMillis()
-                        if (cropped !== bmp) bmp.recycle()
-                        cropped.recycle()
-                    } catch (_: Exception) {
-                    } finally {
-                        try { img.close() } catch (_: Exception) {}
-                    }
-                }, h)
-                jpegReader = reader
-                jpegW = tw; jpegH = th
-                jpegDisplay = p.createVirtualDisplay(
-                    "KinoRemoJpeg", tw, th, resources.displayMetrics.densityDpi,
-                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, h
-                )
-            } catch (_: Exception) {
-                releaseJpeg()
+            jpegStreaming = enabled
+            if (enabled) {
+                ensureJpegMirrorNow(maxW, quality)
+            } else {
+                releaseJpeg(keepVirtualDisplay = true)
+                if (wantW > 0) reconfigure()
             }
         }
     }
 
+    fun ensureJpegMirror(maxW: Int = 480, quality: Int = 42) {
+        h.post { ensureJpegMirrorNow(maxW, quality) }
+    }
+
+    private fun ensureJpegMirrorNow(maxW: Int, quality: Int) {
+        if (projection == null) return
+        val sz = DeviceInfo.screenSize(this)
+        val tw = (minOf(maxW.coerceAtLeast(160), sz.x) / 2 * 2).coerceAtLeast(160)
+        val th = ((sz.y.toLong() * tw / sz.x).toInt() / 2 * 2).coerceAtLeast(2)
+        val q = quality.coerceIn(25, 70)
+
+        if (jpegReader != null && jpegW == tw && jpegH == th && jpegQuality == q) {
+            if (codec != null) releaseEncoder()
+            attachVirtualDisplay(jpegReader!!.surface, tw, th)
+            return
+        }
+
+        releaseJpeg(keepVirtualDisplay = true)
+        try {
+            val reader = ImageReader.newInstance(tw, th, PixelFormat.RGBA_8888, 2)
+            reader.setOnImageAvailableListener({ r ->
+                val img = try { r.acquireLatestImage() } catch (_: Exception) { null } ?: return@setOnImageAvailableListener
+                try {
+                    val plane = img.planes[0]
+                    val buf = plane.buffer
+                    val pixelStride = plane.pixelStride
+                    val rowStride = plane.rowStride
+                    val rowPadding = rowStride - pixelStride * tw
+                    val paddedWidth = tw + rowPadding / pixelStride
+                    val bmp = Bitmap.createBitmap(paddedWidth, th, Bitmap.Config.ARGB_8888)
+                    buf.rewind()
+                    bmp.copyPixelsFromBuffer(buf)
+                    val cropped = if (paddedWidth != tw) Bitmap.createBitmap(bmp, 0, 0, tw, th) else bmp
+                    val baos = ByteArrayOutputStream(48 * 1024)
+                    cropped.compress(Bitmap.CompressFormat.JPEG, q, baos)
+                    lastJpegBytes = baos.toByteArray()
+                    lastJpegAt = SystemClock.elapsedRealtime()
+                    if (cropped !== bmp) bmp.recycle()
+                    cropped.recycle()
+                } catch (_: Exception) {
+                } finally {
+                    try { img.close() } catch (_: Exception) {}
+                }
+            }, jpegHandler)
+
+            jpegReader = reader
+            jpegW = tw
+            jpegH = th
+            jpegQuality = q
+            if (codec != null) releaseEncoder()
+            attachVirtualDisplay(reader.surface, tw, th)
+        } catch (e: Exception) {
+            Log.w("KinoRemoCapture", "JPEG mirror: ${e.message}")
+            releaseJpeg(keepVirtualDisplay = true)
+        }
+    }
+
+    /** Creates the projection display once; later changes only resize and swap surfaces. */
+    private fun attachVirtualDisplay(target: Surface, width: Int, height: Int): Boolean {
+        val p = projection ?: return false
+        val dpi = resources.displayMetrics.densityDpi
+        return try {
+            val current = virtualDisplay
+            if (current == null) {
+                virtualDisplay = p.createVirtualDisplay(
+                    "KinoRemo", width, height, dpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, target, null, h
+                )
+                if (virtualDisplay == null) return false
+            } else {
+                if (displayW != width || displayH != height || displayDpi != dpi) {
+                    current.resize(width, height, dpi)
+                }
+                if (attachedSurface !== target) current.setSurface(target)
+            }
+            attachedSurface = target
+            displayW = width
+            displayH = height
+            displayDpi = dpi
+            true
+        } catch (e: Exception) {
+            Log.e("KinoRemoCapture", "VirtualDisplay update failed", e)
+            RemoteService.instance?.notifyAll("err", "Screen stream could not be reconfigured")
+            false
+        }
+    }
+
+    private fun detachVirtualDisplaySurface() {
+        try { virtualDisplay?.setSurface(null) } catch (_: Exception) {}
+        attachedSurface = null
+    }
+
+    private fun releaseVirtualDisplay() {
+        try { virtualDisplay?.release() } catch (_: Exception) {}
+        virtualDisplay = null
+        attachedSurface = null
+        displayW = 0
+        displayH = 0
+        displayDpi = 0
+    }
+
     fun latestJpeg(maxAgeMs: Long = 1200L): ByteArray? {
         val bytes = lastJpegBytes ?: return null
-        if (System.currentTimeMillis() - lastJpegAt > maxAgeMs) return null
+        if (SystemClock.elapsedRealtime() - lastJpegAt > maxAgeMs) return null
         return bytes
     }
 
-    private fun release() {
-        display?.release(); display = null
-        releaseJpeg()
+    private fun releaseEncoder() {
+        val oldSurface = surface
+        if (oldSurface != null && attachedSurface === oldSurface) {
+            val reader = jpegReader
+            if (jpegStreaming && reader != null) attachVirtualDisplay(reader.surface, jpegW, jpegH)
+            else detachVirtualDisplaySurface()
+        }
         try { codec?.stop() } catch (_: Exception) {}
-        codec?.release(); codec = null
-        surface?.release(); surface = null
+        try { codec?.release() } catch (_: Exception) {}
+        codec = null
+        try { oldSurface?.release() } catch (_: Exception) {}
+        surface = null
+        encoderW = 0
+        encoderH = 0
         config = null
         curKey = ""
     }
 
-    private fun releaseJpeg() {
-        try { jpegDisplay?.release() } catch (_: Exception) {}
-        jpegDisplay = null
-        try { jpegReader?.close() } catch (_: Exception) {}
+    private fun release() {
+        jpegStreaming = false
+        releaseEncoder()
+        releaseJpeg(keepVirtualDisplay = true)
+        releaseVirtualDisplay()
+    }
+
+    private fun releaseJpeg(keepVirtualDisplay: Boolean) {
+        val reader = jpegReader
+        if (reader != null && attachedSurface === reader.surface) {
+            if (keepVirtualDisplay) detachVirtualDisplaySurface() else releaseVirtualDisplay()
+        }
+        try { reader?.close() } catch (_: Exception) {}
         jpegReader = null
-        jpegW = 0; jpegH = 0
+        jpegW = 0
+        jpegH = 0
         lastJpegBytes = null
+        lastJpegAt = 0L
     }
 
     private fun reconfigure() {
-        val p = projection ?: return
-        if (wantW <= 0) { release(); return }
+        if (projection == null) return
+
+        // Cloud JPEG and local H.264 are exclusive outputs of the same projection session.
+        if (jpegStreaming) {
+            if (codec != null) releaseEncoder()
+            ensureJpegMirrorNow(jpegW.takeIf { it > 0 } ?: 480, jpegQuality)
+            return
+        }
+
+        if (wantW <= 0) {
+            releaseEncoder()
+            detachVirtualDisplaySurface()
+            return
+        }
+
         val sz = DeviceInfo.screenSize(this)
         val tw = (minOf(wantW, sz.x) / 16 * 16).coerceAtLeast(160)
         val th = (sz.y.toLong() * tw / sz.x).toInt() / 16 * 16
@@ -224,34 +366,48 @@ class CaptureService : Service() {
                 return
             } catch (_: Exception) {}
         }
-        release()
+
+        releaseEncoder()
         val c = try { createEncoder(tw, th) } catch (e: Exception) {
-            RemoteService.instance?.notifyAll("err", "Video encoder error: ${'$'}{e.message}")
+            RemoteService.instance?.notifyAll("err", "Video encoder error: ${e.message}")
             return
         }
         codec = c
         curKey = key
-        val s = c.createInputSurface()
-        surface = s
-        c.start()
-        display = p.createVirtualDisplay(
-            "KinoRemo", tw, th, resources.displayMetrics.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, s, null, h
-        )
-        // Keep JPEG path for Firebase too
-        ensureJpegMirror(previewWSafe())
+        val inputSurface = try { c.createInputSurface() } catch (e: Exception) {
+            Log.e("KinoRemoCapture", "Encoder surface creation failed", e)
+            releaseEncoder()
+            return
+        }
+        surface = inputSurface
+        encoderW = tw
+        encoderH = th
+        try {
+            c.start()
+        } catch (e: Exception) {
+            Log.e("KinoRemoCapture", "Encoder start failed", e)
+            releaseEncoder()
+            return
+        }
+        if (!attachVirtualDisplay(inputSurface, tw, th)) {
+            releaseEncoder()
+        }
     }
-
-    private fun previewWSafe(): Int = wantW.takeIf { it > 0 } ?: 480
 
     private fun createEncoder(w: Int, hh: Int): MediaCodec {
         fun fmt(profile: Boolean) = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, hh).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_BIT_RATE, kbps * 1000)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10)
+            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, (1_000_000L / fps.coerceAtLeast(1)).coerceAtLeast(1L))
             if (Build.VERSION.SDK_INT >= 23) setInteger(MediaFormat.KEY_PRIORITY, 0)
+            if (Build.VERSION.SDK_INT >= 29) {
+                try { setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat()) } catch (_: Exception) {}
+            }
+            if (Build.VERSION.SDK_INT >= 30) {
+                try { setInteger(MediaFormat.KEY_LATENCY, 1) } catch (_: Exception) {}
+            }
             if (profile && Build.VERSION.SDK_INT >= 29) {
                 try {
                     setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
@@ -290,7 +446,7 @@ class CaptureService : Service() {
                 } catch (_: IllegalStateException) {}
             }
             override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
-                h.post { if (codec === this@CaptureService.codec) { release(); reconfigure() } }
+                h.post { if (codec === this@CaptureService.codec) { releaseEncoder(); reconfigure() } }
             }
         }, h)
         try {

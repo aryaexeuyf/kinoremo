@@ -4,13 +4,22 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Fetchly | Medsos Downloader</title>
+<script>
+  (function () {
+    try {
+      if (new URLSearchParams(location.search).get('embedded') === '1') {
+        document.documentElement.classList.add('native-shell');
+      }
+    } catch (_) {}
+  })();
+</script>
 <!-- Favicon -->
 <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/aryaexeuyf/Image/main/https://raw.githubusercontent.com/aryaexeuyf/Image/main/logo_g1.png">
 <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/aryaexeuyf/Image/main/https://raw.githubusercontent.com/aryaexeuyf/Image/main/logo_g1.png">
 <!-- Fonts -->
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <!-- Icons -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
 
 <style>
 /* ══════════════════════════════════════════════════
@@ -95,6 +104,16 @@ body.theme-basic #bg-ori { opacity:1; }
   transition:opacity 1s ease, visibility 1s ease;
 }
 #splash.off { opacity:0 !important; visibility:hidden !important; pointer-events:none; }
+html.native-shell #splash { display:none !important; }
+html.native-shell #bg-video,
+html.native-shell #sp-bg-video,
+html.native-shell #bg-img,
+html.native-shell #sp-bg-img { display:none !important; }
+html.native-shell #bg-ori { opacity:1 !important; }
+html.native-shell #bg-wrap { background:
+  radial-gradient(ellipse 70% 70% at 15% 20%,rgba(30,58,138,.25) 0%,transparent 60%),
+  radial-gradient(ellipse 55% 55% at 85% 80%,rgba(245,158,11,.08) 0%,transparent 55%),
+  linear-gradient(180deg,#030507 0%,#07090F 100%); }
 
 /* BG layer behind everything */
 #sp-bg-video, #sp-bg-img {
@@ -815,16 +834,16 @@ footer {
 <body>
 
 <!-- ══════════ BACKGROUND MUSIC ══════════ -->
-<audio id="bgm" loop preload="auto">
+<audio id="bgm" loop preload="none">
   <source src="https://github.com/user-attachments/files/25916033/SpotiDown.App.-.Aura.-.Klaus.mp3" type="audio/mpeg">
 </audio>
 
 <!-- ══════════ BACKGROUND ══════════ -->
 <div id="bg-wrap">
-  <video id="bg-video" autoplay muted loop playsinline preload="auto">
+  <video id="bg-video" muted loop playsinline preload="none">
     <source src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" type="video/mp4">
   </video>
-  <img id="bg-img" src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
+  <img id="bg-img" data-bg-src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
   <div id="bg-ori"></div>
   <div class="orb orb-a"></div>
   <div class="orb orb-b"></div>
@@ -834,10 +853,10 @@ footer {
 <!-- ══════════ SPLASH ══════════ -->
 <div id="splash">
   <!-- BG layers -->
-  <video id="sp-bg-video" autoplay muted loop playsinline preload="auto">
+  <video id="sp-bg-video" muted loop playsinline preload="none">
     <source src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" type="video/mp4">
   </video>
-  <img id="sp-bg-img" src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
+  <img id="sp-bg-img" data-bg-src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
   <canvas id="sp-canvas"></canvas>
   <div class="sp-sweep"></div>
   <div class="cin-bar top"></div>
@@ -1133,6 +1152,11 @@ footer {
 <script>
 'use strict';
 
+const IS_NATIVE_WEBVIEW = (() => {
+  try { return new URLSearchParams(location.search).get('embedded') === '1'; }
+  catch (_) { return document.documentElement.classList.contains('native-shell'); }
+})();
+
 /* ─── SETTINGS ─────────────────────────── */
 const SK = 'g1ng_v5';
 function loadS(){ try{ return JSON.parse(localStorage.getItem(SK)) || {}; } catch{ return {}; } }
@@ -1224,75 +1248,51 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-/* ─── IMPROVED FULLSCREEN SYSTEM ───────── */
+/* ─── FULLSCREEN (browser-only) ───────── */
 let _fsLocked = false;
 let fsRetryCount = 0;
-const FS_CHECK_INTERVAL = 2000; // Check every 2 seconds
+const FS_CHECK_INTERVAL = 2000;
 
 function tryFS() {
-  if(_fsLocked) return;
-  
+  if(IS_NATIVE_WEBVIEW || _fsLocked) return;
   const e = document.documentElement;
   const req = e.requestFullscreen || e.webkitRequestFullscreen || e.mozRequestFullScreen || e.msRequestFullscreen;
-  
-  if(!req) {
-    console.log('Fullscreen not supported');
-    return;
-  }
-  
-  req.call(e).then(() => { 
-    _fsLocked = true; 
-    fsRetryCount = 0;
-    console.log('Fullscreen enabled');
-  }).catch((err) => {
-    console.log('Fullscreen failed:', err);
-    // Will retry via interval
-  });
+  if(!req) return;
+  try {
+    const p = req.call(e);
+    if(p && p.then) p.then(() => { _fsLocked = true; fsRetryCount = 0; }).catch(() => {});
+  } catch (_) {}
 }
 
-// Periodic check for fullscreen
-setInterval(() => {
-  if(!_fsLocked && document.readyState === 'complete') {
-    fsRetryCount++;
-    if(fsRetryCount < 5) { // Max 5 retries
-      tryFS();
-    }
-  }
-}, FS_CHECK_INTERVAL);
-
-// Re-enter when user exits
-['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(ev => {
-  document.addEventListener(ev, () => {
-    const fs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
-    if(!fs && _fsLocked) {
-      _fsLocked = false;
-      setTimeout(tryFS, 500);
-    }
+if(!IS_NATIVE_WEBVIEW) {
+  setInterval(() => {
+    if(!_fsLocked && document.readyState === 'complete' && ++fsRetryCount < 5) tryFS();
+  }, FS_CHECK_INTERVAL);
+  ['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(ev => {
+    document.addEventListener(ev, () => {
+      const fs = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement;
+      if(!fs && _fsLocked) { _fsLocked = false; setTimeout(tryFS, 500); }
+    });
   });
-});
-
-// Try fullscreen on user interaction
-document.addEventListener('click', () => {
-  if(!_fsLocked) {
-    tryFS();
-  }
-}, { once: true });
+  document.addEventListener('click', () => { if(!_fsLocked) tryFS(); }, { once: true });
+}
 
 /* ─── BACKGROUND VIDEO ───────────────────── */
 function setupBG(vidId, imgId){
   const v = document.getElementById(vidId);
   const im = document.getElementById(imgId);
   if(!v || !im) return;
-  
+  const imgSrc = im.dataset.bgSrc;
+  if(imgSrc && !im.getAttribute('src')) im.setAttribute('src', imgSrc);
+
   const showImg = ()=>{ v.style.display='none'; im.style.display='block'; };
   
   v.addEventListener('error', showImg, {once:true});
   v.addEventListener('stalled', ()=> setTimeout(()=>{ if(v.readyState<2) showImg(); },3000) );
   
   const doPlay = ()=> v.play().catch(showImg);
-  
-  if(v.readyState >= 2) doPlay();
-  else v.addEventListener('canplay', doPlay, {once:true});
+  // Explicitly start only in the normal browser path; native WebView skips setupBG.
+  doPlay();
   
   setTimeout(()=>{ if(v.paused && !v.ended) showImg(); }, 5000);
 }
@@ -1376,19 +1376,31 @@ function initParticles(){
 let _splashRaf = null;
 
 function showSplash(){
+  if(IS_NATIVE_WEBVIEW){
+    const splash = document.getElementById('splash');
+    if(splash) splash.remove();
+    ['bg-video','sp-bg-video'].forEach(id=>{
+      const v=document.getElementById(id);
+      if(v){
+        try{v.pause();}catch(_){}
+        v.removeAttribute('src');
+        v.querySelectorAll('source').forEach(s=>s.removeAttribute('src'));
+        try{v.load();}catch(_){}
+      }
+    });
+    ['bg-img','sp-bg-img'].forEach(id=>{
+      const img=document.getElementById(id);
+      if(img) img.removeAttribute('src');
+    });
+    return;
+  }
+
   _splashRaf = initParticles();
   setupBG('sp-bg-video','sp-bg-img');
-  
-  // Try fullscreen
   tryFS();
-  
-  // Hide splash after animation
   setTimeout(()=>{
     document.getElementById('splash').classList.add('off');
-    
-    // Start music after splash
     initMusic();
-    
     setTimeout(()=>{
       document.getElementById('splash').style.display='none';
       if(_splashRaf) cancelAnimationFrame(_splashRaf);
@@ -2225,16 +2237,12 @@ function closeDon(){
 
 /* ─── INIT ───────────────────────────────── */
 document.addEventListener('DOMContentLoaded', ()=>{
-  // Load settings
   const s = loadS();
   if(s.noLag){ document.getElementById('tog-nolag').checked=true; applyNoLag(); }
-  setTheme(s.theme || 'video');
+  setTheme(s.theme || (IS_NATIVE_WEBVIEW ? 'ori' : 'video'));
   if(s.autoPaste) document.getElementById('tog-autopaste').checked=true;
-  
-  // Setup background video
-  setupBG('bg-video','bg-img');
-  
-  // Show splash
+
+  if(!IS_NATIVE_WEBVIEW) setupBG('bg-video','bg-img');
   showSplash();
 });
 </script>
