@@ -1,19 +1,40 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>KinoRemo</title>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>KinoRemo</title>
 <style>body{margin:0;background:#0a0b0f;color:#eceef4;font-family:system-ui;display:grid;place-items:center;min-height:100vh}</style>
-</head><body><p id="m">Memuat…</p>
+</head>
+<body>
+<p id="m">Memuat KinoRemo…</p>
 <script>
-(async()=>{
-  const m=document.getElementById("m");
-  try{
-    const texts=[];
-    for(let i=0;i<8;i++){
-      const t=await fetch("./fixd_"+i+".txt?t="+Date.now()).then(r=>{if(!r.ok)throw new Error("part "+i);return r.text()});
-      texts.push(t.trim());
+(async function () {
+  var m = document.getElementById("m");
+  var sources = [
+    "https://cdn.jsdelivr.net/gh/aryaexeuyf/kinoremo@48040de10662/docs/index.html",
+    "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/48040de10662/docs/index.html"
+  ];
+  var lastErr = null;
+  for (var i = 0; i < sources.length; i++) {
+    try {
+      var r = await fetch(sources[i], { cache: "no-store" });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      var html = await r.text();
+      if (html.length < 1000 || html.indexOf("bindScreen") < 0) throw new Error("invalid html");
+      document.open();
+      document.write(html);
+      document.close();
+      var s = document.createElement("script");
+      s.src = "./tools-fix.js?t=" + Date.now();
+      document.head.appendChild(s);
+      return;
+    } catch (e) {
+      lastErr = e;
     }
-    const bin=Uint8Array.from(atob(texts.join("")),c=>c.charCodeAt(0));
-    const html=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-    document.open();document.write(html);document.close();
-  }catch(e){m.textContent="Gagal: "+e;console.error(e)}
+  }
+  m.textContent = "Gagal memuat UI: " + lastErr;
 })();
-</script></body></html>
+</script>
+</body>
+</html>
