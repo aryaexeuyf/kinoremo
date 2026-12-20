@@ -65,6 +65,7 @@ class CaptureService : Service() {
     private var displayW = 0
     private var displayH = 0
     private var displayDpi = 0
+    private var displayListenerRegistered = false
     private var jpegReader: ImageReader? = null
     private var jpegW = 0
     private var jpegH = 0
@@ -109,13 +110,18 @@ class CaptureService : Service() {
         if (data == null || projection != null) return START_NOT_STICKY
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val p = try { mpm.getMediaProjection(code, data) } catch (_: Exception) { null }
-        if (p == null) { stopSelf(); return START_NOT_STICKY }
+        if (p == null) {
+            CloudBridge.onProjectionDenied()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         p.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() { h.post { release() }; stopSelf() }
         }, h)
         projection = p
         instance = this
         (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displayListener, h)
+        displayListenerRegistered = true
         RemoteService.instance?.onCaptureChanged()
         CloudBridge.onProjectionReady()
         return START_NOT_STICKY
@@ -140,8 +146,16 @@ class CaptureService : Service() {
 
     override fun onDestroy() {
         instance = null
-        (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener)
-        h.post { release(); projection?.stop(); projection = null }
+        if (displayListenerRegistered) {
+            try { (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener) } catch (_: Exception) {}
+            displayListenerRegistered = false
+        }
+        h.post {
+            release()
+            val oldProjection = projection
+            projection = null
+            try { oldProjection?.stop() } catch (_: Exception) {}
+        }
         thread.quitSafely()
         jpegThread.quitSafely()
         RemoteService.instance?.onCaptureChanged()
