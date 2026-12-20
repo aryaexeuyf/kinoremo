@@ -57,7 +57,7 @@ class CaptureService : Service() {
     private val jpegThread = HandlerThread("kino-jpeg").apply { start() }
     private val jpegHandler = Handler(jpegThread.looper)
 
-    private var projection: MediaProjection? = null
+    @Volatile private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var jpegReader: ImageReader? = null
     private var jpegDisplay: VirtualDisplay? = null
@@ -132,6 +132,7 @@ class CaptureService : Service() {
         thread.quitSafely()
         jpegThread.quitSafely()
         RemoteService.instance?.onCaptureChanged()
+        CloudBridge.onProjectionLost()
         super.onDestroy()
     }
 
