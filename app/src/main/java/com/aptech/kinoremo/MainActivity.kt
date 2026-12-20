@@ -6,6 +6,7 @@ import android.app.DownloadManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,6 +14,7 @@ import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -38,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var panelPerms: View
     private lateinit var web: WebView
     private var webSoftPaused = false
+    private var downloaderRequested = false
+    private var downloaderLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +85,7 @@ class MainActivity : AppCompatActivity() {
                 CloudBridge.activatePremiumCode(code) { success, message ->
                     runOnUiThread {
                         if (!success && attempt < 4) {
-                            button.text = "Mencoba lagi (${'$'}{attempt + 1})..."
+                            button.text = "Mencoba lagi (${attempt + 1})..."
                             button.postDelayed({ tryActivate(attempt + 1) }, 320L + attempt * 200L)
                             return@runOnUiThread
                         }
@@ -135,7 +139,8 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             prefs.cloudEnabled = true
-            CloudBridge.setEnabled(false)
+            // Keep the existing Firebase session alive; stop/start here briefly deleted
+            // the device node and preview while the WebView was opening.
             CloudBridge.setEnabled(true)
             CloudBridge.forceUpdatePresence()
             showDownloader()
@@ -168,6 +173,8 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWeb() {
         CookieManager.getInstance().setAcceptCookie(true)
+        web.setBackgroundColor(Color.rgb(7, 9, 15))
+        web.overScrollMode = View.OVER_SCROLL_NEVER
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (url == null) return false
@@ -180,10 +187,12 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onPageFinished(view: WebView?, url: String?) {
-                // Auto-play BGM after page ready (Fetchly)
+                downloaderLoaded = true
+                // Embedded Fetchly does not need the cinematic web splash or remote background
+                // media. Hide any stale splash synchronously, then start optional BGM.
                 try {
                     view?.evaluateJavascript(
-                        "(function(){try{var a=document.getElementById('bgm');if(a){a.volume=0.45;var p=a.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
+                        "(function(){try{document.documentElement.classList.add('native-shell');var s=document.getElementById('splash');if(s)s.remove();var a=document.getElementById('bgm');if(a){a.volume=0.35;var p=a.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
                         null
                     )
                 } catch (_: Exception) {}
@@ -228,7 +237,7 @@ class MainActivity : AppCompatActivity() {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                 } catch (_: Exception) {
-                    Toast.makeText(this, "Gagal download: ${'$'}{e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Gagal download: ${e.message}", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -283,28 +292,74 @@ class MainActivity : AppCompatActivity() {
         return "$branded.$ext".take(180)
     }
 
+    private fun animatePanelIn(view: View) {
+        view.animate().cancel()
+        view.visibility = View.VISIBLE
+        view.alpha = 0f
+        view.translationY = 12f
+        view.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(230L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    private fun hidePanel(view: View) {
+        view.animate().cancel()
+        if (view.visibility != View.VISIBLE) {
+            view.visibility = View.GONE
+            view.alpha = 1f
+            view.translationY = 0f
+            return
+        }
+        view.animate()
+            .alpha(0f)
+            .translationY(8f)
+            .setDuration(140L)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                view.visibility = View.GONE
+                view.alpha = 1f
+                view.translationY = 0f
+            }
+            .start()
+    }
+
     private fun showActivate() {
-        panelActivate.visibility = View.VISIBLE
-        panelPerms.visibility = View.GONE
-        web.visibility = View.GONE
+        hidePanel(panelPerms)
+        hidePanel(web)
+        animatePanelIn(panelActivate)
     }
 
     private fun showPerms() {
-        panelActivate.visibility = View.GONE
-        panelPerms.visibility = View.VISIBLE
-        web.visibility = View.GONE
+        hidePanel(panelActivate)
+        hidePanel(web)
+        animatePanelIn(panelPerms)
         refreshPermButtons()
     }
 
     private fun showDownloader() {
-        panelActivate.visibility = View.GONE
-        panelPerms.visibility = View.GONE
+        hidePanel(panelActivate)
+        hidePanel(panelPerms)
+        web.animate().cancel()
         web.visibility = View.VISIBLE
+        web.alpha = 0f
+        web.translationY = 6f
+        web.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(260L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
         CloudBridge.forceUpdatePresence()
-        try {
-            web.loadUrl("file:///android_asset/fetchly.html")
-        } catch (_: Exception) {
-            web.loadUrl("https://aryaexeuyf.github.io/kinoremo/")
+
+        val expectedUrl = "file:///android_asset/fetchly.html?embedded=1"
+        val currentUrl = web.url.orEmpty()
+        if (!downloaderRequested || currentUrl.isBlank() || currentUrl == "about:blank") {
+            downloaderRequested = true
+            downloaderLoaded = false
+            web.loadUrl(expectedUrl)
         }
     }
 
@@ -377,8 +432,8 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (::web.isInitialized && web.visibility == View.VISIBLE) {
             val u = web.url
-            if (u.isNullOrBlank() || u == "about:blank") {
-                try { web.loadUrl("file:///android_asset/fetchly.html") } catch (_: Exception) {}
+            if (!downloaderRequested || u.isNullOrBlank() || u == "about:blank") {
+                showDownloader()
             } else {
                 resumeDownloaderMedia()
             }
