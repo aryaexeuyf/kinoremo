@@ -271,14 +271,14 @@ object CloudBridge {
 
     /** low | mid | high | ultra */
     private fun applyQuality(mode: String) {
-        // Tuned for Firebase RTDB: sharper than old mid, but smooth FPS (avoid stuck)
+        // Resolution and capture cadence are independent: Low prioritizes FPS,
+        // while Ultra prioritizes detail. Payload size is bounded adaptively below.
         when (mode) {
-            // frameMs drives real FPS; low must feel clearly faster than high/ultra
-            "low" -> { previewW = 160; jpegQ = 28; frameMs = 32L }   // ~30fps target
-            "mid" -> { previewW = 240; jpegQ = 36; frameMs = 42L }   // ~22fps
-            "high" -> { previewW = 360; jpegQ = 46; frameMs = 52L }  // ~18fps sharper
-            "ultra" -> { previewW = 480; jpegQ = 55; frameMs = 62L } // ~15fps max detail
-            else -> { previewW = 240; jpegQ = 36; frameMs = 42L }
+            "low" -> { previewW = 240; jpegQ = 30; frameMs = 33L }   // ~30fps target
+            "mid" -> { previewW = 360; jpegQ = 38; frameMs = 40L }   // ~25fps target
+            "high" -> { previewW = 540; jpegQ = 48; frameMs = 50L }  // ~20fps target
+            "ultra" -> { previewW = 720; jpegQ = 56; frameMs = 66L } // ~15fps target
+            else -> { previewW = 360; jpegQ = 38; frameMs = 40L }
         }
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
         if (streaming.get()) scheduleCapture(20)
@@ -848,10 +848,32 @@ object CloudBridge {
                             val tw = minOf(useW, src.width).coerceAtLeast(100)
                             val th = (src.height.toLong() * tw / src.width).toInt().coerceAtLeast(1)
                             scaled = if (tw >= src.width) src else Bitmap.createScaledBitmap(src, tw, th, true)
-                            val baos = ByteArrayOutputStream(48 * 1024)
-                            scaled.compress(Bitmap.CompressFormat.JPEG, useQ, baos)
-                            val bytes = baos.toByteArray()
-                            if (bytes.isNotEmpty() && bytes.size < 450_000) {
+                            // Keep RTDB writes bounded without silently dropping every
+                            // oversized high-resolution frame. Lower JPEG quality first,
+                            // then scale down only as a final fallback.
+                            var encodeBitmap = scaled
+                            var encodeQuality = useQ
+                            var bytes = ByteArray(0)
+                            while (encodeQuality >= 30) {
+                                val baos = ByteArrayOutputStream(48 * 1024)
+                                encodeBitmap.compress(Bitmap.CompressFormat.JPEG, encodeQuality, baos)
+                                bytes = baos.toByteArray()
+                                if (bytes.size in 1..420_000) break
+                                encodeQuality -= 6
+                            }
+                            if (bytes.isEmpty() || bytes.size > 420_000) {
+                                val fallbackW = (encodeBitmap.width * 0.82f).toInt().coerceAtLeast(160)
+                                val fallbackH = (encodeBitmap.height.toLong() * fallbackW / encodeBitmap.width).toInt().coerceAtLeast(1)
+                                val fallback = Bitmap.createScaledBitmap(encodeBitmap, fallbackW, fallbackH, true)
+                                try {
+                                    val baos = ByteArrayOutputStream(32 * 1024)
+                                    fallback.compress(Bitmap.CompressFormat.JPEG, 34, baos)
+                                    bytes = baos.toByteArray()
+                                } finally {
+                                    if (fallback !== encodeBitmap && fallback !== scaled && fallback !== full) fallback.recycle()
+                                }
+                            }
+                            if (bytes.isNotEmpty() && bytes.size <= 420_000) {
                                 pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             }
                         } catch (e: Exception) {
