@@ -25,6 +25,7 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import android.os.IBinder
 import android.view.Surface
+import android.util.Log
 import java.io.ByteArrayOutputStream
 
 /**
