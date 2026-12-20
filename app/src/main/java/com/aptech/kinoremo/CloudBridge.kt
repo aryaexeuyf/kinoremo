@@ -282,11 +282,11 @@ object CloudBridge {
         // Resolution and capture cadence are independent: Low prioritizes FPS,
         // while Ultra prioritizes detail. Payload size is bounded adaptively below.
         when (mode) {
-            "low" -> { previewW = 240; jpegQ = 29; frameMs = 40L }   // responsive / small payload
-            "mid" -> { previewW = 360; jpegQ = 34; frameMs = 50L }   // balanced
-            "high" -> { previewW = 540; jpegQ = 40; frameMs = 70L }  // detail without flooding RTDB
-            "ultra" -> { previewW = 720; jpegQ = 45; frameMs = 90L } // maximum detail
-            else -> { previewW = 360; jpegQ = 34; frameMs = 50L }
+            "low" -> { previewW = 240; jpegQ = 29; frameMs = 33L }   // up to ~30 fps target
+            "mid" -> { previewW = 360; jpegQ = 34; frameMs = 40L }   // up to ~25 fps target
+            "high" -> { previewW = 540; jpegQ = 40; frameMs = 50L }  // up to ~20 fps target
+            "ultra" -> { previewW = 720; jpegQ = 45; frameMs = 66L } // up to ~15 fps target
+            else -> { previewW = 360; jpegQ = 34; frameMs = 40L }
         }
         projectionPreviewW = previewW
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
@@ -434,8 +434,8 @@ object CloudBridge {
             }
         }
 
-        // Recover if a Firebase task never completes; normal failures are handled by the task.
-        cap.postDelayed({ finish(false) }, 5000L)
+        // Keep at most one RTDB write outstanding. When offline, wait for Firebase's
+        // reconnect/ACK instead of queuing stale frames that would arrive minutes late.
         try {
             db.child("previews").child(pin).setValue(payload)
                 .addOnCompleteListener { task -> finish(task.isSuccessful) }
