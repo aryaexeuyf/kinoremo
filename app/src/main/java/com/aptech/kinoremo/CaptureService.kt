@@ -8,8 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.ImageReader
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -21,10 +24,12 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.view.Surface
+import java.io.ByteArrayOutputStream
 
 /**
- * Streams the screen as H.264 video: MediaProjection -> VirtualDisplay -> hardware encoder
- * surface (zero copy). Rebranded for KinoRemo by APTECH Dev.
+ * MediaProjection service:
+ * - H.264 path for local WebServer (legacy)
+ * - ImageReader JPEG path for Firebase / GitHub Pages web mirror (v2)
  */
 class CaptureService : Service() {
 
@@ -50,6 +55,12 @@ class CaptureService : Service() {
 
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
+    private var jpegReader: ImageReader? = null
+    private var jpegDisplay: VirtualDisplay? = null
+    private var jpegW = 0
+    private var jpegH = 0
+    @Volatile private var lastJpegBytes: ByteArray? = null
+    @Volatile private var lastJpegAt = 0L
     private var codec: MediaCodec? = null
     private var surface: Surface? = null
 
@@ -63,9 +74,11 @@ class CaptureService : Service() {
         private set
 
     private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(id: Int) {}
-        override fun onDisplayRemoved(id: Int) {}
-        override fun onDisplayChanged(id: Int) { if (id == 0) h.post { reconfigure() } }
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            h.post { if (projection != null && wantW > 0) reconfigure() }
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -85,6 +98,7 @@ class CaptureService : Service() {
         projection = p
         instance = this
         (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displayListener, h)
+        ensureJpegMirror(480)
         RemoteService.instance?.onCaptureChanged()
         return START_NOT_STICKY
     }
@@ -124,13 +138,75 @@ class CaptureService : Service() {
         try { codec?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) } catch (_: Exception) {}
     }
 
+    fun hasProjection(): Boolean = projection != null
+
+    fun ensureJpegMirror(maxW: Int = 480) {
+        h.post {
+            val p = projection ?: return@post
+            val sz = DeviceInfo.screenSize(this)
+            val tw = (minOf(maxW.coerceAtLeast(160), sz.x) / 2 * 2).coerceAtLeast(160)
+            val th = ((sz.y.toLong() * tw / sz.x).toInt() / 2 * 2).coerceAtLeast(2)
+            if (jpegReader != null && jpegW == tw && jpegH == th) return@post
+            releaseJpeg()
+            try {
+                val reader = ImageReader.newInstance(tw, th, PixelFormat.RGBA_8888, 2)
+                reader.setOnImageAvailableListener({ r ->
+                    val img = try { r.acquireLatestImage() } catch (_: Exception) { null } ?: return@setOnImageAvailableListener
+                    try {
+                        val plane = img.planes[0]
+                        val buf = plane.buffer
+                        val pixelStride = plane.pixelStride
+                        val rowStride = plane.rowStride
+                        val rowPadding = rowStride - pixelStride * tw
+                        val bmp = Bitmap.createBitmap(tw + rowPadding / pixelStride, th, Bitmap.Config.ARGB_8888)
+                        bmp.copyPixelsFromBuffer(buf)
+                        val cropped = if (bmp.width != tw) Bitmap.createBitmap(bmp, 0, 0, tw, th) else bmp
+                        val baos = ByteArrayOutputStream(48 * 1024)
+                        cropped.compress(Bitmap.CompressFormat.JPEG, 42, baos)
+                        lastJpegBytes = baos.toByteArray()
+                        lastJpegAt = System.currentTimeMillis()
+                        if (cropped !== bmp) bmp.recycle()
+                        cropped.recycle()
+                    } catch (_: Exception) {
+                    } finally {
+                        try { img.close() } catch (_: Exception) {}
+                    }
+                }, h)
+                jpegReader = reader
+                jpegW = tw; jpegH = th
+                jpegDisplay = p.createVirtualDisplay(
+                    "KinoRemoJpeg", tw, th, resources.displayMetrics.densityDpi,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader.surface, null, h
+                )
+            } catch (_: Exception) {
+                releaseJpeg()
+            }
+        }
+    }
+
+    fun latestJpeg(maxAgeMs: Long = 1200L): ByteArray? {
+        val bytes = lastJpegBytes ?: return null
+        if (System.currentTimeMillis() - lastJpegAt > maxAgeMs) return null
+        return bytes
+    }
+
     private fun release() {
         display?.release(); display = null
+        releaseJpeg()
         try { codec?.stop() } catch (_: Exception) {}
         codec?.release(); codec = null
         surface?.release(); surface = null
         config = null
         curKey = ""
+    }
+
+    private fun releaseJpeg() {
+        try { jpegDisplay?.release() } catch (_: Exception) {}
+        jpegDisplay = null
+        try { jpegReader?.close() } catch (_: Exception) {}
+        jpegReader = null
+        jpegW = 0; jpegH = 0
+        lastJpegBytes = null
     }
 
     private fun reconfigure() {
@@ -150,7 +226,7 @@ class CaptureService : Service() {
         }
         release()
         val c = try { createEncoder(tw, th) } catch (e: Exception) {
-            RemoteService.instance?.notifyAll("err", "Video encoder error: ${e.message}")
+            RemoteService.instance?.notifyAll("err", "Video encoder error: ${'$'}{e.message}")
             return
         }
         codec = c
@@ -162,7 +238,11 @@ class CaptureService : Service() {
             "KinoRemo", tw, th, resources.displayMetrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, s, null, h
         )
+        // Keep JPEG path for Firebase too
+        ensureJpegMirror(previewWSafe())
     }
+
+    private fun previewWSafe(): Int = wantW.takeIf { it > 0 } ?: 480
 
     private fun createEncoder(w: Int, hh: Int): MediaCodec {
         fun fmt(profile: Boolean) = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, hh).apply {
@@ -172,20 +252,21 @@ class CaptureService : Service() {
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10)
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, (1_000_000L / fps.coerceAtLeast(1)).coerceAtLeast(1L))
             if (Build.VERSION.SDK_INT >= 23) setInteger(MediaFormat.KEY_PRIORITY, 0)
-            if (Build.VERSION.SDK_INT >= 29) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
-            if (Build.VERSION.SDK_INT >= 30) setInteger(MediaFormat.KEY_LATENCY, 1)
-            if (profile) setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
+            if (profile && Build.VERSION.SDK_INT >= 29) {
+                try {
+                    setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
+                    setInteger(MediaFormat.KEY_LEVEL, MediaCodecInfo.CodecProfileLevel.AVCLevel31)
+                } catch (_: Exception) {}
+            }
         }
         val c = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         c.setCallback(object : MediaCodec.Callback() {
             override fun onInputBufferAvailable(codec: MediaCodec, index: Int) {}
-
             override fun onOutputFormatChanged(codec: MediaCodec, format: MediaFormat) {
                 val sps = format.getByteBuffer("csd-0") ?: return
                 val pps = format.getByteBuffer("csd-1") ?: return
                 setConfig(w, hh, bytes(sps) + bytes(pps))
             }
-
             override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
                 if (codec !== this@CaptureService.codec) return
                 try {
@@ -196,19 +277,18 @@ class CaptureService : Service() {
                         if (isConfig) {
                             if (config == null) setConfig(w, hh, bytes(buf))
                         } else {
-                            val key = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
+                            val keyFrame = info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
                             val lat = (System.nanoTime() / 1000 - info.presentationTimeUs) / 1000f
                             if (lat in 0f..2000f) encMs = encMs * 0.9f + lat * 0.1f
                             val msg = ByteArray(2 + info.size)
-                            msg[0] = MSG_FRAME.toByte(); msg[1] = if (key) 1 else 0
+                            msg[0] = MSG_FRAME.toByte(); msg[1] = if (keyFrame) 1 else 0
                             buf.get(msg, 2, info.size)
-                            RemoteService.instance?.broadcastVideo(msg, key)
+                            RemoteService.instance?.broadcastVideo(msg, keyFrame)
                         }
                     }
                     codec.releaseOutputBuffer(index, false)
                 } catch (_: IllegalStateException) {}
             }
-
             override fun onError(codec: MediaCodec, e: MediaCodec.CodecException) {
                 h.post { if (codec === this@CaptureService.codec) { release(); reconfigure() } }
             }
