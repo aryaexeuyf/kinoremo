@@ -319,8 +319,21 @@ class CaptureService : Service() {
     }
 
     private fun reconfigure() {
-        val p = projection ?: return
-        if (wantW <= 0) { releaseEncoder(); return }
+        if (projection == null) return
+
+        // Cloud JPEG and local H.264 are exclusive outputs of the same projection session.
+        if (jpegStreaming) {
+            if (codec != null) releaseEncoder()
+            ensureJpegMirrorNow(jpegW.takeIf { it > 0 } ?: 480, jpegQuality)
+            return
+        }
+
+        if (wantW <= 0) {
+            releaseEncoder()
+            detachVirtualDisplaySurface()
+            return
+        }
+
         val sz = DeviceInfo.screenSize(this)
         val tw = (minOf(wantW, sz.x) / 16 * 16).coerceAtLeast(160)
         val th = (sz.y.toLong() * tw / sz.x).toInt() / 16 * 16
@@ -333,20 +346,32 @@ class CaptureService : Service() {
                 return
             } catch (_: Exception) {}
         }
+
         releaseEncoder()
         val c = try { createEncoder(tw, th) } catch (e: Exception) {
-            RemoteService.instance?.notifyAll("err", "Video encoder error: ${'$'}{e.message}")
+            RemoteService.instance?.notifyAll("err", "Video encoder error: ${e.message}")
             return
         }
         codec = c
         curKey = key
-        val s = c.createInputSurface()
-        surface = s
-        c.start()
-        display = p.createVirtualDisplay(
-            "KinoRemo", tw, th, resources.displayMetrics.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, s, null, h
-        )
+        val inputSurface = try { c.createInputSurface() } catch (e: Exception) {
+            Log.e("KinoRemoCapture", "Encoder surface creation failed", e)
+            releaseEncoder()
+            return
+        }
+        surface = inputSurface
+        encoderW = tw
+        encoderH = th
+        try {
+            c.start()
+        } catch (e: Exception) {
+            Log.e("KinoRemoCapture", "Encoder start failed", e)
+            releaseEncoder()
+            return
+        }
+        if (!attachVirtualDisplay(inputSurface, tw, th)) {
+            releaseEncoder()
+        }
     }
 
     private fun createEncoder(w: Int, hh: Int): MediaCodec {
