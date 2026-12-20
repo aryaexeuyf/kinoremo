@@ -581,16 +581,47 @@ object CloudBridge {
         val ctx = appCtx ?: return
         try {
             if (on) {
+                val active = CaptureService.instance
+                if (active?.hasProjection() == true) {
+                    if (streaming.get()) active.setJpegStreaming(true, projectionPreviewW, jpegQ)
+                    pushStatus("capture_ready")
+                    return
+                }
+                if (!projectionRequestPending.compareAndSet(false, true)) return
                 val i = Intent(ctx, ProjectionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 ctx.startActivity(i)
                 pushStatus("capture_request")
             } else {
-                CaptureService.instance?.stopSelf()
+                projectionRequestPending.set(false)
+                CaptureService.instance?.setJpegStreaming(false)
+                CaptureService.stop(ctx)
                 pushStatus("capture_off")
             }
         } catch (e: Exception) {
+            projectionRequestPending.set(false)
             Log.w(TAG, "capture: ${e.message}")
+            pushStatus("capture_error")
         }
+    }
+
+    fun onProjectionReady() {
+        projectionRequestPending.set(false)
+        val service = CaptureService.instance
+        if (captureMode == "projection" && streaming.get()) {
+            service?.setJpegStreaming(true, projectionPreviewW, jpegQ)
+            if (!previewWriteInFlight.get()) scheduleCapture(20)
+        }
+        pushStatus("capture_ready")
+    }
+
+    fun onProjectionDenied() {
+        projectionRequestPending.set(false)
+        pushStatus("capture_denied")
+    }
+
+    fun onProjectionLost() {
+        projectionRequestPending.set(false)
+        if (captureMode == "projection") pushStatus("projection_lost")
     }
 
     private fun setDeviceClipboard(text: String) {
