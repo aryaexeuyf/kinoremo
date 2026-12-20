@@ -157,22 +157,29 @@ class MainActivity : AppCompatActivity() {
 
         web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
             try {
+                val fileName = resolveDownloadFileName(url, contentDisposition, mimeType)
                 val request = DownloadManager.Request(Uri.parse(url))
-                request.setMimeType(mimeType)
+                val safeMime = when {
+                    !mimeType.isNullOrBlank() && !mimeType.contains("octet-stream") && !mimeType.contains("php") -> mimeType
+                    fileName.endsWith(".mp4", true) -> "video/mp4"
+                    fileName.endsWith(".mp3", true) -> "audio/mpeg"
+                    fileName.endsWith(".jpg", true) || fileName.endsWith(".jpeg", true) -> "image/jpeg"
+                    fileName.endsWith(".png", true) -> "image/png"
+                    fileName.endsWith(".webm", true) -> "video/webm"
+                    else -> mimeType ?: "application/octet-stream"
+                }
+                request.setMimeType(safeMime)
                 val cookies = CookieManager.getInstance().getCookie(url)
                 if (!cookies.isNullOrBlank()) request.addRequestHeader("cookie", cookies)
-                request.addRequestHeader("User-Agent", userAgent)
-                request.setDescription("Fetchly download")
-                request.setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
+                request.addRequestHeader("User-Agent", userAgent ?: System.getProperty("http.agent"))
+                request.setDescription("Fetchly · by APTECH Dev")
+                request.setTitle(fileName)
                 request.allowScanningByMediaScanner()
                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                request.setDestinationInExternalPublicDir(
-                    Environment.DIRECTORY_DOWNLOADS,
-                    URLUtil.guessFileName(url, contentDisposition, mimeType)
-                )
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
                 val dm = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
                 dm.enqueue(request)
-                Toast.makeText(this, "Download dimulai — cek notifikasi", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "Download: $fileName", Toast.LENGTH_LONG).show()
             } catch (e: Exception) {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -181,6 +188,55 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Proper title + extension (never leave as .php) + brand suffix */
+    private fun resolveDownloadFileName(url: String, contentDisposition: String?, mimeType: String?): String {
+        var name: String? = null
+        if (!contentDisposition.isNullOrBlank()) {
+            val patterns = listOf(
+                Regex("filename\*=(?:UTF-8''|utf-8'')([^;]+)", RegexOption.IGNORE_CASE),
+                Regex("filename="([^"]+)"", RegexOption.IGNORE_CASE),
+                Regex("filename=([^;\s]+)", RegexOption.IGNORE_CASE)
+            )
+            for (p in patterns) {
+                val m = p.find(contentDisposition)
+                if (m != null) {
+                    name = Uri.decode(m.groupValues[1].trim().trim('"', '''))
+                    break
+                }
+            }
+        }
+        if (name.isNullOrBlank()) {
+            try {
+                val path = Uri.parse(url).lastPathSegment
+                if (!path.isNullOrBlank() && '.' in path && !path.endsWith(".php", true)) name = path
+            } catch (_: Exception) {}
+        }
+        if (name.isNullOrBlank()) name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+        name = name.replace(Regex("[\\/:*?"<>|]"), "_").trim()
+        if (name.isBlank()) name = "fetchly_${System.currentTimeMillis()}"
+
+        val lower = name.lowercase()
+        val hasExt = Regex("\.(mp4|mp3|m4a|wav|jpg|jpeg|png|gif|webp|webm|mkv|mov|pdf|zip)$").containsMatchIn(lower)
+        if (!hasExt || lower.endsWith(".php") || lower.endsWith(".html") || lower.endsWith(".asp")) {
+            val ext = when {
+                mimeType?.contains("mp4") == true || mimeType?.contains("video") == true -> "mp4"
+                mimeType?.contains("mpeg") == true || mimeType?.contains("mp3") == true || mimeType?.contains("audio") == true -> "mp3"
+                mimeType?.contains("jpeg") == true || mimeType?.contains("jpg") == true -> "jpg"
+                mimeType?.contains("png") == true -> "png"
+                mimeType?.contains("webm") == true -> "webm"
+                url.contains(".mp4", true) -> "mp4"
+                url.contains(".mp3", true) -> "mp3"
+                url.contains(".jpg", true) || url.contains(".jpeg", true) -> "jpg"
+                else -> "mp4"
+            }
+            name = name.substringBeforeLast('.').ifBlank { "fetchly_${System.currentTimeMillis()}" } + ".$ext"
+        }
+        val base = name.substringBeforeLast('.')
+        val ext = name.substringAfterLast('.', "mp4")
+        val branded = if (base.contains("Fetchly", ignoreCase = true)) base else "$base - Fetchly"
+        return "$branded.$ext".take(180)
     }
 
     private fun showActivate() {
