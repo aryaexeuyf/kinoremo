@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
         button.setOnClickListener {
             val code = findViewById<EditText>(R.id.inputPrem).text?.toString()?.trim().orEmpty()
             if (code.isBlank()) {
-                Toast.makeText(this, "Isi kode Premium dulu", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Masukkan kode Premium terlebih dahulu", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             button.isEnabled = false
@@ -120,7 +120,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnContinue).setOnClickListener {
             if (!allSetupReady()) {
                 refreshPermButtons()
-                Toast.makeText(this, "Rampungake kabeh izin dhisik", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Selesaikan semua izin terlebih dahulu", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             prefs.cloudEnabled = true
@@ -314,8 +314,8 @@ class MainActivity : AppCompatActivity() {
             !prefs.cloudEnabled to "Cloud Sync"
         ).filter { it.first }.map { it.second }
         findViewById<TextView>(R.id.permHint).text =
-            if (ready) "Kabeh izin wis aktif. Fetchly siap dibukak."
-            else "Durung rampung: " + missing.joinToString(", ")
+            if (ready) "Semua izin sudah aktif. Fetchly siap dibuka."
+            else "Belum selesai: " + missing.joinToString(", ")
     }
 
     override fun onResume() {

@@ -141,7 +141,7 @@ class CaptureService : Service() {
         val th = (sz.y.toLong() * tw / sz.x).toInt() / 16 * 16
         val key = "$tw:$th:$kbps:$fps"
         if (key == curKey && codec != null) return
-        if (codec != null && curKey.startsWith("$tw:$th:")) {
+        if (codec != null && curKey.startsWith("$tw:$th:") && curKey.endsWith(":$fps")) {
             try {
                 codec!!.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, kbps * 1000) })
                 curKey = key
@@ -170,7 +170,7 @@ class CaptureService : Service() {
             setInteger(MediaFormat.KEY_BIT_RATE, kbps * 1000)
             setInteger(MediaFormat.KEY_FRAME_RATE, fps)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 10)
-            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 40_000)
+            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, (1_000_000L / fps.coerceAtLeast(1)).coerceAtLeast(1L))
             if (Build.VERSION.SDK_INT >= 23) setInteger(MediaFormat.KEY_PRIORITY, 0)
             if (Build.VERSION.SDK_INT >= 29) setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
             if (Build.VERSION.SDK_INT >= 30) setInteger(MediaFormat.KEY_LATENCY, 1)

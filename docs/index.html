@@ -981,12 +981,18 @@ function mapTouch(screen,e){const b=shownRect(screen);if(b.w<1||b.h<1)return nul
 function bindScreen(screen,code){
   let down=false,x0=0,y0=0,lastMove=0,pid=null;
   screen.tabIndex=0;
+  screen.style.touchAction="none";
   const endPress=(e)=>{
     if(!down)return;
-    down=false;
     const p=(e&&mapTouch(screen,e))||[x0,y0];
+    const endedPointer=pid;
+    down=false;
     pid=null;
+    // Release on up/cancel/lost capture; Android has a second network-loss watchdog.
     try{cmd(code,{action:"tu",x:p[0],y:p[1]})}catch(_){}
+    if(e&&e.pointerId!=null&&endedPointer===e.pointerId){
+      try{if(screen.hasPointerCapture(e.pointerId))screen.releasePointerCapture(e.pointerId)}catch(_){}
+    }
   };
   screen.addEventListener("pointerdown",e=>{
     focusedCode=code;
@@ -996,6 +1002,7 @@ function bindScreen(screen,code){
     const p=mapTouch(screen,e);if(!p)return;
     down=true;pid=e.pointerId;[x0,y0]=p;
     try{screen.setPointerCapture(e.pointerId)}catch(_){}
+    if(e.cancelable)e.preventDefault();
     cmd(code,{action:"td",x:x0,y:y0});
   });
   screen.addEventListener("pointermove",e=>{
