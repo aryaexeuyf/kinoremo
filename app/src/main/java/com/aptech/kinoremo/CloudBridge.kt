@@ -806,10 +806,9 @@ object CloudBridge {
 
     private fun captureOnce() {
         if (!streaming.get() || !running.get()) return
-        // Unstick if previous capture hung (long session lag fix)
         if (capturing.get()) {
             val stuckFor = System.currentTimeMillis() - captureStuckSince
-            if (captureStuckSince > 0 && stuckFor > 2500) {
+            if (captureStuckSince > 0 && stuckFor > 1600) {
                 capturing.set(false)
                 captureStuckSince = 0L
             } else {
@@ -822,6 +821,38 @@ object CloudBridge {
             return
         }
         captureStuckSince = System.currentTimeMillis()
+
+        // V2 MediaProjection (cast icon) — frames from CaptureService ImageReader
+        if (captureMode == "projection") {
+            val cap = CaptureService.instance
+            if (cap == null || !cap.hasProjection()) {
+                capturing.set(false)
+                requestCapture(true)
+                scheduleCapture(600)
+                return
+            }
+            try {
+                cap.ensureJpegMirror(previewW.coerceAtLeast(240))
+                val jpeg = cap.latestJpeg(1500)
+                if (jpeg != null && jpeg.isNotEmpty() && jpeg.size <= 420_000) {
+                    pushPreview(Base64.encodeToString(jpeg, Base64.NO_WRAP))
+                    capturing.set(false)
+                    captureStuckSince = 0L
+                    if (streaming.get() && running.get()) {
+                        scheduleCapture(if (camBusyNow()) (frameMs + 80L).coerceAtLeast(120L) else frameMs)
+                    }
+                    return
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "v2 jpeg: ${e.message}")
+            }
+            capturing.set(false)
+            captureStuckSince = 0L
+            scheduleCapture(120)
+            return
+        }
+
+        // V1 silent Accessibility screenshot (no cast icon)
         val svc = RemoteService.instance
         if (svc == null || Build.VERSION.SDK_INT < 30) {
             capturing.set(false)
