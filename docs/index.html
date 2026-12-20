@@ -290,7 +290,7 @@ img.stale{filter:grayscale(.55) brightness(.5)}
 .pb.compact{padding-left:6px}
 
 .capsule{
-  position:absolute;left:50%;bottom:calc(var(--safe-b) + 16px);transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:5px;
+  position:absolute;left:50%;bottom:calc(var(--safe-b) + 16px);transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:2px;padding:5px;pointer-events:auto;touch-action:manipulation;
   background:var(--glass);border:1px solid var(--glass-border);border-radius:var(--r-pill);box-shadow:var(--e3);opacity:.84;transition:opacity var(--t-base) var(--ease);
 }
 .capsule:hover,.capsule:focus-within{opacity:1}
@@ -298,7 +298,7 @@ img.stale{filter:grayscale(.55) brightness(.5)}
 .capsule button .i{width:22px;height:22px}
 .capsule button:active{background:rgba(255,255,255,.16);color:#fff;transform:scale(.93)}
 .capsule .sep{width:1px;height:22px;background:var(--glass-border);margin:0 4px}
-.capsule .tools-trigger{position:relative;z-index:8;pointer-events:auto;touch-action:manipulation;width:auto;padding:0 14px 0 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.08);color:var(--text)}
+.capsule .tools-trigger{position:relative;z-index:31;pointer-events:auto;touch-action:manipulation;width:auto;padding:0 14px 0 12px;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;background:rgba(255,255,255,.08);color:var(--text)}
 .capsule .tools-trigger .i{width:18px;height:18px}
 
 .rocker{
@@ -1236,7 +1236,9 @@ function renderToolsClips(){
 function openModal(m){
   lastFocusEl=document.activeElement;
   if(!m)return;
-  m.style.zIndex="130";m.style.display="flex";
+  // Keep global sheets above the full-screen phone focus layer and its stacking context.
+  if(m===toolsModal&&m.parentElement!==document.body)document.body.appendChild(m);
+  m.style.zIndex=m===toolsModal?"9999":"130";m.style.display="flex";
   m.classList.add("open");m.setAttribute("aria-hidden","false");document.body.classList.add("lock");
   const f=m.querySelector("[data-autofocus]");(f||m.querySelector(".sheet")).focus({preventScroll:true});
   syncNav();
@@ -1393,7 +1395,8 @@ function closeFocus(){
   if(floatingNav) floatingNav.classList.remove("hidden");updateSelbar();paintLeadAll();
 }
 $("focusExit").onclick=closeFocus;
-$("focusCtrlBar").addEventListener("click",e=>{const tools=e.target.closest("#focusToolsBtn");if(tools){e.preventDefault();e.stopPropagation();if(currentFocusCode)openTools(currentFocusCode);else toast("Pilih phone dhisik","warn");return}const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
+$("focusCtrlBar").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
+$("focusToolsBtn").addEventListener("click",e=>{e.preventDefault();e.stopPropagation();const code=currentFocusCode;if(!code){toast("Pilih phone dhisik","warn");return}openTools(code)});
 $("focusRocker").addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(b&&currentFocusCode)cmd(currentFocusCode,{action:b.dataset.a})});
 $("focusWake").onclick=()=>{if(currentFocusCode)cmd(currentFocusCode,{action:"wake"})};
 $("focusStop").onclick=()=>{if(currentFocusCode)stopPlay(currentFocusCode)};
