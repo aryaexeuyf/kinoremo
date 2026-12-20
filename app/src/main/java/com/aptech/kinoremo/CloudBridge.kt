@@ -66,12 +66,18 @@ object CloudBridge {
     private var frameCount = 0
     private var fpsWindowStart = 0L
     private var lastFps = 0
+    // Never queue stale JPEG writes: one RTDB frame is in flight at a time.
+    private val previewWriteInFlight = AtomicBoolean(false)
+    private val captureRunnable = Runnable { captureOnce() }
+    private val projectionRequestPending = AtomicBoolean(false)
     private var wakeLock: PowerManager.WakeLock? = null
     private var clipListener: ClipboardManager.OnPrimaryClipChangedListener? = null
 
     @Volatile private var previewW = 280
+    @Volatile private var projectionPreviewW = 280
     @Volatile private var jpegQ = 40
     @Volatile private var frameMs = 58L
+    private const val MAX_PREVIEW_BYTES = 260_000
     /** silent = Accessibility screenshot (no cast icon); projection = MediaProjection (cast icon) */
     @Volatile private var captureMode = "silent"
     private var captureStuckSince = 0L
@@ -241,6 +247,8 @@ object CloudBridge {
     private fun stop() {
         if (!running.compareAndSet(true, false)) return
         streaming.set(false)
+        cap.removeCallbacks(captureRunnable)
+        CaptureService.instance?.setJpegStreaming(false)
         try { wakeLock?.release() } catch (_: Exception) {}
         wakeLock = null
         val pin = prefs?.pin ?: return
@@ -274,12 +282,13 @@ object CloudBridge {
         // Resolution and capture cadence are independent: Low prioritizes FPS,
         // while Ultra prioritizes detail. Payload size is bounded adaptively below.
         when (mode) {
-            "low" -> { previewW = 240; jpegQ = 30; frameMs = 33L }   // ~30fps target
-            "mid" -> { previewW = 360; jpegQ = 38; frameMs = 40L }   // ~25fps target
-            "high" -> { previewW = 540; jpegQ = 48; frameMs = 50L }  // ~20fps target
-            "ultra" -> { previewW = 720; jpegQ = 56; frameMs = 66L } // ~15fps target
-            else -> { previewW = 360; jpegQ = 38; frameMs = 40L }
+            "low" -> { previewW = 240; jpegQ = 29; frameMs = 40L }   // responsive / small payload
+            "mid" -> { previewW = 360; jpegQ = 34; frameMs = 50L }   // balanced
+            "high" -> { previewW = 540; jpegQ = 40; frameMs = 70L }  // detail without flooding RTDB
+            "ultra" -> { previewW = 720; jpegQ = 45; frameMs = 90L } // maximum detail
+            else -> { previewW = 360; jpegQ = 34; frameMs = 50L }
         }
+        projectionPreviewW = previewW
         Log.i(TAG, "quality=$mode w=$previewW q=$jpegQ ms=$frameMs")
         if (streaming.get()) scheduleCapture(20)
     }
