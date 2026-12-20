@@ -311,10 +311,28 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
     private var gSegAt = 0L
     private val gPending = ArrayList<Float>()
     private var gStroke: GestureDescription.StrokeDescription? = null
+    private val touchReleaseWatchdog = Runnable {
+        if (gActive) {
+            gUp = true
+            gPending.clear()
+            if (!gInFlight) pump()
+        }
+    }
 
     private val gCallback = object : GestureResultCallback() {
-        override fun onCompleted(d: GestureDescription?) { gInFlight = false; pump() }
-        override fun onCancelled(d: GestureDescription?) { gInFlight = false; gActive = false }
+        override fun onCompleted(d: GestureDescription?) {
+            gInFlight = false
+            if (gUp || !gActive) main.removeCallbacks(touchReleaseWatchdog)
+            pump()
+        }
+        override fun onCancelled(d: GestureDescription?) {
+            gInFlight = false
+            gActive = false
+            gUp = false
+            gPending.clear()
+            gStroke = null
+            main.removeCallbacks(touchReleaseWatchdog)
+        }
     }
 
     private fun touch(kind: Int, x: Int, y: Int) = main.post {
@@ -323,14 +341,30 @@ class RemoteService : AccessibilityService(), WebServer.Listener {
         val px = x.coerceIn(0, 10000) * (sz.x - 1) / 10000f
         val py = y.coerceIn(0, 10000) * (sz.y - 1) / 10000f
         if (kind == 0) {
-            gActive = true; gUp = false; gPending.clear()
-            gLastX = px; gLastY = py
+            // Start clean and never inherit a stale held stroke.
+            main.removeCallbacks(touchReleaseWatchdog)
+            if (gActive && !gInFlight) {
+                gUp = true
+                pump()
+            }
+            gActive = true
+            gUp = false
+            gPending.clear()
+            gLastX = px
+            gLastY = py
             val path = Path().apply { moveTo(px, py); lineTo(px, py) }
             dispatchStroke(GestureDescription.StrokeDescription(path, 0, 1, true))
+            main.postDelayed(touchReleaseWatchdog, 1200)
         } else {
             if (!gActive) return@post
             gPending.add(px); gPending.add(py)
-            if (kind == 2) gUp = true
+            if (kind == 2) {
+                gUp = true
+                main.removeCallbacks(touchReleaseWatchdog)
+            } else {
+                main.removeCallbacks(touchReleaseWatchdog)
+                main.postDelayed(touchReleaseWatchdog, 1200)
+            }
             if (!gInFlight) pump()
         }
     }
