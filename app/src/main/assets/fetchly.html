@@ -840,7 +840,7 @@ footer {
 
 <!-- ══════════ BACKGROUND ══════════ -->
 <div id="bg-wrap">
-  <video id="bg-video" autoplay muted loop playsinline preload="none">
+  <video id="bg-video" muted loop playsinline preload="none">
     <source src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" type="video/mp4">
   </video>
   <img id="bg-img" data-bg-src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
@@ -853,7 +853,7 @@ footer {
 <!-- ══════════ SPLASH ══════════ -->
 <div id="splash">
   <!-- BG layers -->
-  <video id="sp-bg-video" autoplay muted loop playsinline preload="none">
+  <video id="sp-bg-video" muted loop playsinline preload="none">
     <source src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" type="video/mp4">
   </video>
   <img id="sp-bg-img" data-bg-src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
@@ -1291,9 +1291,8 @@ function setupBG(vidId, imgId){
   v.addEventListener('stalled', ()=> setTimeout(()=>{ if(v.readyState<2) showImg(); },3000) );
   
   const doPlay = ()=> v.play().catch(showImg);
-  
-  if(v.readyState >= 2) doPlay();
-  else v.addEventListener('canplay', doPlay, {once:true});
+  // Explicitly start only in the normal browser path; native WebView skips setupBG.
+  doPlay();
   
   setTimeout(()=>{ if(v.paused && !v.ended) showImg(); }, 5000);
 }
