@@ -913,7 +913,7 @@ object CloudBridge {
                 return
             }
             try {
-                cap.ensureJpegMirror(projectionPreviewW.coerceAtLeast(240), jpegQ)
+                // The reader is started once when a cloud viewer appears, not once per frame.
                 val jpeg = cap.latestJpeg(1200)
                 if (jpeg != null && jpeg.isNotEmpty() && jpeg.size <= MAX_PREVIEW_BYTES) {
                     pushPreview(Base64.encodeToString(jpeg, Base64.NO_WRAP))
