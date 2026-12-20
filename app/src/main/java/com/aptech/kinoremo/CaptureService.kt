@@ -108,7 +108,12 @@ class CaptureService : Service() {
         val code = intent?.getIntExtra("code", 0) ?: 0
         @Suppress("DEPRECATION")
         val data = intent?.getParcelableExtra<Intent>("data")
-        if (data == null || projection != null) return START_NOT_STICKY
+        if (projection != null) return START_NOT_STICKY
+        if (data == null) {
+            CloudBridge.onProjectionDenied()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val p = try { mpm.getMediaProjection(code, data) } catch (_: Exception) { null }
         if (p == null) {
