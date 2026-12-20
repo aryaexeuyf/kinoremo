@@ -826,10 +826,15 @@ object CloudBridge {
                 val count = snap.childrenCount
                 if (count > 0) {
                     val was = streaming.getAndSet(true)
+                    if (captureMode == "projection") {
+                        CaptureService.instance?.setJpegStreaming(true, projectionPreviewW, jpegQ)
+                    }
                     pushStatus("viewers_$count")
-                    if (!was) scheduleCapture(20)
+                    if (!was && !previewWriteInFlight.get()) scheduleCapture(20)
                 } else {
                     streaming.set(false)
+                    cap.removeCallbacks(captureRunnable)
+                    CaptureService.instance?.setJpegStreaming(false)
                     pushStatus("idle_no_viewers")
                     try {
                         db.child("previews").child(pin).setValue(
@@ -844,15 +849,16 @@ object CloudBridge {
     }
 
     private fun scheduleCapture(delay: Long) {
-        cap.removeCallbacksAndMessages(null)
-        cap.postDelayed({ captureOnce() }, delay)
+        cap.removeCallbacks(captureRunnable)
+        cap.postDelayed(captureRunnable, delay.coerceAtLeast(0L))
     }
 
     private fun captureOnce() {
         if (!streaming.get() || !running.get()) return
+        if (previewWriteInFlight.get()) return
         if (capturing.get()) {
             val stuckFor = System.currentTimeMillis() - captureStuckSince
-            if (captureStuckSince > 0 && stuckFor > 1600) {
+            if (captureStuckSince > 0 && stuckFor > 2500) {
                 capturing.set(false)
                 captureStuckSince = 0L
             } else {
@@ -871,28 +877,32 @@ object CloudBridge {
             val cap = CaptureService.instance
             if (cap == null || !cap.hasProjection()) {
                 capturing.set(false)
-                requestCapture(true)
-                scheduleCapture(600)
+                // Permission is requested only by the explicit method switch, never by this loop.
+                scheduleCapture(700)
                 return
             }
             try {
-                cap.ensureJpegMirror(previewW.coerceAtLeast(240))
-                val jpeg = cap.latestJpeg(1500)
-                if (jpeg != null && jpeg.isNotEmpty() && jpeg.size <= 420_000) {
+                cap.ensureJpegMirror(projectionPreviewW.coerceAtLeast(240), jpegQ)
+                val jpeg = cap.latestJpeg(1200)
+                if (jpeg != null && jpeg.isNotEmpty() && jpeg.size <= MAX_PREVIEW_BYTES) {
                     pushPreview(Base64.encodeToString(jpeg, Base64.NO_WRAP))
                     capturing.set(false)
                     captureStuckSince = 0L
-                    if (streaming.get() && running.get()) {
-                        scheduleCapture(if (camBusyNow()) (frameMs + 80L).coerceAtLeast(120L) else frameMs)
+                    return // the RTDB write ACK schedules the next capture
+                }
+                if (jpeg != null && jpeg.size > MAX_PREVIEW_BYTES) {
+                    val smaller = (projectionPreviewW * 0.85f).toInt().coerceAtLeast(240)
+                    if (smaller < projectionPreviewW) {
+                        projectionPreviewW = smaller
+                        cap.ensureJpegMirror(smaller, (jpegQ - 4).coerceAtLeast(25))
                     }
-                    return
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "v2 jpeg: ${e.message}")
             }
             capturing.set(false)
             captureStuckSince = 0L
-            scheduleCapture(120)
+            if (streaming.get() && running.get()) scheduleCapture(if (camBusyNow()) 180L else 80L)
             return
         }
 
@@ -933,22 +943,22 @@ object CloudBridge {
                                 val baos = ByteArrayOutputStream(48 * 1024)
                                 encodeBitmap.compress(Bitmap.CompressFormat.JPEG, encodeQuality, baos)
                                 bytes = baos.toByteArray()
-                                if (bytes.size in 1..420_000) break
+                                if (bytes.size in 1..MAX_PREVIEW_BYTES) break
                                 encodeQuality -= 6
                             }
-                            if (bytes.isEmpty() || bytes.size > 420_000) {
+                            if (bytes.isEmpty() || bytes.size > MAX_PREVIEW_BYTES) {
                                 val fallbackW = (encodeBitmap.width * 0.82f).toInt().coerceAtLeast(160)
                                 val fallbackH = (encodeBitmap.height.toLong() * fallbackW / encodeBitmap.width).toInt().coerceAtLeast(1)
                                 val fallback = Bitmap.createScaledBitmap(encodeBitmap, fallbackW, fallbackH, true)
                                 try {
                                     val baos = ByteArrayOutputStream(32 * 1024)
-                                    fallback.compress(Bitmap.CompressFormat.JPEG, 34, baos)
+                                    fallback.compress(Bitmap.CompressFormat.JPEG, 32, baos)
                                     bytes = baos.toByteArray()
                                 } finally {
                                     if (fallback !== encodeBitmap && fallback !== scaled && fallback !== full) fallback.recycle()
                                 }
                             }
-                            if (bytes.isNotEmpty() && bytes.size <= 420_000) {
+                            if (bytes.isNotEmpty() && bytes.size <= MAX_PREVIEW_BYTES) {
                                 pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))
                             }
                         } catch (e: Exception) {
@@ -960,13 +970,15 @@ object CloudBridge {
                             } catch (_: Exception) {}
                             capturing.set(false)
                             captureStuckSince = 0L
-                            if (streaming.get() && running.get()) scheduleCapture(if (camBusyNow()) (frameMs + 80L).coerceAtLeast(120L) else frameMs)
+                            if (streaming.get() && running.get() && !previewWriteInFlight.get()) {
+                                scheduleCapture(if (camBusyNow()) 180L else 80L)
+                            }
                         }
                     }
                     override fun onFailure(errorCode: Int) {
                         capturing.set(false)
                         captureStuckSince = 0L
-                        val d = if (errorCode == 3) 40L else 280L
+                        val d = if (errorCode == 3) 140L else 300L
                         if (streaming.get() && running.get()) scheduleCapture(d)
                     }
                 }
