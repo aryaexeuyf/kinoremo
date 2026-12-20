@@ -25,13 +25,14 @@ jobs:
         run: |
           PARTS_DIR="app/src/main/java/com/aptech/kinoremo/cbparts"
           OUT="app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          if [ -f "$PARTS_DIR/part_0.b64" ] && [ -f "$PARTS_DIR/part_7.b64" ]; then
+          if [ -f "$PARTS_DIR/part_0.b64" ] && [ -f "$PARTS_DIR/part_29.b64" ]; then
             echo "Assembling CloudBridge.kt from base64 parts..."
-            cat "$PARTS_DIR"/part_*.b64 | tr -d '\n' | base64 -d > "$OUT"
+            cat $(ls "$PARTS_DIR"/part_*.b64 | sort -V) | tr -d '\n' | base64 -d > "$OUT"
             echo "Assembled $(wc -c < "$OUT") bytes"
-            head -c 80 "$OUT"; echo
+            head -c 100 "$OUT"; echo
+            grep -n forceEndGesture "$OUT" | head -2 || echo "WARN: forceEndGesture missing"
           else
-            echo "cbparts incomplete or missing — using committed CloudBridge.kt"
+            echo "cbparts incomplete — using committed CloudBridge.kt"
           fi
 
       - name: Set up JDK 17
