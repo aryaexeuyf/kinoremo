@@ -25,8 +25,11 @@
       document.open();
       document.write(html);
       document.close();
+      // Load fix AFTER UI is in DOM (critical for Tools button on GitHub Pages)
       var s = document.createElement("script");
-      s.src = "./tools-fix.js?t=" + Date.now();
+      s.src = "./tools-fix.js?v=4&t=" + Date.now();
+      s.onload = function () { console.log("[loader] tools-fix v4 loaded"); };
+      s.onerror = function () { console.error("[loader] tools-fix failed"); };
       document.head.appendChild(s);
       return;
     } catch (e) {
