@@ -17,9 +17,9 @@
 <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/aryaexeuyf/Image/main/https://raw.githubusercontent.com/aryaexeuyf/Image/main/logo_g1.png">
 <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/aryaexeuyf/Image/main/https://raw.githubusercontent.com/aryaexeuyf/Image/main/logo_g1.png">
 <!-- Fonts -->
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" rel="stylesheet">
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 <!-- Icons -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
 
 <style>
 /* ══════════════════════════════════════════════════
@@ -843,7 +843,7 @@ footer {
   <video id="bg-video" autoplay muted loop playsinline preload="none">
     <source src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" type="video/mp4">
   </video>
-  <img id="bg-img" src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
+  <img id="bg-img" data-bg-src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
   <div id="bg-ori"></div>
   <div class="orb orb-a"></div>
   <div class="orb orb-b"></div>
@@ -856,7 +856,7 @@ footer {
   <video id="sp-bg-video" autoplay muted loop playsinline preload="none">
     <source src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" type="video/mp4">
   </video>
-  <img id="sp-bg-img" src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
+  <img id="sp-bg-img" data-bg-src="https://github.com/user-attachments/assets/f24c105d-b763-43aa-8777-eb49d6acb091" alt="">
   <canvas id="sp-canvas"></canvas>
   <div class="sp-sweep"></div>
   <div class="cin-bar top"></div>
@@ -1282,7 +1282,9 @@ function setupBG(vidId, imgId){
   const v = document.getElementById(vidId);
   const im = document.getElementById(imgId);
   if(!v || !im) return;
-  
+  const imgSrc = im.dataset.bgSrc;
+  if(imgSrc && !im.getAttribute('src')) im.setAttribute('src', imgSrc);
+
   const showImg = ()=>{ v.style.display='none'; im.style.display='block'; };
   
   v.addEventListener('error', showImg, {once:true});
