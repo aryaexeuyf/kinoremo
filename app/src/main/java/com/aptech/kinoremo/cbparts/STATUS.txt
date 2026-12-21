@@ -1,2 +1,1 @@
-USE_B64_PARTS=1
-CloudBridge assembled from CloudBridge.part*.b64 in this folder.
+USE_CB_B64
