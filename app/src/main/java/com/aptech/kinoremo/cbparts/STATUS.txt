@@ -1,3 +1,2 @@
-CloudBridge.kt is the source of truth (full patch applied).
-cbparts assemble is DISABLED until parts are fully refreshed.
-Do not overwrite CloudBridge.kt from incomplete part_*.b64.
+USE_B64_PARTS=1
+CloudBridge assembled from CloudBridge.part*.b64 in this folder.
