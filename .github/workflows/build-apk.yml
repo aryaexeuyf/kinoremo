@@ -19,17 +19,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Assemble CloudBridge
         run: |
-          PARTS_DIR="app/src/main/java/com/aptech/kinoremo/cbparts"
-          OUT="app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          if [ -f "$PARTS_DIR/CloudBridge.part0.b64" ]; then
-            echo "Assembling CloudBridge from CloudBridge.part*.b64..."
-            cat "$PARTS_DIR"/CloudBridge.part*.b64 | tr -d '\n' | base64 -d > "$OUT"
-            echo "Assembled $(wc -c < "$OUT") bytes"
-            grep -n "v2-null-jpeg\|recoverStreamPipeline\|lastFrameOkAt\|activatePremiumCodeAttempt" "$OUT" | head -10
-          elif [ -f "$PARTS_DIR/part_0.b64" ] && [ -f "$PARTS_DIR/part_33.b64" ] && ! grep -q DISABLED "$PARTS_DIR/STATUS.txt" 2>/dev/null; then
-            echo "Assembling from legacy part_*.b64..."
-            cat $(ls "$PARTS_DIR"/part_*.b64 | sort -V) | tr -d '\n' | base64 -d > "$OUT"
-            echo "Assembled $(wc -c < "$OUT") bytes"
+          DIR="app/src/main/java/com/aptech/kinoremo"
+          OUT="$DIR/CloudBridge.kt"
+          if [ -f "$DIR/CloudBridge.a.kt" ] && [ -f "$DIR/CloudBridge.b.kt" ]; then
+            echo "Joining CloudBridge.a.kt + CloudBridge.b.kt"
+            cat "$DIR/CloudBridge.a.kt" "$DIR/CloudBridge.b.kt" > "$OUT"
+            echo "Joined $(wc -c < "$OUT") bytes"
+            grep -n "v2-null-jpeg\|lastFrameOkAt\|recoverStreamPipeline\|activatePremiumCodeAttempt" "$OUT" | head -15
           else
             echo "Using committed CloudBridge.kt ($(wc -c < "$OUT" 2>/dev/null || echo 0) bytes)"
           fi
