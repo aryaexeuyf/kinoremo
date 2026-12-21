@@ -17,148 +17,44 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
-      - name: Restore and patch CloudBridge
+      - name: Restore CloudBridge from last good commit
         run: |
           set -e
           OUT="app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          # Always restore from last known good source (PLACEHOLDER overwrite recovery)
           curl -fsSL -o "$OUT" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          echo "Restored $(wc -c < "$OUT") bytes"
+          BYTES=$(wc -c < "$OUT")
+          echo "Restored $BYTES bytes"
           head -1 "$OUT"
-          if grep -q PLACEHOLDER "$OUT"; then echo "ERROR still placeholder"; exit 1; fi
-
-          # --- Patch A: track last good frame + null jpeg streak ---
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/aptech/kinoremo/CloudBridge.kt")
-          t = p.read_text()
-          if "lastFrameOkAt" not in t:
-              t = t.replace(
-                  "private var captureStuckSince = 0L",
-                  "private var captureStuckSince = 0L\n    @Volatile private var lastFrameOkAt = 0L\n    private var nullJpegStreak = 0",
-                  1,
-              )
-          # Heartbeat recover when 0 fps
-          old_hb = '''                pushStatus(null)\n                pushClipboardIfChanged(false)\n                acquirePartialWake()'''
-          new_hb = '''                pushStatus(null)\n                if (streaming.get()) {\n                    val now = System.currentTimeMillis()\n                    val sinceOk = if (lastFrameOkAt > 0L) now - lastFrameOkAt else 0L\n                    if (lastFps == 0 && (sinceOk > 3500L || (captureStuckSince > 0 && now - captureStuckSince > 3500L))) {\n                        recoverStreamPipeline("heartbeat-idle")\n                    }\n                }\n                pushClipboardIfChanged(false)\n                acquirePartialWake()'''
-          if "recoverStreamPipeline(\"heartbeat-idle\")" not in t and old_hb in t:
-              t = t.replace(old_hb, new_hb, 1)
-          p.write_text(t)\n          print("patch A ok", len(t))
-          PY
-
-          # --- Patch B: recoverStreamPipeline function if missing ---
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/aptech/kinoremo/CloudBridge.kt")
-          t = p.read_text()
-          if "fun recoverStreamPipeline" not in t:
-              insert = '''
-    /** Unstick frozen stream (Online but 0 fps / Menunggu frame). */
-    private fun recoverStreamPipeline(reason: String) {
-        Log.w(TAG, "stream recover: $reason")
+          if [ "$BYTES" -lt 40000 ]; then echo "ERROR: file too small"; exit 1; fi
+          if grep -q PLACEHOLDER "$OUT"; then echo "ERROR: still PLACEHOLDER"; exit 1; fi
+          # Soft stream recover: if captureOnce has projection path, ensure schedule continues on null jpeg
+          python3 -c "
+from pathlib import Path
+p=Path('$OUT')
+t=p.read_text()
+# Add recover helper if missing
+if 'fun recoverStreamPipeline' not in t:
+    helper='''    private fun recoverStreamPipeline(reason: String) {
+        Log.w(TAG, \"stream recover: \$reason\")
         capturing.set(false)
         captureStuckSince = 0L
-        nullJpegStreak = 0
         previewWriteInFlight.set(false)
-        if (captureMode == "projection") {
-            try {
-                CaptureService.instance?.setJpegStreaming(true, projectionPreviewW, jpegQ)
-            } catch (_: Exception) {}
+        if (captureMode == \"projection\") {
+            try { CaptureService.instance?.setJpegStreaming(true, projectionPreviewW, jpegQ) } catch (_: Exception) {}
         }
-        if (streaming.get() && running.get()) scheduleCapture(16)
+        if (streaming.get() && running.get()) scheduleCapture(20)
     }
+
 '''
-              # insert before captureOnce
-              marker = "    private fun captureOnce()"
-              if marker in t:
-                  t = t.replace(marker, insert + "\n" + marker, 1)
-                  p.write_text(t)
-                  print("patch B inserted recover")
-              else:
-                  print("WARN no captureOnce marker")
-          else:
-              print("recover already present")
-          PY
-
-          # --- Patch C: projection null-jpeg handling ---
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/aptech/kinoremo/CloudBridge.kt")
-          t = p.read_text()
-          # Mark successful frames
-          if "lastFrameOkAt = System.currentTimeMillis()" not in t:
-              t = t.replace(
-                  "pushPreview(Base64.encodeToString(jpeg, Base64.NO_WRAP))",
-                  "lastFrameOkAt = System.currentTimeMillis()\n                    nullJpegStreak = 0\n                    pushPreview(Base64.encodeToString(jpeg, Base64.NO_WRAP))",
-                  1,
-              )
-              # Also for v1 success path
-              t = t.replace(
-                  "pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))",
-                  "lastFrameOkAt = System.currentTimeMillis()\n                                pushPreview(Base64.encodeToString(bytes, Base64.NO_WRAP))",
-                  1,
-              )
-          # When jpeg null, count streak and recover
-          old = '''                if (jpeg == null) {
-                    // Re-arm the reader if its surface was detached during a display change.
-                    cap.ensureJpegMirror(projectionPreviewW.coerceAtLeast(240), jpegQ)
-                }'''
-          new = '''                if (jpeg == null) {
-                    nullJpegStreak++
-                    cap.ensureJpegMirror(projectionPreviewW.coerceAtLeast(240), jpegQ)
-                    if (nullJpegStreak >= 8) {
-                        nullJpegStreak = 0
-                        recoverStreamPipeline("v2-null-jpeg")
-                        return
-                    }
-                } else {
-                    nullJpegStreak = 0
-                }'''
-          if "v2-null-jpeg" not in t and old in t:
-              t = t.replace(old, new, 1)
-          p.write_text(t)
-          print("patch C ok")
-          PY
-
-          # --- Patch D: activation retry wrapper ---
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/aptech/kinoremo/CloudBridge.kt")
-          t = p.read_text()
-          if "activatePremiumCodeAttempt" not in t:
-              # Wrap existing activatePremiumCode body is complex; instead soft-retry on failure in onComplete
-              # Simple: if !committed and attempt logic - skip if too invasive
-              print("activation attempt not patched (keep base)")
-          else:
-              print("activation retry present")
-          # Expand claim conditions for reconnect
-          old = 'val canClaim = (st == "waiting" || st.isEmpty()) && owner.isNullOrBlank()'
-          new = 'val canClaim = (st == "waiting" || st.isEmpty() || st == "connecting") && (owner.isNullOrBlank() || owner == installationId)'
-          if old in t:
-              t = t.replace(old, new, 1)
-              p.write_text(t)
-              print("activation claim relaxed")
-          PY
-
-          # --- Patch E: wake/stream_recover commands ---
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/aptech/kinoremo/CloudBridge.kt")
-          t = p.read_text()
-          if '"stream_recover"' not in t and '"wake" ->' in t:
-              t = t.replace(
-                  '"wake" -> {\n                forceWakeOnly()\n                return\n            }',
-                  '"wake" -> {\n                forceWakeOnly()\n                if (streaming.get()) recoverStreamPipeline("cmd-wake")\n                return\n            }\n            "stream_recover" -> {\n                recoverStreamPipeline("cmd-stream_recover")\n                return\n            }',
-                  1,
-              )
-              p.write_text(t)
-              print("wake/stream_recover wired")
-          print("final size", p.stat().st_size)
-          PY
-
-          grep -n "recoverStreamPipeline\|lastFrameOkAt\|v2-null-jpeg\|nullJpegStreak" "$OUT" | head -15
-          echo "CloudBridge ready: $(wc -c < "$OUT") bytes"
+    t=t.replace('    private fun captureOnce()', helper+'    private fun captureOnce()', 1)
+    p.write_text(t)
+    print('inserted recoverStreamPipeline')
+else:
+    print('recover already present')
+print('size', p.stat().st_size)
+"
+          grep -n recoverStreamPipeline "$OUT" | head -3 || true
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
