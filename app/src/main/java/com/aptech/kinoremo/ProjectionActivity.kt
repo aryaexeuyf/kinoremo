@@ -11,6 +11,8 @@ class ProjectionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
+            // Accessibility will auto-tap "Start now" / "Mulai" on the system dialog
+            try { RemoteService.instance?.scheduleProjectionAutoAccept() } catch (_: Exception) {}
             val mpm = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
             @Suppress("DEPRECATION")
             startActivityForResult(mpm.createScreenCaptureIntent(), 1)
