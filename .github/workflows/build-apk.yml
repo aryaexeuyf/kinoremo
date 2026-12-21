@@ -17,19 +17,17 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
-      - name: Restore CloudBridge + RemoteService + projection auto-accept
+      - name: Restore sources and patch projection auto-accept
         run: |
           set -e
           DIR=app/src/main/java/com/aptech/kinoremo
 
-          # CloudBridge (full source kept off main due to size limits)
           curl -fsSL -o "$DIR/CloudBridge.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
           test $(wc -c < "$DIR/CloudBridge.kt") -ge 40000
           ! grep -q PLACEHOLDER "$DIR/CloudBridge.kt"
           echo "CloudBridge $(wc -c < "$DIR/CloudBridge.kt") bytes"
 
-          # RemoteService: restore last known good if placeholder/corrupt
           if grep -q PLACEHOLDER "$DIR/RemoteService.kt" 2>/dev/null || [ $(wc -c < "$DIR/RemoteService.kt") -lt 5000 ]; then
             curl -fsSL -o "$DIR/RemoteService.kt" \
               "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
@@ -37,91 +35,7 @@ jobs:
           fi
           ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
 
-          # Inject MediaProjection dialog auto-accept (Accessibility taps Start now / Mulai)
-          python3 << 'PY'
-          from pathlib import Path
-          p = Path("app/src/main/java/com/aptech/kinoremo/RemoteService.kt")
-          t = p.read_text()
-          if "scheduleProjectionAutoAccept" in t:
-              print("auto-accept already present")
-          else:
-              old = """    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
-        if (e == null) return
-        try {
-            if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-                e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-                ExtraControl.onWindowChanged(e.packageName?.toString(), e.className?.toString())
-            }
-        } catch (_: Exception) {}
-    }"""
-              new = """    private var projectionAutoTries = 0
-
-    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
-        if (e == null) return
-        try {
-            if (e.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-                e.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
-                ExtraControl.onWindowChanged(e.packageName?.toString(), e.className?.toString())
-                if (CloudBridge.shouldAcceptProjection()) tryAutoAcceptProjectionDialog()
-            }
-        } catch (_: Exception) {}
-    }
-
-    fun scheduleProjectionAutoAccept() {
-        projectionAutoTries = 0
-        main.post(object : Runnable {
-            override fun run() {
-                if (!CloudBridge.shouldAcceptProjection()) return
-                if (projectionAutoTries >= 25) return
-                projectionAutoTries++
-                tryAutoAcceptProjectionDialog()
-                main.postDelayed(this, 200)
-            }
-        })
-    }
-
-    private fun tryAutoAcceptProjectionDialog() {
-        try {
-            val root = rootInActiveWindow ?: return
-            val targets = arrayOf(
-                "start now", "start", "mulai sekarang", "mulai",
-                "allow", "izinkan", "entire screen", "seluruh layar",
-                "this time", "sekali ini"
-            )
-            if (clickNodeByTexts(root, targets)) return
-        } catch (_: Exception) {}
-    }
-
-    private fun clickNodeByTexts(node: AccessibilityNodeInfo, targets: Array<String>): Boolean {
-        try {
-            val text = (node.text?.toString() ?: "").lowercase()
-            val desc = (node.contentDescription?.toString() ?: "").lowercase()
-            val id = try { node.viewIdResourceName?.lowercase() ?: "" } catch (_: Exception) { "" }
-            val hit = targets.any { it in text || it in desc } ||
-                id.contains("start") || id.contains("allow") || id.contains("positive")
-            if (hit && (node.isClickable || node.isEnabled)) {
-                if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                var p = node.parent
-                var depth = 0
-                while (p != null && depth < 4) {
-                    if (p.isClickable && p.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-                    p = p.parent
-                    depth++
-                }
-            }
-            for (i in 0 until node.childCount) {
-                val c = node.getChild(i) ?: continue
-                if (clickNodeByTexts(c, targets)) return true
-            }
-        } catch (_: Exception) {}
-        return false
-    }"""
-              if old not in t:
-                  raise SystemExit("onAccessibilityEvent block not found for patch")
-              p.write_text(t.replace(old, new, 1))
-              print("auto-accept patch applied", p.stat().st_size)
-          PY
-
+          python3 scripts/patch_projection_autoaccept.py
           grep -n scheduleProjectionAutoAccept "$DIR/RemoteService.kt" | head -3
           echo "Sources ready"
       - uses: actions/setup-java@v4
