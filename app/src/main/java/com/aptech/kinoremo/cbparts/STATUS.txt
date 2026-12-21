@@ -1,4 +1,3 @@
-CloudBridge full patch pending assemble.
-Critical fixes in tools-fix.js (paste) already live.
-For CloudBridge: recoverStreamPipeline + activatePremiumCodeAttempt + pushPreview reschedule.
-Upload artifacts/CloudBridge.kt over app/.../CloudBridge.kt if parts incomplete.
+CloudBridge.kt is the source of truth (full patch applied).
+cbparts assemble is DISABLED until parts are fully refreshed.
+Do not overwrite CloudBridge.kt from incomplete part_*.b64.
