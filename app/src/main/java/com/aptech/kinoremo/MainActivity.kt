@@ -3,6 +3,8 @@ package com.aptech.kinoremo
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -16,6 +18,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
@@ -80,29 +83,22 @@ class MainActivity : AppCompatActivity() {
             }
             button.isEnabled = false
             button.text = "Memvalidasi..."
-            fun tryActivate(attempt: Int) {
-                CloudBridge.activatePremiumCode(code) { success, message ->
-                    runOnUiThread {
-                        if (!success && attempt < 4) {
-                            button.text = "Mencoba lagi (${attempt + 1})..."
-                            button.postDelayed({ tryActivate(attempt + 1) }, 320L + attempt * 200L)
-                            return@runOnUiThread
-                        }
-                        button.isEnabled = true
-                        button.text = "Aktivasi Sekarang"
-                        if (!success) {
-                            Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-                            if (prefs.activated) showPerms()
-                            return@runOnUiThread
-                        }
-                        findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
-                        Toast.makeText(this@MainActivity, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
-                        requestRuntimePerms()
-                        showPerms()
+            // Single call — CloudBridge.activatePremiumCode already retries internally (up to 5).
+            CloudBridge.activatePremiumCode(code) { success, message ->
+                runOnUiThread {
+                    button.isEnabled = true
+                    button.text = "Aktivasi Sekarang"
+                    if (!success) {
+                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                        if (prefs.activated) showPerms()
+                        return@runOnUiThread
                     }
+                    findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
+                    Toast.makeText(this@MainActivity, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
+                    requestRuntimePerms()
+                    showPerms()
                 }
             }
-            tryActivate(0)
         }
     }
 
@@ -138,8 +134,6 @@ class MainActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             prefs.cloudEnabled = true
-            // Keep the existing Firebase session alive; stop/start here briefly deleted
-            // the device node and preview while the WebView was opening.
             CloudBridge.setEnabled(true)
             CloudBridge.forceUpdatePresence()
             showDownloader()
@@ -186,8 +180,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             override fun onPageFinished(view: WebView?, url: String?) {
-                // Embedded Fetchly does not need the cinematic web splash or remote background
-                // media. Hide any stale splash synchronously, then start optional BGM.
                 try {
                     view?.evaluateJavascript(
                         "(function(){try{document.documentElement.classList.add('native-shell');var s=document.getElementById('splash');if(s)s.remove();var a=document.getElementById('bgm');if(a){a.volume=0.35;var p=a.play();if(p&&p.catch)p.catch(function(){});}}catch(e){}})();",
@@ -204,6 +196,8 @@ class MainActivity : AppCompatActivity() {
         s.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
         s.mediaPlaybackRequiresUserGesture = false
         s.loadsImagesAutomatically = true
+        try { web.removeJavascriptInterface("FetchlyBridge") } catch (_: Exception) {}
+        web.addJavascriptInterface(FetchlyJsBridge(), "FetchlyBridge")
         if (Build.VERSION.SDK_INT >= 26) s.safeBrowsingEnabled = true
 
         web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
@@ -439,6 +433,27 @@ class MainActivity : AppCompatActivity() {
         try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}
     }
 
+    /** JS bridge so the downloader page can read the system clipboard (WebView clipboard API is unreliable). */
+    inner class FetchlyJsBridge {
+        @JavascriptInterface
+        fun getClipboard(): String {
+            return try {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.primaryClip?.getItemAt(0)?.coerceToText(this@MainActivity)?.toString() ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+        }
+
+        @JavascriptInterface
+        fun setClipboard(text: String) {
+            try {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("fetchly", text))
+            } catch (_: Exception) {}
+        }
+    }
+
     override fun onDestroy() {
         try {
             if (::web.isInitialized) {
@@ -458,19 +473,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun a11yEnabled(): Boolean {
-        val s = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ) ?: return false
-        val me = ComponentName(this, RemoteService::class.java)
-        return s.split(':').any { ComponentName.unflattenFromString(it) == me }
+        val expected = ComponentName(this, RemoteService::class.java).flattenToString()
+        val enabled = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
     }
 
-    private fun batteryOk() = Build.VERSION.SDK_INT < 23 ||
-        (getSystemService(POWER_SERVICE) as PowerManager)
-            .isIgnoringBatteryOptimizations(packageName)
+    private fun batteryOk(): Boolean {
+        if (Build.VERSION.SDK_INT < 23) return true
+        val pm = getSystemService(POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
 
-    @SuppressLint("BatteryLife")
     private fun requestBattery() {
         if (Build.VERSION.SDK_INT < 23) return
         try {
@@ -481,7 +494,7 @@ class MainActivity : AppCompatActivity() {
                 )
             )
         } catch (_: Exception) {
-            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: Exception) {}
         }
     }
 
@@ -490,14 +503,5 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (need.isNotEmpty()) ActivityCompat.requestPermissions(this, need.toTypedArray(), 9911)
-        else refreshPermButtons()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (web.visibility == View.VISIBLE && web.canGoBack()) {
-            web.goBack(); return
-        }
-        super.onBackPressed()
     }
 }
