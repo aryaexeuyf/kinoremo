@@ -20,41 +20,13 @@ jobs:
       - name: Restore CloudBridge from last good commit
         run: |
           set -e
-          OUT="app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          curl -fsSL -o "$OUT" \
-            "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
+          OUT=app/src/main/java/com/aptech/kinoremo/CloudBridge.kt
+          curl -fsSL -o "$OUT" "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
           BYTES=$(wc -c < "$OUT")
           echo "Restored $BYTES bytes"
           head -1 "$OUT"
-          if [ "$BYTES" -lt 40000 ]; then echo "ERROR: file too small"; exit 1; fi
-          if grep -q PLACEHOLDER "$OUT"; then echo "ERROR: still PLACEHOLDER"; exit 1; fi
-          # Soft stream recover: if captureOnce has projection path, ensure schedule continues on null jpeg
-          python3 -c "
-from pathlib import Path
-p=Path('$OUT')
-t=p.read_text()
-# Add recover helper if missing
-if 'fun recoverStreamPipeline' not in t:
-    helper='''    private fun recoverStreamPipeline(reason: String) {
-        Log.w(TAG, \"stream recover: \$reason\")
-        capturing.set(false)
-        captureStuckSince = 0L
-        previewWriteInFlight.set(false)
-        if (captureMode == \"projection\") {
-            try { CaptureService.instance?.setJpegStreaming(true, projectionPreviewW, jpegQ) } catch (_: Exception) {}
-        }
-        if (streaming.get() && running.get()) scheduleCapture(20)
-    }
-
-'''
-    t=t.replace('    private fun captureOnce()', helper+'    private fun captureOnce()', 1)
-    p.write_text(t)
-    print('inserted recoverStreamPipeline')
-else:
-    print('recover already present')
-print('size', p.stat().st_size)
-"
-          grep -n recoverStreamPipeline "$OUT" | head -3 || true
+          test "$BYTES" -ge 40000
+          ! grep -q PLACEHOLDER "$OUT"
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
