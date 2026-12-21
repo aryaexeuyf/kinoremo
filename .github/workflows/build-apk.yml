@@ -13,65 +13,49 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Assemble CloudBridge from parts (if complete)
         run: |
           PARTS_DIR="app/src/main/java/com/aptech/kinoremo/cbparts"
           OUT="app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          if [ -f "$PARTS_DIR/part_0.b64" ] && [ -f "$PARTS_DIR/part_26.b64" ]; then
-            echo "Assembling CloudBridge.kt from base64 parts..."
+          if [ -f "$PARTS_DIR/part_0.b64" ] && [ -f "$PARTS_DIR/part_33.b64" ]; then
+            echo "Assembling CloudBridge.kt..."
             cat $(ls "$PARTS_DIR"/part_*.b64 | sort -V) | tr -d '\n' | base64 -d > "$OUT"
             echo "Assembled $(wc -c < "$OUT") bytes"
-            grep -n "captureMode == \"projection\"" "$OUT" | head -3 || echo "WARN: v2 branch missing"
+            grep -n recoverStreamPipeline "$OUT" | head -2 || echo "WARN missing recover"
+            grep -n activatePremiumCodeAttempt "$OUT" | head -2 || echo "WARN missing activate retry"
           else
             echo "cbparts incomplete — using committed CloudBridge.kt"
           fi
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-
-      - name: Setup Android SDK packages
+      - name: SDK packages
         run: |
           SDKMANAGER=$(find $ANDROID_HOME -name sdkmanager -type f 2>/dev/null | head -n 1)
           if [ -n "$SDKMANAGER" ]; then
             yes | $SDKMANAGER --licenses || true
             $SDKMANAGER "platform-tools" "platforms;android-35" "build-tools;35.0.0" || true
           fi
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Generate Gradle Wrapper
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Gradle wrapper
         run: |
-          if [ ! -f ./gradlew ]; then
-            gradle wrapper --gradle-version 8.9
-          fi
+          if [ ! -f ./gradlew ]; then gradle wrapper --gradle-version 8.9; fi
           chmod +x ./gradlew
-
       - name: Build Release APK
         run: ./gradlew assembleRelease --stacktrace --no-daemon
-
       - name: List APK
         if: always()
-        run: find app/build/outputs -name "*.apk" -type f || echo "No APK found"
-
-      - name: Upload APK Artifact
-        uses: actions/upload-artifact@v4
+        run: find app/build/outputs -name "*.apk" -type f || true
+      - uses: actions/upload-artifact@v4
         with:
           name: kinoremo-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-
       - name: Create GitHub Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
