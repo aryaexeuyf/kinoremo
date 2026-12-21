@@ -112,8 +112,14 @@
       window.devices.forEach(function(d){
         var s=window.st[d.code];if(!s||!s.online)return;
         var last=Number(s.lastPreview||0);
-        if(last>0&&now-last>12000){
-          if(s._recoverAt&&now-s._recoverAt<7000)return;
+        // Online but no frame for 6s → nudge phone to recover stream pipeline.
+        if(last>0&&now-last>6000){
+          if(s._recoverAt&&now-s._recoverAt<5000)return;
+          s._recoverAt=now;
+          try{cmd(d.code,{action:'wake'})}catch(e){}
+          try{cmd(d.code,{action:'stream_recover'})}catch(e){}
+        }else if(!last&&s.online){
+          if(s._recoverAt&&now-s._recoverAt<8000)return;
           s._recoverAt=now;
           try{cmd(d.code,{action:'wake'})}catch(e){}
         }
@@ -129,5 +135,5 @@
   }
   tick();
   setInterval(tick,700);
-  console.log(TAG,'v6 ready');
+  console.log(TAG,'v7 ready');
 })();
