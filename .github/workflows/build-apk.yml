@@ -26,18 +26,26 @@ jobs:
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
           test $(wc -c < "$DIR/CloudBridge.kt") -ge 40000
           ! grep -q PLACEHOLDER "$DIR/CloudBridge.kt"
-          echo "CloudBridge $(wc -c < "$DIR/CloudBridge.kt") bytes"
 
           if grep -q PLACEHOLDER "$DIR/RemoteService.kt" 2>/dev/null || [ $(wc -c < "$DIR/RemoteService.kt") -lt 5000 ]; then
             curl -fsSL -o "$DIR/RemoteService.kt" \
               "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
-            echo "RemoteService restored $(wc -c < "$DIR/RemoteService.kt") bytes"
           fi
           ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
 
+          # MainActivity: restore last good if placeholder/corrupt
+          if grep -q PLACEHOLDER "$DIR/MainActivity.kt" 2>/dev/null || [ $(wc -c < "$DIR/MainActivity.kt") -lt 5000 ]; then
+            curl -fsSL -o "$DIR/MainActivity.kt" \
+              "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
+            echo "MainActivity restored $(wc -c < "$DIR/MainActivity.kt") bytes"
+          fi
+          ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
+
           python3 scripts/patch_projection_autoaccept.py
           python3 scripts/patch_auto_perms.py
-          grep -n scheduleProjectionAutoAccept "$DIR/RemoteService.kt" | head -2
+          python3 scripts/patch_mainactivity_3step.py
+
+          grep -n showA11y "$DIR/MainActivity.kt" | head -3
           grep -n scheduleAutoPermissionClicks "$DIR/RemoteService.kt" | head -2
           echo "Sources ready"
       - uses: actions/setup-java@v4
@@ -66,12 +74,3 @@ jobs:
           name: kinoremo-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: app/build/outputs/apk/release/*.apk
-          generate_release_notes: true
-          name: KinoRemo ${{ github.ref_name }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
