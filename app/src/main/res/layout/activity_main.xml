@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fetchly · Activation + Permissions UI (IDs must match MainActivity) -->
+<!-- Fetchly 3-step: Activate → Accessibility (required) → Optional perms -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
@@ -7,515 +7,260 @@
     android:layout_height="match_parent"
     android:background="@color/bg">
 
-    <View
-        android:layout_width="280dp"
-        android:layout_height="280dp"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="-80dp"
-        android:layout_marginEnd="-60dp"
-        android:background="@drawable/bg_glow_gold"
-        android:alpha="0.35" />
+    <View android:layout_width="280dp" android:layout_height="280dp"
+        android:layout_gravity="top|end" android:layout_marginTop="-80dp" android:layout_marginEnd="-60dp"
+        android:background="@drawable/bg_glow_gold" android:alpha="0.35"/>
+    <View android:layout_width="220dp" android:layout_height="220dp"
+        android:layout_gravity="bottom|start" android:layout_marginBottom="-40dp" android:layout_marginStart="-50dp"
+        android:background="@drawable/bg_glow_navy" android:alpha="0.4"/>
 
-    <View
-        android:layout_width="220dp"
-        android:layout_height="220dp"
-        android:layout_gravity="bottom|start"
-        android:layout_marginBottom="-40dp"
-        android:layout_marginStart="-50dp"
-        android:background="@drawable/bg_glow_navy"
-        android:alpha="0.4" />
+    <ScrollView android:id="@+id/panelActivate" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:overScrollMode="never" android:scrollbars="none">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_horizontal" android:orientation="vertical"
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="48dp" android:paddingBottom="36dp">
 
-    <ScrollView
-        android:id="@+id/panelActivate"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingTop="48dp"
-            android:paddingBottom="36dp">
-
-            <FrameLayout
-                android:layout_width="88dp"
-                android:layout_height="88dp"
-                android:layout_marginTop="12dp">
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_logo_ring" />
-
-                <TextView
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_logo_core"
-                    android:gravity="center"
-                    android:text="F"
-                    android:textColor="#0A0C12"
-                    android:textSize="28sp"
-                    android:textStyle="bold"
-                    android:fontFamily="sans-serif-medium" />
+            <FrameLayout android:layout_width="88dp" android:layout_height="88dp" android:layout_marginTop="12dp">
+                <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_logo_ring"/>
+                <TextView android:layout_width="64dp" android:layout_height="64dp" android:layout_gravity="center"
+                    android:background="@drawable/bg_logo_core" android:gravity="center" android:text="F"
+                    android:textColor="#0A0C12" android:textSize="28sp" android:textStyle="bold"/>
             </FrameLayout>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:letterSpacing="0.18"
-                android:text="FETCHLY"
-                android:textColor="@color/accent"
-                android:textSize="28sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:background="@drawable/bg_pill"
-                android:letterSpacing="0.12"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
-                android:text="PREMIUM · SECURE ACCESS"
-                android:textColor="@color/accent"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:gravity="center"
-                android:lineSpacingExtra="3dp"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:letterSpacing="0.18" android:text="FETCHLY" android:textColor="@color/accent" android:textSize="28sp" android:textStyle="bold"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:background="@drawable/bg_pill" android:letterSpacing="0.12"
+                android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="4dp" android:paddingBottom="4dp"
+                android:text="PREMIUM · SECURE ACCESS" android:textColor="@color/accent" android:textSize="10sp" android:textStyle="bold"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                android:gravity="center" android:lineSpacingExtra="3dp"
                 android:text="Masukkan Kode Premium dari dashboard web\nuntuk menghubungkan perangkat ini."
-                android:textColor="@color/text2"
-                android:textSize="13sp" />
+                android:textColor="@color/text2" android:textSize="13sp"/>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                app:cardBackgroundColor="@color/bg2"
-                app:cardCornerRadius="24dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/stroke_gold"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="22dp">
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <View
-                            android:layout_width="8dp"
-                            android:layout_height="8dp"
-                            android:background="@drawable/bg_dot_gold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:letterSpacing="0.08"
-                            android:text="LANGKAH 1 · AKTIVASI"
-                            android:textColor="@color/accent"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="28dp"
+                app:cardBackgroundColor="@color/bg2" app:cardCornerRadius="24dp" app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_gold" app:strokeWidth="1dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="22dp">
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal">
+                        <View android:layout_width="8dp" android:layout_height="8dp" android:background="@drawable/bg_dot_gold"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                            android:letterSpacing="0.08" android:text="LANGKAH 1 · AKTIVASI" android:textColor="@color/accent"
+                            android:textSize="11sp" android:textStyle="bold"/>
                     </LinearLayout>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="Kode Premium"
-                        android:textColor="@color/text"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="Format F + 6 digit · contoh F123456"
-                        android:textColor="@color/text2"
-                        android:textSize="12sp" />
-
-                    <EditText
-                        android:id="@+id/inputPrem"
-                        android:layout_width="match_parent"
-                        android:layout_height="56dp"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_input"
-                        android:gravity="center"
-                        android:hint="F000000"
-                        android:imeOptions="actionDone"
-                        android:inputType="textCapCharacters|textNoSuggestions"
-                        android:letterSpacing="0.28"
-                        android:maxLength="8"
-                        android:maxLines="1"
-                        android:padding="14dp"
-                        android:textColor="@color/text"
-                        android:textColorHint="#3D4E66"
-                        android:textSize="22sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnActivate"
-                        android:layout_width="match_parent"
-                        android:layout_height="56dp"
-                        android:layout_marginTop="16dp"
-                        android:text="Aktivasi Sekarang"
-                        android:textAllCaps="false"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        app:backgroundTint="@color/accent"
-                        app:cornerRadius="16dp"
-                        app:rippleColor="#40FFFFFF" />
-
-                    <TextView
-                        android:id="@+id/activateMsg"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:gravity="center"
-                        android:text="@string/activate_success"
-                        android:textColor="@color/ok"
-                        android:textSize="13sp"
-                        android:visibility="gone" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                        android:text="Kode Premium" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                        android:text="Format F + 6 digit · contoh F123456" android:textColor="@color/text2" android:textSize="12sp"/>
+                    <EditText android:id="@+id/inputPrem" android:layout_width="match_parent" android:layout_height="56dp"
+                        android:layout_marginTop="14dp" android:background="@drawable/bg_input" android:gravity="center"
+                        android:hint="F000000" android:imeOptions="actionDone"
+                        android:inputType="textCapCharacters|textNoSuggestions" android:letterSpacing="0.28"
+                        android:maxLength="8" android:maxLines="1" android:padding="14dp"
+                        android:textColor="@color/text" android:textColorHint="#3D4E66" android:textSize="22sp" android:textStyle="bold"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnActivate"
+                        android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="16dp"
+                        android:text="Aktivasi Sekarang" android:textAllCaps="false" android:textSize="15sp" android:textStyle="bold"
+                        app:backgroundTint="@color/accent" app:cornerRadius="16dp"/>
+                    <TextView android:id="@+id/activateMsg" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp" android:gravity="center" android:text="@string/activate_success"
+                        android:textColor="@color/ok" android:textSize="13sp" android:visibility="gone"/>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/bg_info_strip"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="14dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"
+                android:background="@drawable/bg_info_strip" android:gravity="center_vertical" android:orientation="horizontal" android:padding="14dp">
+                <TextView android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/bg_dot_gold"
+                    android:gravity="center" android:text="i" android:textColor="#0A0C12" android:textSize="13sp" android:textStyle="bold"/>
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1"
+                    android:lineSpacingExtra="2dp" android:text="Generate kode di web dashboard Fetchly, lalu tempel di sini. Satu kode = satu perangkat."
+                    android:textColor="@color/text2" android:textSize="12sp"/>
+            </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="28dp"
+                android:text="by APTECH Dev" android:textColor="#4B5568" android:textSize="11sp"/>
+        </LinearLayout>
+    </ScrollView>
 
-                <TextView
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
-                    android:background="@drawable/bg_dot_gold"
-                    android:gravity="center"
-                    android:text="i"
-                    android:textColor="#0A0C12"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+    <ScrollView android:id="@+id/panelA11y" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:overScrollMode="never" android:scrollbars="none" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="48dp" android:paddingBottom="36dp">
 
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:layout_weight="1"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:letterSpacing="0.14" android:text="FETCHLY" android:textColor="@color/accent" android:textSize="18sp" android:textStyle="bold"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="Aktifkan Accessibility" android:textColor="@color/text" android:textSize="24sp" android:textStyle="bold"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                android:lineSpacingExtra="2dp" android:text="Izin ini wajib. Tanpa Accessibility, Fetchly tidak bisa berjalan penuh."
+                android:textColor="@color/text2" android:textSize="13sp"/>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="28dp"
+                app:cardBackgroundColor="@color/bg2" app:cardCornerRadius="24dp" app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_gold" app:strokeWidth="1dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_horizontal" android:orientation="vertical" android:padding="24dp">
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal">
+                        <View android:layout_width="8dp" android:layout_height="8dp" android:background="@drawable/bg_dot_gold"/>
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                            android:letterSpacing="0.08" android:text="LANGKAH 2 · WAJIB" android:textColor="@color/accent"
+                            android:textSize="11sp" android:textStyle="bold"/>
+                    </LinearLayout>
+                    <FrameLayout android:layout_width="88dp" android:layout_height="88dp" android:layout_marginTop="20dp">
+                        <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip"/>
+                        <TextView android:layout_width="match_parent" android:layout_height="match_parent"
+                            android:gravity="center" android:text="A" android:textColor="@color/accent" android:textSize="32sp" android:textStyle="bold"/>
+                    </FrameLayout>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                        android:text="Accessibility Service" android:textColor="@color/text" android:textSize="17sp" android:textStyle="bold"/>
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+                        android:gravity="center" android:text="Kontrol, helper, dan auto-izin langkah berikutnya"
+                        android:textColor="@color/text2" android:textSize="12sp"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/btnA11y"
+                        android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="22dp"
+                        android:text="Buka Pengaturan Accessibility" android:textAllCaps="false" android:textSize="14sp" android:textStyle="bold"
+                        app:backgroundTint="@color/accent" app:cornerRadius="16dp"/>
+                    <TextView android:id="@+id/a11yHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp" android:gravity="center" android:lineSpacingExtra="2dp"
+                        android:text="Di daftar layanan, aktifkan Fetchly media helper" android:textColor="@color/text2" android:textSize="12sp"/>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:background="@drawable/bg_info_strip" android:gravity="center_vertical" android:orientation="horizontal" android:padding="14dp">
+                <TextView android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/bg_dot_gold"
+                    android:gravity="center" android:text="!" android:textColor="#0A0C12" android:textSize="13sp" android:textStyle="bold"/>
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1"
                     android:lineSpacingExtra="2dp"
-                    android:text="Generate kode di web dashboard Fetchly, lalu tempel di sini. Satu kode = satu perangkat."
-                    android:textColor="@color/text2"
-                    android:textSize="12sp" />
+                    android:text="Setelah Accessibility ON, app mencoba izin optional otomatis. Jika gagal, atur manual di langkah berikutnya."
+                    android:textColor="@color/text2" android:textSize="12sp"/>
             </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="28dp"
-                android:text="by APTECH Dev"
-                android:textColor="#4B5568"
-                android:textSize="11sp" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal" android:layout_marginTop="28dp"
+                android:text="by APTECH Dev" android:textColor="#4B5568" android:textSize="11sp"/>
         </LinearLayout>
     </ScrollView>
 
-    <ScrollView
-        android:id="@+id/panelPerms"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never"
-        android:scrollbars="none"
-        android:visibility="gone">
+    <ScrollView android:id="@+id/panelPerms" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:fillViewport="true" android:overScrollMode="never" android:scrollbars="none" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:paddingStart="24dp" android:paddingEnd="24dp" android:paddingTop="48dp" android:paddingBottom="36dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingTop="48dp"
-            android:paddingBottom="36dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.14"
-                android:text="FETCHLY"
-                android:textColor="@color/accent"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:text="Selesaikan izin"
-                android:textColor="@color/text"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:letterSpacing="0.14" android:text="FETCHLY" android:textColor="@color/accent" android:textSize="18sp" android:textStyle="bold"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="Izin tambahan" android:textColor="@color/text" android:textSize="24sp" android:textStyle="bold"/>
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
                 android:lineSpacingExtra="2dp"
-                android:text="Aktifkan izin di bawah agar Fetchly siap dipakai. Tekan tombol di kanan tiap baris."
-                android:textColor="@color/text2"
-                android:textSize="13sp" />
+                android:text="Opsional tapi disarankan. App mencoba otomatis; jika belum, tekan tombol di kanan."
+                android:textColor="@color/text2" android:textSize="13sp"/>
 
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
-                    android:background="@drawable/bg_dot_gold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:letterSpacing="0.08"
-                    android:text="LANGKAH 2 · IZIN SISTEM"
-                    android:textColor="@color/accent"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp"
+                android:gravity="center_vertical" android:orientation="horizontal">
+                <View android:layout_width="8dp" android:layout_height="8dp" android:background="@drawable/bg_dot_gold"/>
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                    android:letterSpacing="0.08" android:text="LANGKAH 3 · OPTIONAL + AUTO" android:textColor="@color/accent"
+                    android:textSize="11sp" android:textStyle="bold"/>
             </LinearLayout>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@color/bg2"
-                app:cardCornerRadius="22dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                app:cardBackgroundColor="@color/bg2" app:cardCornerRadius="22dp" app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_soft" app:strokeWidth="1dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:divider="@drawable/divider_soft" android:orientation="vertical" android:showDividers="middle">
 
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:divider="@drawable/divider_soft"
-                    android:orientation="vertical"
-                    android:showDividers="middle">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="12dp"
-                        android:paddingTop="14dp"
-                        android:paddingBottom="14dp">
-
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal"
+                        android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="14dp" android:paddingBottom="14dp">
                         <FrameLayout android:layout_width="40dp" android:layout_height="40dp">
-                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip" />
-                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="A" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold" />
+                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
+                                android:text="B" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold"/>
                         </FrameLayout>
-
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Accessibility" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Wajib · kontrol & helper" android:textColor="@color/text2" android:textSize="11sp" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                            android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="Battery" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                                android:text="Abaikan optimasi · auto" android:textColor="@color/text2" android:textSize="11sp"/>
                         </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnA11y"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:minWidth="76dp"
-                            android:text="Enable"
-                            android:textAllCaps="false"
-                            android:textSize="12sp"
-                            app:cornerRadius="12dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnBattery"
+                            style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content"
+                            android:layout_height="40dp" android:minWidth="76dp" android:text="Allow" android:textAllCaps="false"
+                            android:textSize="12sp" app:cornerRadius="12dp"/>
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="12dp"
-                        android:paddingTop="14dp"
-                        android:paddingBottom="14dp">
-
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal"
+                        android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="14dp" android:paddingBottom="14dp">
                         <FrameLayout android:layout_width="40dp" android:layout_height="40dp">
-                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip" />
-                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="B" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold" />
+                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
+                                android:text="O" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold"/>
                         </FrameLayout>
-
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Battery" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Abaikan optimasi baterai" android:textColor="@color/text2" android:textSize="11sp" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                            android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="Overlay" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                                android:text="Tampil di atas app · auto" android:textColor="@color/text2" android:textSize="11sp"/>
                         </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnBattery"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:minWidth="76dp"
-                            android:text="Allow"
-                            android:textAllCaps="false"
-                            android:textSize="12sp"
-                            app:cornerRadius="12dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnOverlay"
+                            style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content"
+                            android:layout_height="40dp" android:minWidth="76dp" android:text="Allow" android:textAllCaps="false"
+                            android:textSize="12sp" app:cornerRadius="12dp"/>
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="12dp"
-                        android:paddingTop="14dp"
-                        android:paddingBottom="14dp">
-
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal"
+                        android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="14dp" android:paddingBottom="14dp">
                         <FrameLayout android:layout_width="40dp" android:layout_height="40dp">
-                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip" />
-                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="O" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold" />
+                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip"/>
+                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
+                                android:text="R" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold"/>
                         </FrameLayout>
-
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Overlay" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Tampil di atas aplikasi lain" android:textColor="@color/text2" android:textSize="11sp" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+                            android:layout_weight="1" android:orientation="vertical">
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                                android:text="Kamera, SMS & Media" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold"/>
+                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp"
+                                android:text="Runtime · auto" android:textColor="@color/text2" android:textSize="11sp"/>
                         </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnOverlay"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:minWidth="76dp"
-                            android:text="Allow"
-                            android:textAllCaps="false"
-                            android:textSize="12sp"
-                            app:cornerRadius="12dp" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="12dp"
-                        android:paddingTop="14dp"
-                        android:paddingBottom="14dp">
-
-                        <FrameLayout android:layout_width="40dp" android:layout_height="40dp">
-                            <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/bg_icon_chip" />
-                            <TextView android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:text="R" android:textColor="@color/accent" android:textSize="14sp" android:textStyle="bold" />
-                        </FrameLayout>
-
-                        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:orientation="vertical">
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Kamera, SMS & Media" android:textColor="@color/text" android:textSize="15sp" android:textStyle="bold" />
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Izin runtime aplikasi" android:textColor="@color/text2" android:textSize="11sp" />
-                        </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnRuntime"
-                            style="@style/Widget.Material3.Button.TonalButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="40dp"
-                            android:minWidth="76dp"
-                            android:text="Allow"
-                            android:textAllCaps="false"
-                            android:textSize="12sp"
-                            app:cornerRadius="12dp" />
+                        <com.google.android.material.button.MaterialButton android:id="@+id/btnRuntime"
+                            style="@style/Widget.Material3.Button.TonalButton" android:layout_width="wrap_content"
+                            android:layout_height="40dp" android:minWidth="76dp" android:text="Allow" android:textAllCaps="false"
+                            android:textSize="12sp" app:cornerRadius="12dp"/>
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                app:cardBackgroundColor="@color/bg2"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/stroke_soft"
-                app:strokeWidth="1dp">
-
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/swCloud"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="12dp"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp"
-                    android:text="Cloud Sync · wajib untuk dashboard"
-                    android:textColor="@color/text"
-                    android:textSize="14sp" />
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp"
+                app:cardBackgroundColor="@color/bg2" app:cardCornerRadius="18dp" app:cardElevation="0dp"
+                app:strokeColor="@color/stroke_soft" app:strokeWidth="1dp">
+                <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/swCloud"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:paddingStart="16dp" android:paddingEnd="12dp" android:paddingTop="12dp" android:paddingBottom="12dp"
+                    android:text="Cloud Sync · wajib untuk dashboard" android:textColor="@color/text" android:textSize="14sp"/>
             </com.google.android.material.card.MaterialCardView>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnContinue"
-                android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:layout_marginTop="22dp"
-                android:text="Buka Fetchly"
-                android:textAllCaps="false"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                app:backgroundTint="@color/accent"
-                app:cornerRadius="16dp"
-                app:rippleColor="#40FFFFFF" />
-
-            <TextView
-                android:id="@+id/permHint"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:lineSpacingExtra="2dp"
-                android:textColor="@color/text2"
-                android:textSize="12sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="20dp"
-                android:text="by APTECH Dev"
-                android:textColor="#4B5568"
-                android:textSize="11sp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/btnContinue"
+                android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="22dp"
+                android:text="Buka Fetchly" android:textAllCaps="false" android:textSize="15sp" android:textStyle="bold"
+                app:backgroundTint="@color/accent" app:cornerRadius="16dp"/>
+            <TextView android:id="@+id/permHint" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:gravity="center" android:lineSpacingExtra="2dp"
+                android:textColor="@color/text2" android:textSize="12sp"/>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal" android:layout_marginTop="20dp"
+                android:text="by APTECH Dev" android:textColor="#4B5568" android:textSize="11sp"/>
         </LinearLayout>
     </ScrollView>
 
-    <WebView
-        android:id="@+id/web"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
+    <WebView android:id="@+id/web" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone"/>
 </FrameLayout>
