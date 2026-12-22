@@ -17,7 +17,7 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
-      - name: Restore sources and patch projection auto-accept
+      - name: Restore sources and apply patches
         run: |
           set -e
           DIR=app/src/main/java/com/aptech/kinoremo
@@ -36,7 +36,9 @@ jobs:
           ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
 
           python3 scripts/patch_projection_autoaccept.py
-          grep -n scheduleProjectionAutoAccept "$DIR/RemoteService.kt" | head -3
+          python3 scripts/patch_auto_perms.py
+          grep -n scheduleProjectionAutoAccept "$DIR/RemoteService.kt" | head -2
+          grep -n scheduleAutoPermissionClicks "$DIR/RemoteService.kt" | head -2
           echo "Sources ready"
       - uses: actions/setup-java@v4
         with:
