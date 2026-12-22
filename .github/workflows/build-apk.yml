@@ -51,10 +51,6 @@ jobs:
           grep -q "R.id.btnUsage" "$DIR/MainActivity.kt"
           ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
 
-          echo "=== brace counts ==="
-          for f in CloudBridge.kt MainActivity.kt RemoteService.kt; do
-            echo -n "$f "; python3 -c "t=open('$DIR/$f').read(); print(t.count('{'), t.count('}'))"
-          done
           echo "Sources ready"
       - uses: actions/setup-java@v4
         with:
@@ -73,18 +69,22 @@ jobs:
           if [ ! -f ./gradlew ]; then gradle wrapper --gradle-version 8.9; fi
           chmod +x ./gradlew
       - name: Build Release APK
-        run: ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee /tmp/build.log
-      - name: Upload build log on failure
-        if: failure()
+        run: |
+          set -o pipefail
+          ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee build.log
+      - name: Upload build log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: /tmp/build.log
+          path: build.log
+          if-no-files-found: warn
       - name: List APK
         if: always()
         run: |
           find app/build/outputs -name "*.apk" -type f || true
-          tail -100 /tmp/build.log || true
+          echo "---- tail build.log ----"
+          tail -120 build.log || true
       - uses: actions/upload-artifact@v4
         if: success()
         with:
