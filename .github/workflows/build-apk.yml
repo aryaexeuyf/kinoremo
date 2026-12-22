@@ -3,8 +3,6 @@ name: Build KinoRemo APK
 on:
   push:
     branches: [main]
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -17,47 +15,46 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
-      - name: Restore sources and apply patches
+      - name: Restore and patch sources
         run: |
           set -e
           DIR=app/src/main/java/com/aptech/kinoremo
           LAY=app/src/main/res/layout/activity_main.xml
 
-          # Layout: restore if corrupted
-          if [ $(wc -c < "$LAY") -lt 5000 ] || grep -q SEE_FILE "$LAY" 2>/dev/null; then
-            curl -fsSL -o "$LAY" \
-              "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/res/layout/activity_main.xml"
-            echo "layout restored $(wc -c < "$LAY")"
-          fi
+          curl -fsSL -o "$LAY" \
+            "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/res/layout/activity_main.xml"
+          python3 scripts/patch_layout_usage.py
+          test $(wc -c < "$LAY") -ge 20000
+          grep -q panelA11y "$LAY"
+          grep -q btnUsage "$LAY"
 
           curl -fsSL -o "$DIR/CloudBridge.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
+          python3 scripts/patch_activation_first_try.py
           test $(wc -c < "$DIR/CloudBridge.kt") -ge 40000
           ! grep -q PLACEHOLDER "$DIR/CloudBridge.kt"
+          grep -q activatePremiumCodeBody "$DIR/CloudBridge.kt"
 
-          if grep -q PLACEHOLDER "$DIR/RemoteService.kt" 2>/dev/null || [ $(wc -c < "$DIR/RemoteService.kt") -lt 5000 ]; then
-            curl -fsSL -o "$DIR/RemoteService.kt" \
-              "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
-          fi
-          ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
-
-          if grep -q PLACEHOLDER "$DIR/MainActivity.kt" 2>/dev/null || [ $(wc -c < "$DIR/MainActivity.kt") -lt 5000 ]; then
-            curl -fsSL -o "$DIR/MainActivity.kt" \
-              "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
-            echo "MainActivity restored $(wc -c < "$DIR/MainActivity.kt") bytes"
-          fi
-          ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
-
-          python3 scripts/patch_layout_usage.py
+          curl -fsSL -o "$DIR/RemoteService.kt" \
+            "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
           python3 scripts/patch_projection_autoaccept.py
           python3 scripts/patch_auto_perms.py
+          grep -q scheduleAutoPermissionClicks "$DIR/RemoteService.kt"
+          ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
+
+          curl -fsSL -o "$DIR/MainActivity.kt" \
+            "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
           python3 scripts/patch_mainactivity_3step.py
           python3 scripts/patch_usage_access.py
-          python3 scripts/patch_activation_first_try.py
+          grep -q "fun usageAccessOk" "$DIR/MainActivity.kt"
+          grep -q "fun showA11y" "$DIR/MainActivity.kt"
+          grep -q "R.id.btnUsage" "$DIR/MainActivity.kt"
+          ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
 
-          grep -n btnUsage "$LAY" | head -2
-          grep -n activatePremiumCodeBody "$DIR/CloudBridge.kt" | head -2
-          grep -n usageAccessOk "$DIR/MainActivity.kt" | head -2
+          echo "=== brace counts ==="
+          for f in CloudBridge.kt MainActivity.kt RemoteService.kt; do
+            echo -n "$f "; python3 -c "t=open('$DIR/$f').read(); print(t.count('{'), t.count('}'))"
+          done
           echo "Sources ready"
       - uses: actions/setup-java@v4
         with:
@@ -76,11 +73,20 @@ jobs:
           if [ ! -f ./gradlew ]; then gradle wrapper --gradle-version 8.9; fi
           chmod +x ./gradlew
       - name: Build Release APK
-        run: ./gradlew assembleRelease --stacktrace --no-daemon
+        run: ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee /tmp/build.log
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
       - name: List APK
         if: always()
-        run: find app/build/outputs -name "*.apk" -type f || true
+        run: |
+          find app/build/outputs -name "*.apk" -type f || true
+          tail -100 /tmp/build.log || true
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: kinoremo-apk
           path: app/build/outputs/apk/release/*.apk
