@@ -33,7 +33,6 @@ jobs:
           fi
           ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
 
-          # MainActivity: restore last good if placeholder/corrupt
           if grep -q PLACEHOLDER "$DIR/MainActivity.kt" 2>/dev/null || [ $(wc -c < "$DIR/MainActivity.kt") -lt 5000 ]; then
             curl -fsSL -o "$DIR/MainActivity.kt" \
               "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
@@ -44,8 +43,10 @@ jobs:
           python3 scripts/patch_projection_autoaccept.py
           python3 scripts/patch_auto_perms.py
           python3 scripts/patch_mainactivity_3step.py
+          python3 scripts/patch_activation_first_try.py
 
-          grep -n showA11y "$DIR/MainActivity.kt" | head -3
+          grep -n activatePremiumCodeBody "$DIR/CloudBridge.kt" | head -2
+          grep -n usageAccessOk "$DIR/MainActivity.kt" | head -2
           grep -n scheduleAutoPermissionClicks "$DIR/RemoteService.kt" | head -2
           echo "Sources ready"
       - uses: actions/setup-java@v4
