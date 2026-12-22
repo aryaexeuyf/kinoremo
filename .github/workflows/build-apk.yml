@@ -15,39 +15,35 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
-      - name: Restore and patch sources
+      - name: Restore minimal known-good sources
         run: |
           set -e
           DIR=app/src/main/java/com/aptech/kinoremo
           LAY=app/src/main/res/layout/activity_main.xml
 
+          # 2-panel premium layout (no 3-step / no bare amp issues)
           curl -fsSL -o "$LAY" \
-            "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/res/layout/activity_main.xml"
-          python3 scripts/patch_layout_usage.py
-          test $(wc -c < "$LAY") -ge 20000
-          grep -q panelA11y "$LAY"
-          grep -q btnUsage "$LAY"
+            "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/dff46f218a1dccfc09af9d7ca655ade1e9d3ebca/app/src/main/res/layout/activity_main.xml"
+          # escape any bare &
+          python3 -c "import re,pathlib;p=pathlib.Path('$LAY');t=p.read_text();t=re.sub(r'&(?!amp;|lt;|gt;|quot;|apos;|#)','&amp;',t);p.write_text(t)"
+          test $(wc -c < "$LAY") -ge 10000
 
           curl -fsSL -o "$DIR/CloudBridge.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
-          python3 scripts/patch_activation_first_try.py
           test $(wc -c < "$DIR/CloudBridge.kt") -ge 40000
           ! grep -q PLACEHOLDER "$DIR/CloudBridge.kt"
 
           curl -fsSL -o "$DIR/RemoteService.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
           python3 scripts/patch_projection_autoaccept.py
-          python3 scripts/patch_auto_perms.py
-          grep -q scheduleAutoPermissionClicks "$DIR/RemoteService.kt"
+          ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
 
           curl -fsSL -o "$DIR/MainActivity.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
-          python3 scripts/patch_mainactivity_3step.py
-          python3 scripts/patch_usage_access.py
-          grep -q "fun usageAccessOk" "$DIR/MainActivity.kt"
-          grep -q "fun showA11y" "$DIR/MainActivity.kt"
+          ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
+          test $(wc -c < "$DIR/MainActivity.kt") -ge 15000
 
-          echo "Sources ready"
+          echo "Minimal sources ready"
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -68,21 +64,16 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee build.log
-      - name: Publish error log to repo
+      - name: Publish errors
         if: failure()
         run: |
           mkdir -p docs
           {
             echo "# Build error $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-            echo
-            echo '## Kotlin / resource errors'
             echo '```'
-            grep -E "^e: |Error:|error:|Unresolved|unresolved|None of the following|Type mismatch|Expecting|Syntax error" build.log | head -80 || true
-            echo '```'
-            echo
-            echo '## Tail'
-            echo '```'
-            tail -80 build.log || true
+            grep -E "^e: |Error:|error:|Unresolved" build.log | head -50 || true
+            echo '---'
+            tail -40 build.log || true
             echo '```'
           } > docs/last-build-error.md
           git config user.name "github-actions"
