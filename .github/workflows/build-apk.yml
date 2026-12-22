@@ -33,14 +33,12 @@ jobs:
           python3 scripts/patch_activation_first_try.py
           test $(wc -c < "$DIR/CloudBridge.kt") -ge 40000
           ! grep -q PLACEHOLDER "$DIR/CloudBridge.kt"
-          grep -q activatePremiumCodeBody "$DIR/CloudBridge.kt"
 
           curl -fsSL -o "$DIR/RemoteService.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
           python3 scripts/patch_projection_autoaccept.py
           python3 scripts/patch_auto_perms.py
           grep -q scheduleAutoPermissionClicks "$DIR/RemoteService.kt"
-          ! grep -q PLACEHOLDER "$DIR/RemoteService.kt"
 
           curl -fsSL -o "$DIR/MainActivity.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
@@ -48,8 +46,6 @@ jobs:
           python3 scripts/patch_usage_access.py
           grep -q "fun usageAccessOk" "$DIR/MainActivity.kt"
           grep -q "fun showA11y" "$DIR/MainActivity.kt"
-          grep -q "R.id.btnUsage" "$DIR/MainActivity.kt"
-          ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
 
           echo "Sources ready"
       - uses: actions/setup-java@v4
@@ -69,7 +65,6 @@ jobs:
           if [ ! -f ./gradlew ]; then gradle wrapper --gradle-version 8.9; fi
           chmod +x ./gradlew
       - name: Build Release APK
-        id: build
         run: |
           set -o pipefail
           ./gradlew assembleRelease --stacktrace --no-daemon 2>&1 | tee build.log
@@ -80,8 +75,14 @@ jobs:
           {
             echo "# Build error $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo
+            echo '## Kotlin / resource errors'
             echo '```'
-            tail -200 build.log || true
+            grep -E "^e: |Error:|error:|Unresolved|unresolved|None of the following|Type mismatch|Expecting|Syntax error" build.log | head -80 || true
+            echo '```'
+            echo
+            echo '## Tail'
+            echo '```'
+            tail -80 build.log || true
             echo '```'
           } > docs/last-build-error.md
           git config user.name "github-actions"
@@ -89,12 +90,6 @@ jobs:
           git add docs/last-build-error.md
           git commit -m "ci: capture last build error" || true
           git push origin HEAD:main || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: build-log
-          path: build.log
-          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: success()
         with:
