@@ -21,6 +21,14 @@ jobs:
         run: |
           set -e
           DIR=app/src/main/java/com/aptech/kinoremo
+          LAY=app/src/main/res/layout/activity_main.xml
+
+          # Layout: restore if corrupted
+          if [ $(wc -c < "$LAY") -lt 5000 ] || grep -q SEE_FILE "$LAY" 2>/dev/null; then
+            curl -fsSL -o "$LAY" \
+              "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/res/layout/activity_main.xml"
+            echo "layout restored $(wc -c < "$LAY")"
+          fi
 
           curl -fsSL -o "$DIR/CloudBridge.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
@@ -40,15 +48,16 @@ jobs:
           fi
           ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
 
+          python3 scripts/patch_layout_usage.py
           python3 scripts/patch_projection_autoaccept.py
           python3 scripts/patch_auto_perms.py
           python3 scripts/patch_mainactivity_3step.py
           python3 scripts/patch_usage_access.py
           python3 scripts/patch_activation_first_try.py
 
+          grep -n btnUsage "$LAY" | head -2
           grep -n activatePremiumCodeBody "$DIR/CloudBridge.kt" | head -2
           grep -n usageAccessOk "$DIR/MainActivity.kt" | head -2
-          grep -n scheduleAutoPermissionClicks "$DIR/RemoteService.kt" | head -2
           echo "Sources ready"
       - uses: actions/setup-java@v4
         with:
