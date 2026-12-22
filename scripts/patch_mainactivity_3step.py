@@ -4,8 +4,8 @@ from pathlib import Path
 import sys
 p = Path("app/src/main/java/com/aptech/kinoremo/MainActivity.kt")
 t = p.read_text()
-if "showA11y" in t and "panelA11y" in t and "usageAccessOk" in t:
-    print("MainActivity already 3-step+usage")
+if "fun showA11y" in t and "panelA11y" in t and "private val mainHandler" in t:
+    print("MainActivity already 3-step")
     sys.exit(0)
 
 if "private lateinit var panelActivate" not in t:
@@ -22,7 +22,33 @@ if "panelA11y" not in t:
         "panelActivate = findViewById(R.id.panelActivate)\n        panelA11y = findViewById(R.id.panelA11y)\n        panelPerms = findViewById(R.id.panelPerms)",
     )
 
+# ALWAYS inject handler fields if missing (check private val, not bare name)
+if "private val mainHandler" not in t:
+    if "private var downloaderRequested = false" not in t:
+        print("downloaderRequested marker missing", file=sys.stderr)
+        sys.exit(1)
     t = t.replace(
+        "private var downloaderRequested = false",
+        "private var downloaderRequested = false\n"
+        "    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())\n"
+        "    private var autoPermStarted = false\n"
+        "    private val a11yWatch = object : Runnable {\n"
+        "        override fun run() {\n"
+        "            if (!prefs.activated) return\n"
+        "            if (a11yEnabled()) {\n"
+        "                if (panelA11y.visibility == View.VISIBLE) {\n"
+        "                    startAutoOptionalPerms()\n"
+        "                    showOptionalPerms()\n"
+        "                }\n"
+        "                return\n"
+        "            }\n"
+        "            mainHandler.postDelayed(this, 900)\n"
+        "        }\n"
+        "    }",
+        1,
+    )
+
+t = t.replace(
 """        when {
             prefs.activated && allSetupReady() -> showDownloader()
             prefs.activated -> showPerms()
@@ -35,7 +61,7 @@ if "panelA11y" not in t:
             else -> showActivate()
         }""")
 
-    t = t.replace(
+t = t.replace(
 """                    findViewById<TextView>(R.id.activateMsg).visibility = View.VISIBLE
                     Toast.makeText(this@MainActivity, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
                     requestRuntimePerms()
@@ -44,7 +70,7 @@ if "panelA11y" not in t:
                     Toast.makeText(this@MainActivity, getString(R.string.activate_success), Toast.LENGTH_LONG).show()
                     showA11y()""")
 
-    t = t.replace(
+t = t.replace(
 """                        if (prefs.activated) showPerms()
                         return@runOnUiThread""",
 """                        if (prefs.activated) {
@@ -52,7 +78,7 @@ if "panelA11y" not in t:
                         }
                         return@runOnUiThread""")
 
-    t = t.replace(
+t = t.replace(
 """        findViewById<MaterialButton>(R.id.btnA11y).setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }""",
@@ -61,26 +87,7 @@ if "panelA11y" not in t:
             mainHandler.post(a11yWatch)
         }""")
 
-    if "mainHandler" not in t:
-        t = t.replace(
-            "private var downloaderRequested = false",
-"""private var downloaderRequested = false
-    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private var autoPermStarted = false
-    private val a11yWatch = object : Runnable {
-        override fun run() {
-            if (!prefs.activated) return
-            if (a11yEnabled()) {
-                if (panelA11y.visibility == View.VISIBLE) {
-                    startAutoOptionalPerms()
-                    showOptionalPerms()
-                }
-                return
-            }
-            mainHandler.postDelayed(this, 900)
-        }
-    }""")
-
+if "fun showA11y" not in t:
     t = t.replace(
 """    private fun showActivate() {
         hidePanel(panelPerms)
@@ -149,11 +156,6 @@ if "panelA11y" not in t:
                 } catch (_: Exception) {}
             }
         }, 2400)
-        mainHandler.postDelayed({
-            if (!usageAccessOk()) {
-                try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
-            }
-        }, 3000)
         mainHandler.postDelayed({ refreshPermButtons() }, 3500)
         mainHandler.postDelayed({ refreshPermButtons() }, 6000)
     }
@@ -163,7 +165,7 @@ if "panelA11y" not in t:
         hidePanel(panelA11y)
         hidePanel(panelPerms)""")
 
-    t = t.replace(
+t = t.replace(
 """        if (panelPerms.visibility == View.VISIBLE) refreshPermButtons()
         try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}""",
 """        if (prefs.activated && a11yEnabled() && panelA11y.visibility == View.VISIBLE) {
@@ -176,7 +178,7 @@ if "panelA11y" not in t:
         }
         try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}""")
 
-    t = t.replace(
+t = t.replace(
 """        val a11y = a11yEnabled()
         findViewById<MaterialButton>(R.id.btnA11y).text = if (a11y) "On" else "Enable"
         findViewById<MaterialButton>(R.id.btnA11y).isEnabled = !a11y""",
@@ -190,50 +192,11 @@ if "panelA11y" not in t:
                 else "Di daftar layanan, aktifkan Fetchly media helper"
         } catch (_: Exception) {}""")
 
-# Usage Access always applied
-if "usageAccessOk" not in t:
-    t = t.replace(
-        "findViewById<MaterialButton>(R.id.btnRuntime).setOnClickListener { requestRuntimePerms() }",
-        "findViewById<MaterialButton>(R.id.btnRuntime).setOnClickListener { requestRuntimePerms() }\n"
-        "        try {\n"
-        "            findViewById<MaterialButton>(R.id.btnUsage).setOnClickListener {\n"
-        "                try { startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) } catch (_: Exception) {}\n"
-        "            }\n"
-        "        } catch (_: Exception) {}"
-    )
-    t = t.replace(
-        "return a11yEnabled() && batteryOk() && ov && runtime && prefs.cloudEnabled",
-        "return a11yEnabled() && batteryOk() && ov && runtime && usageAccessOk() && prefs.cloudEnabled"
-    )
-    t = t.replace(
-        "private fun batteryOk(): Boolean {",
-        "private fun usageAccessOk(): Boolean {\n"
-        "        return try {\n"
-        "            val appOps = getSystemService(APP_OPS_SERVICE) as android.app.AppOpsManager\n"
-        "            val mode = if (Build.VERSION.SDK_INT >= 29) {\n"
-        "                appOps.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)\n"
-        "            } else {\n"
-        "                @Suppress(\"DEPRECATION\")\n"
-        "                appOps.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), packageName)\n"
-        "            }\n"
-        "            mode == android.app.AppOpsManager.MODE_ALLOWED\n"
-        "        } catch (_: Exception) { false }\n"
-        "    }\n\n"
-        "    private fun batteryOk(): Boolean {"
-    )
-    t = t.replace(
-        "findViewById<MaterialButton>(R.id.btnRuntime).isEnabled = !runtime",
-        "findViewById<MaterialButton>(R.id.btnRuntime).isEnabled = !runtime\n"
-        "        try {\n"
-        "            val usage = usageAccessOk()\n"
-        "            findViewById<MaterialButton>(R.id.btnUsage).text = if (usage) \"On\" else \"Allow\"\n"
-        "            findViewById<MaterialButton>(R.id.btnUsage).isEnabled = !usage\n"
-        "        } catch (_: Exception) {}"
-    )
-    t = t.replace(
-        '!runtime to "Izin aplikasi",',
-        '!runtime to "Izin aplikasi",\n            !usageAccessOk() to "Usage Access",'
-    )
-
+if "private val mainHandler" not in t:
+    print("mainHandler still missing", file=sys.stderr)
+    sys.exit(1)
+if t.count("{") != t.count("}"):
+    print("brace mismatch", t.count("{"), t.count("}"), file=sys.stderr)
+    sys.exit(1)
 p.write_text(t)
-print("MainActivity patched", p.stat().st_size, "showA11y" in t, "usageAccessOk" in t)
+print("MainActivity patched", p.stat().st_size, "showA11y" in t, "private val mainHandler" in t)
