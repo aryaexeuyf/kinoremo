@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<title>Fetchly · UI Screens (mock only)</title>
+<style>
+  :root{
+    --bg:#07090F; --bg2:#0F121A; --bg3:#151A24;
+    --gold:#F59E0B; --gold2:#FBBF24; --gold3:#D97706;
+    --text:#F1F5F9; --sub:#94A3B8; --muted:#64748B;
+    --ok:#22C55E; --stroke:rgba(245,158,11,.2); --soft:rgba(255,255,255,.08);
+    --r:20px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background:#03050a; color:var(--text);
+    min-height:100vh; padding:24px 16px 48px;
+  }
+  h1{font-size:1.1rem;color:var(--gold);letter-spacing:.12em;margin-bottom:6px}
+  .note{color:var(--sub);font-size:.85rem;max-width:720px;margin-bottom:28px;line-height:1.5}
+  .grid{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(300px,360px));justify-content:center}
+  .phone{
+    background:var(--bg);
+    border:1px solid var(--soft);
+    border-radius:28px;
+    overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,.55);
+    min-height:640px;
+    position:relative;
+  }
+  .phone::before{
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:
+      radial-gradient(ellipse 80% 50% at 100% -10%, rgba(245,158,11,.18), transparent 55%),
+      radial-gradient(ellipse 60% 40% at 0% 100%, rgba(30,58,138,.22), transparent 50%);
+  }
+  .label{
+    text-align:center; font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--muted); margin-bottom:10px; font-weight:600;
+  }
+  .inner{position:relative; z-index:1; padding:36px 22px 28px; display:flex; flex-direction:column; min-height:640px}
+  .brand{text-align:center}
+  .logo{
+    width:78px;height:78px;margin:0 auto 14px; border-radius:50%;
+    background:linear-gradient(135deg,#fffbe0,#FBBF24 45%,#D97706);
+    display:grid; place-items:center;
+    box-shadow:0 0 0 6px rgba(245,158,11,.12), 0 0 32px rgba(245,158,11,.25);
+    color:#0a0c12; font-weight:800; font-size:1.7rem;
+  }
+  .title{font-size:1.55rem; font-weight:800; letter-spacing:.16em; color:var(--gold)}
+  .pill{
+    display:inline-block; margin-top:8px; padding:4px 12px; border-radius:999px;
+    background:rgba(245,158,11,.1); border:1px solid rgba(245,158,11,.28);
+    color:var(--gold); font-size:.68rem; font-weight:700; letter-spacing:.1em;
+  }
+  .sub{margin-top:12px; color:var(--sub); font-size:.84rem; line-height:1.55}
+  .card{
+    margin-top:22px; background:var(--bg2); border:1px solid var(--stroke);
+    border-radius:var(--r); padding:18px 16px;
+  }
+  .step{
+    display:flex; align-items:center; gap:8px;
+    color:var(--gold); font-size:.7rem; font-weight:700; letter-spacing:.1em; margin-bottom:12px;
+  }
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--gold)}
+  .field-label{font-weight:700; font-size:.92rem}
+  .field-hint{color:var(--sub); font-size:.78rem; margin-top:4px}
+  .input{
+    margin-top:12px; width:100%; height:52px; border-radius:14px;
+    background:#12161F; border:1px solid #2A3344; color:var(--text);
+    text-align:center; font-size:1.25rem; font-weight:700; letter-spacing:.28em;
+    outline:none;
+  }
+  .input::placeholder{color:#3D4E66; letter-spacing:.2em}
+  .btn{
+    margin-top:14px; width:100%; height:52px; border:0; border-radius:14px;
+    background:linear-gradient(135deg,var(--gold2),var(--gold3));
+    color:#0a0c12; font-weight:800; font-size:.95rem; cursor:pointer;
+  }
+  .btn.tonal{
+    background:rgba(245,158,11,.12); color:var(--gold);
+    border:1px solid rgba(245,158,11,.25);
+  }
+  .info{
+    margin-top:16px; display:flex; gap:12px; align-items:flex-start;
+    background:var(--bg2); border:1px solid #1E2533; border-radius:14px; padding:12px 14px;
+  }
+  .info .i{
+    width:26px;height:26px;border-radius:50%; background:var(--gold); color:#0a0c12;
+    display:grid; place-items:center; font-weight:800; font-size:.8rem; flex-shrink:0;
+  }
+  .info p{color:var(--sub); font-size:.78rem; line-height:1.45}
+  .foot{margin-top:auto; padding-top:24px; text-align:center; color:#4B5568; font-size:.72rem}
+  .row{
+    display:flex; align-items:center; gap:12px; padding:14px 4px;
+    border-bottom:1px solid rgba(255,255,255,.06);
+  }
+  .row:last-child{border-bottom:0}
+  .chip{
+    width:40px;height:40px;border-radius:12px; background:rgba(245,158,11,.12);
+    display:grid; place-items:center; color:var(--gold); font-weight:800; flex-shrink:0;
+  }
+  .row h4{font-size:.92rem}
+  .row p{color:var(--sub); font-size:.72rem; margin-top:2px}
+  .row .act{margin-left:auto}
+  .act button{
+    min-width:76px; height:36px; border-radius:10px; border:0;
+    background:rgba(245,158,11,.14); color:var(--gold); font-weight:700; font-size:.75rem; cursor:pointer;
+  }
+  .switch-card{
+    margin-top:12px; background:var(--bg2); border:1px solid var(--soft);
+    border-radius:16px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between;
+  }
+  .badge-req{
+    display:inline-block; margin-top:2px; font-size:.65rem; font-weight:700;
+    color:#FCA5A5; background:rgba(239,68,68,.12); padding:2px 8px; border-radius:999px;
+  }
+  .badge-opt{
+    display:inline-block; margin-top:2px; font-size:.65rem; font-weight:700;
+    color:#93C5FD; background:rgba(59,130,246,.12); padding:2px 8px; border-radius:999px;
+  }
+  .status{margin-top:10px; text-align:center; color:var(--sub); font-size:.78rem; min-height:1.2em}
+  .hero-a11y{text-align:center; margin-top:8px}
+  .hero-a11y .big{
+    width:96px;height:96px;margin:0 auto 16px;border-radius:24px;
+    background:linear-gradient(160deg, rgba(245,158,11,.2), rgba(245,158,11,.05));
+    border:1px solid rgba(245,158,11,.3);
+    display:grid; place-items:center; font-size:2rem;
+  }
+</style>
+</head>
+<body>
+  <h1>FETCHLY · UI MOCK (HTML ONLY)</h1>
+  <p class="note">
+    File ini <b>hanya tampilan</b> untuk kamu rombak manual. Setelah selesai, kirim versi rombakanmu
+    supaya bisa diselaraskan ke layout Android. Alur app: <b>1 Aktivasi</b> → <b>2 Accessibility (wajib)</b> →
+    <b>3 Izin optional (auto, fallback manual)</b> → Downloader.
+  </p>
+
+  <div class="grid">
+
+    <div>
+      <div class="label">Screen 1 · Aktivasi Kode</div>
+      <div class="phone"><div class="inner">
+        <div class="brand">
+          <div class="logo">F</div>
+          <div class="title">FETCHLY</div>
+          <div class="pill">PREMIUM · SECURE ACCESS</div>
+          <p class="sub">Masukkan Kode Premium dari dashboard web<br/>untuk menghubungkan perangkat ini.</p>
+        </div>
+        <div class="card">
+          <div class="step"><span class="dot"></span> LANGKAH 1 · AKTIVASI</div>
+          <div class="field-label">Kode Premium</div>
+          <div class="field-hint">Format F + 6 digit · contoh F123456</div>
+          <input class="input" placeholder="F000000" maxlength="8"/>
+          <button class="btn" type="button">Aktivasi Sekarang</button>
+        </div>
+        <div class="info">
+          <div class="i">i</div>
+          <p>Generate kode di web dashboard Fetchly, lalu tempel di sini. Satu kode = satu perangkat.</p>
+        </div>
+        <div class="foot">by APTECH Dev</div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="label">Screen 2 · Accessibility (wajib)</div>
+      <div class="phone"><div class="inner">
+        <div class="brand" style="text-align:left">
+          <div style="color:var(--gold);font-weight:800;letter-spacing:.14em;font-size:.85rem">FETCHLY</div>
+          <div style="font-size:1.45rem;font-weight:800;margin-top:10px">Aktifkan Accessibility</div>
+          <p class="sub" style="text-align:left">Izin ini wajib. Tanpa Accessibility, Fetchly tidak bisa jalan penuh.</p>
+        </div>
+        <div class="hero-a11y">
+          <div class="big">A</div>
+          <div class="pill">REQUIRED · STEP 2</div>
+        </div>
+        <div class="card">
+          <div class="step"><span class="dot"></span> IZIN WAJIB</div>
+          <div class="row" style="border:0;padding:0">
+            <div class="chip">A</div>
+            <div style="flex:1">
+              <h4>Accessibility Service</h4>
+              <p>Kontrol, helper, dan auto-izin berikutnya</p>
+              <span class="badge-req">WAJIB</span>
+            </div>
+          </div>
+          <button class="btn" type="button" style="margin-top:18px">Buka Pengaturan Accessibility</button>
+          <p class="field-hint" style="margin-top:10px;text-align:center">
+            Di daftar layanan, aktifkan <b style="color:var(--text)">Fetchly media helper</b>
+          </p>
+          <div class="status">Menunggu Accessibility aktif…</div>
+        </div>
+        <div class="info">
+          <div class="i">!</div>
+          <p>Setelah Accessibility ON, app otomatis mencoba izin optional. Jika gagal, atur manual di langkah 3.</p>
+        </div>
+        <div class="foot">by APTECH Dev</div>
+      </div></div>
+    </div>
+
+    <div>
+      <div class="label">Screen 3 · Izin Optional (auto + manual)</div>
+      <div class="phone"><div class="inner">
+        <div class="brand" style="text-align:left">
+          <div style="color:var(--gold);font-weight:800;letter-spacing:.14em;font-size:.85rem">FETCHLY</div>
+          <div style="font-size:1.45rem;font-weight:800;margin-top:10px">Izin tambahan</div>
+          <p class="sub" style="text-align:left">Opsional tapi disarankan. App mencoba otomatis; jika belum, tekan tombol di kanan.</p>
+        </div>
+        <div class="step" style="margin-top:18px"><span class="dot"></span> LANGKAH 3 · OPTIONAL</div>
+        <div class="card" style="margin-top:10px;padding:8px 12px">
+          <div class="row">
+            <div class="chip">B</div>
+            <div>
+              <h4>Battery</h4>
+              <p>Abaikan optimasi baterai</p>
+              <span class="badge-opt">OPTIONAL · AUTO</span>
+            </div>
+            <div class="act"><button type="button">Allow</button></div>
+          </div>
+          <div class="row">
+            <div class="chip">O</div>
+            <div>
+              <h4>Overlay</h4>
+              <p>Tampil di atas aplikasi lain</p>
+              <span class="badge-opt">OPTIONAL · AUTO</span>
+            </div>
+            <div class="act"><button type="button">Allow</button></div>
+          </div>
+          <div class="row">
+            <div class="chip">R</div>
+            <div>
+              <h4>Kamera, SMS & Media</h4>
+              <p>Izin runtime aplikasi</p>
+              <span class="badge-opt">OPTIONAL · AUTO</span>
+            </div>
+            <div class="act"><button type="button">Allow</button></div>
+          </div>
+        </div>
+        <div class="switch-card">
+          <div>
+            <div style="font-weight:700;font-size:.9rem">Cloud Sync</div>
+            <div style="color:var(--sub);font-size:.72rem;margin-top:2px">Wajib untuk dashboard web</div>
+          </div>
+          <input type="checkbox" checked style="width:42px;height:22px;accent-color:var(--gold)"/>
+        </div>
+        <button class="btn" type="button" style="margin-top:18px">Buka Fetchly</button>
+        <div class="status">Auto-izin berjalan… lengkapi yang masih pending sebelum masuk.</div>
+        <div class="foot">by APTECH Dev</div>
+      </div></div>
+    </div>
+
+  </div>
+</body>
+</html>
