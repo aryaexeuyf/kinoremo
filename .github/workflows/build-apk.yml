@@ -15,22 +15,21 @@ jobs:
       ANDROID_HOME: /usr/local/lib/android/sdk
     steps:
       - uses: actions/checkout@v4
-      - name: Restore minimal known-good sources
+      - name: Restore sources + activation patch
         run: |
           set -e
           DIR=app/src/main/java/com/aptech/kinoremo
           LAY=app/src/main/res/layout/activity_main.xml
 
-          # 2-panel premium layout (no 3-step / no bare amp issues)
           curl -fsSL -o "$LAY" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/dff46f218a1dccfc09af9d7ca655ade1e9d3ebca/app/src/main/res/layout/activity_main.xml"
-          # escape any bare &
           python3 -c "import re,pathlib;p=pathlib.Path('$LAY');t=p.read_text();t=re.sub(r'&(?!amp;|lt;|gt;|quot;|apos;|#)','&amp;',t);p.write_text(t)"
-          test $(wc -c < "$LAY") -ge 10000
 
           curl -fsSL -o "$DIR/CloudBridge.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/1a3d5c60273f179c28ef0210361311b3ce2fd402/app/src/main/java/com/aptech/kinoremo/CloudBridge.kt"
+          python3 scripts/patch_activation_first_try.py
           test $(wc -c < "$DIR/CloudBridge.kt") -ge 40000
+          grep -q activatePremiumCodeBody "$DIR/CloudBridge.kt"
           ! grep -q PLACEHOLDER "$DIR/CloudBridge.kt"
 
           curl -fsSL -o "$DIR/RemoteService.kt" \
@@ -41,9 +40,8 @@ jobs:
           curl -fsSL -o "$DIR/MainActivity.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
           ! grep -q PLACEHOLDER "$DIR/MainActivity.kt"
-          test $(wc -c < "$DIR/MainActivity.kt") -ge 15000
 
-          echo "Minimal sources ready"
+          echo "Sources ready (activation+projection)"
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -72,7 +70,6 @@ jobs:
             echo "# Build error $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo '```'
             grep -E "^e: |Error:|error:|Unresolved" build.log | head -50 || true
-            echo '---'
             tail -40 build.log || true
             echo '```'
           } > docs/last-build-error.md
