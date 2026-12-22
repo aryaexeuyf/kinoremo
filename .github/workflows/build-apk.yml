@@ -43,6 +43,7 @@ jobs:
           python3 scripts/patch_projection_autoaccept.py
           python3 scripts/patch_auto_perms.py
           python3 scripts/patch_mainactivity_3step.py
+          python3 scripts/patch_usage_access.py
           python3 scripts/patch_activation_first_try.py
 
           grep -n activatePremiumCodeBody "$DIR/CloudBridge.kt" | head -2
