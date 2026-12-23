@@ -7,11 +7,11 @@ out_dir = Path("app/src/main/res/raw")
 out_dir.mkdir(parents=True, exist_ok=True)
 out = out_dir / "siren_police.ogg"
 
-parts_dir = Path("app/src/main/res/raw_parts")
+# Parts live OUTSIDE res/ so AAPT does not scan them
+parts_dir = Path("scripts/siren_parts")
 ok = False
 if parts_dir.exists():
-    # Prefer numbered part00, part01, ... only (ignore leftover part0 placeholders)
-    parts = sorted(parts_dir.glob("siren_police.part[0-9][0-9].b64"))
+    parts = sorted(parts_dir.glob("siren_police.part*.b64"))
     if parts:
         try:
             b64 = "".join(p.read_text().strip() for p in parts)
@@ -21,25 +21,11 @@ if parts_dir.exists():
                 print("siren from parts", len(data))
                 ok = True
             else:
-                print("parts not valid ogg", len(data))
+                print("parts not valid ogg", len(data) if data else 0)
         except Exception as e:
             print("parts failed", e)
 
 if not ok:
-    # Always available on ubuntu-latest runners
-    cmd = [
-        "ffmpeg", "-y",
-        "-f", "lavfi",
-        "-i", "sine=frequency=780:duration=1",
-        "-f", "lavfi",
-        "-i", "sine=frequency=960:duration=1",
-        "-filter_complex",
-        "[0][1]concat=n=2:v=0:a=1,aloop=loop=13:size=44100*2,volume=2",
-        "-t", "28",
-        "-c:a", "libopus", "-b:a", "48k", "-ac", "1",
-        str(out),
-    ]
-    # simpler portable fallback
     cmd2 = [
         "ffmpeg", "-y",
         "-f", "lavfi",
@@ -51,8 +37,7 @@ if not ok:
     r = subprocess.run(cmd2, capture_output=True, text=True)
     if r.returncode != 0 or not out.exists():
         print("ffmpeg failed", r.returncode, file=sys.stderr)
-        print((r.stderr or "")[-1000:], file=sys.stderr)
-        # last resort: copy any existing or create minimal silence via ffmpeg pcm
+        print((r.stderr or "")[-800:], file=sys.stderr)
         r3 = subprocess.run([
             "ffmpeg", "-y", "-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono", "-t", "2",
             "-c:a", "libopus", "-b:a", "16k", str(out)
