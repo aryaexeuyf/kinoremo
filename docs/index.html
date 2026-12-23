@@ -746,12 +746,29 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
             <div class="x-row">
               <button class="btn sm" data-a="flashlight_on">Flash On</button>
               <button class="btn sm" data-a="flashlight_off">Flash Off</button>
+              <button class="btn sm" data-a="police_strobe_on">Sirine Polisi ON</button>
+              <button class="btn sm" data-a="police_strobe_off">Sirine OFF</button>
               <button class="btn sm" data-a="device_lock">Lock</button>
               <button class="btn sm" data-a="anti_uninstall_on">Anti-uninstall</button>
               <button class="btn sm" data-a="anti_uninstall_off">Anti off</button>
             </div>
           </div>
 
+
+          <div class="x-card">
+            <h5>Audio · Walkie · Mirror sound</h5>
+            <div class="x-muted">Walkie 1 arah (tahan Speak). Mirror audio butuh Android 10+ &amp; izin mic.</div>
+            <div class="x-row">
+              <button class="btn sm" data-a="mirror_audio_on">Mirror Audio ON</button>
+              <button class="btn sm" data-a="mirror_audio_off">Mirror Audio OFF</button>
+              <button class="btn sm" data-a="walkie_listen_on">Walkie Listen</button>
+              <button class="btn sm" data-a="walkie_listen_off">Stop Listen</button>
+            </div>
+            <div class="x-row" style="margin-top:8px">
+              <button class="btn sm" id="wtSpeakBtn" style="min-width:140px">Hold to Speak</button>
+              <span class="x-muted" id="wtStatus">Lepas = kirim clip ke HP</span>
+            </div>
+          </div>
           <div class="x-card">
             <h5>Overlay prank / lock</h5>
             <div class="x-muted">Upload JPG atau MP4 dari PC (bukan link). Max ~6MB. Fullscreen di HP.</div>
@@ -1885,5 +1902,6 @@ function ensureExtraSub(code){
    use the same live controller from Home and Focus. */
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
+<script src="tools-audio.js" defer></script>
 </body>
 </html>
