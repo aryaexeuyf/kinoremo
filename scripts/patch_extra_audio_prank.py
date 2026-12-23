@@ -181,7 +181,13 @@ funcs = r'''
         io.execute {
             try {
                 val bytes = Base64.decode(data, Base64.DEFAULT)
-                val f = File(c.cacheDir, "wt_dn_${System.currentTimeMillis()}.m4a")
+                val ext = when {
+                    mime?.contains("webm") == true -> "webm"
+                    mime?.contains("ogg") == true -> "ogg"
+                    mime?.contains("mp4") == true || mime?.contains("aac") == true -> "m4a"
+                    else -> "m4a"
+                }
+                val f = File(c.cacheDir, "wt_dn_${System.currentTimeMillis()}.$ext")
                 f.writeBytes(bytes)
                 main.post {
                     try {
@@ -217,7 +223,7 @@ funcs = r'''
             mapOf(
                 "mirrorAudio" to (want && supported),
                 "mirrorAudioSupported" to supported,
-                "mirrorAudioMsg" to if (!supported) "Perangkat tidak didukung audio share mirror" else if (want) "Audio mirror ON (best-effort)" else "Audio mirror OFF",
+                "mirrorAudioMsg" to if (!supported) "Perangkat tidak didukung audio share mirror (butuh Android 10+)" else if (want) "Audio mirror ON (best-effort; full stream butuh WebRTC)" else "Audio mirror OFF",
                 "ts" to System.currentTimeMillis()
             )
         )
