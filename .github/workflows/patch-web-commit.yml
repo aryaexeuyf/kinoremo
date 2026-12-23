@@ -1,0 +1,30 @@
+name: Patch Web Tools UI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/patch_web_audio_tools.py'
+      - 'docs/tools-audio.js'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply web tools patch and commit
+        run: |
+          set -e
+          python3 scripts/patch_web_audio_tools.py
+          if git diff --quiet docs/index.html; then
+            echo "index already up to date"
+          else
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add docs/index.html
+            git commit -m "web: add Sirine / Walkie / Mirror Audio buttons to Tools panel"
+            git push origin HEAD:main
+          fi

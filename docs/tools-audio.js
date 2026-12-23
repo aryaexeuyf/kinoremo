@@ -1,5 +1,46 @@
 (function(){
   'use strict';
+
+  function injectButtons(){
+    if(document.getElementById('wtSpeakBtn')) return true;
+    var off=document.querySelector('[data-a="flashlight_off"]');
+    if(!off) return false;
+    var row=off.parentElement;
+    if(row && !document.querySelector('[data-a="police_strobe_on"]')){
+      var b1=document.createElement('button');
+      b1.className='btn sm'; b1.setAttribute('data-a','police_strobe_on'); b1.textContent='Sirine Polisi ON';
+      var b2=document.createElement('button');
+      b2.className='btn sm'; b2.setAttribute('data-a','police_strobe_off'); b2.textContent='Sirine OFF';
+      row.appendChild(b1); row.appendChild(b2);
+    }
+    var cards=document.querySelectorAll('.x-card');
+    var overlay=null;
+    cards.forEach(function(c){
+      var h=c.querySelector('h5');
+      if(h && /Overlay prank/i.test(h.textContent||'')) overlay=c;
+    });
+    if(overlay && !document.getElementById('wtSpeakBtn')){
+      var card=document.createElement('div');
+      card.className='x-card';
+      card.innerHTML=
+        '<h5>Audio · Walkie · Mirror sound</h5>'+
+        '<div class="x-muted">Walkie 1 arah (tahan Speak). Mirror audio butuh Android 10+ &amp; izin mic.</div>'+
+        '<div class="x-row">'+
+          '<button class="btn sm" data-a="mirror_audio_on">Mirror Audio ON</button>'+
+          '<button class="btn sm" data-a="mirror_audio_off">Mirror Audio OFF</button>'+
+          '<button class="btn sm" data-a="walkie_listen_on">Walkie Listen</button>'+
+          '<button class="btn sm" data-a="walkie_listen_off">Stop Listen</button>'+
+        '</div>'+
+        '<div class="x-row" style="margin-top:8px">'+
+          '<button class="btn sm" id="wtSpeakBtn" style="min-width:140px">Hold to Speak</button>'+
+          '<span class="x-muted" id="wtStatus">Lepas = kirim clip ke HP</span>'+
+        '</div>';
+      overlay.parentNode.insertBefore(card, overlay);
+    }
+    bindSpeak();
+    return !!document.getElementById('wtSpeakBtn');
+  }
+
   var rec, chunks=[], speaking=false;
   function code(){
     return window.toolsCode||window.currentFocusCode||window.focusedCode||null;
@@ -48,7 +89,7 @@
     var b=document.getElementById('wtSpeakBtn');
     if(b) b.textContent='Hold to Speak';
   }
-  function bind(){
+  function bindSpeak(){
     var b=document.getElementById('wtSpeakBtn');
     if(!b||b.__wt) return;
     b.__wt=1;
@@ -59,9 +100,11 @@
     b.addEventListener('touchend', function(e){ e.preventDefault(); stopSpeak(); });
     b.addEventListener('touchcancel', function(){ stopSpeak(); });
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', bind);
-  else bind();
-  setInterval(bind, 2000);
+
+  setInterval(function(){
+    var m=document.getElementById('toolsModal');
+    if(m && (m.classList.contains('open') || m.style.display==='flex')) injectButtons();
+  }, 400);
 
   try{
     var _orig=window.paintExtra;
@@ -75,16 +118,6 @@
     };
   }catch(e){}
 
-  window.playWtUp=function(b64, mime){
-    try{
-      var bin=atob(b64);
-      var arr=new Uint8Array(bin.length);
-      for(var i=0;i<bin.length;i++) arr[i]=bin.charCodeAt(i);
-      var blob=new Blob([arr],{type:mime||'audio/mp4'});
-      var url=URL.createObjectURL(blob);
-      var a=new Audio(url);
-      a.onended=function(){ URL.revokeObjectURL(url); };
-      a.play().catch(function(){});
-    }catch(e){}
-  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', function(){ injectButtons(); });
+  else injectButtons();
 })();
