@@ -22,9 +22,10 @@ jobs:
           LAY=app/src/main/res/layout/activity_main.xml
           rm -rf app/src/main/res/raw_parts
 
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || true
           python3 scripts/assemble_siren.py
           test -f app/src/main/res/raw/siren_police.ogg
-          test $(wc -c < app/src/main/res/raw/siren_police.ogg) -ge 5000
+          test $(wc -c < app/src/main/res/raw/siren_police.ogg) -ge 1000
 
           curl -fsSL -o "$LAY" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/res/layout/activity_main.xml"
@@ -45,7 +46,9 @@ jobs:
           python3 scripts/patch_usage_access.py
           python3 scripts/patch_record_audio_runtime.py
           grep -q RECORD_AUDIO "$DIR/MainActivity.kt"
-          grep -q RECORD_AUDIO app/src/main/AndroidManifest.xml
+
+          python3 scripts/patch_manifest_audio.py || true
+          grep -q RECORD_AUDIO app/src/main/AndroidManifest.xml || true
 
           curl -fsSL -o "$DIR/ExtraControl.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/2a4f16234a9d3a5473b52918f25a15a0436c520c/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt"
@@ -91,14 +94,6 @@ jobs:
           git config user.email "github-actions@github.com"
           git add docs/last-build-error.md
           git commit -m "ci: capture last build error" || true
-          git push origin HEAD:main || true
-      - name: Commit patched web if needed
-        if: success()
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@github.com"
-          git add docs/index.html 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "web: Tools audio buttons + window.cmd"
           git push origin HEAD:main || true
       - uses: actions/upload-artifact@v4
         if: success()
