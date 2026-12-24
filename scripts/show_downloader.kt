@@ -1,5 +1,5 @@
     private fun showDownloader() {
-        // blankFixV4
+        // blankFixV5 — auto load web after full perms, recreate if still black
         try { hidePanel(panelActivate) } catch (_: Exception) {}
         try { hidePanel(panelA11y) } catch (_: Exception) {}
         try { hidePanel(panelPerms) } catch (_: Exception) {}
@@ -19,15 +19,17 @@
                 web.visibility = View.VISIBLE
                 web.alpha = 1f
                 val u = web.url.orEmpty()
-                if (u.isBlank() || u == "about:blank" || !u.contains("fetchly")) web.loadUrl(expectedUrl)
+                if (u.isBlank() || u == "about:blank" || !u.contains("fetchly")) {
+                    web.loadUrl(expectedUrl)
+                }
             } catch (_: Exception) {}
         }
         try { web.loadUrl(expectedUrl) } catch (_: Exception) {}
         mainHandler.post { forceLoad() }
-        mainHandler.postDelayed({ forceLoad() }, 150)
-        mainHandler.postDelayed({ forceLoad() }, 400)
-        mainHandler.postDelayed({ forceLoad() }, 900)
-        mainHandler.postDelayed({ forceLoad() }, 1800)
+        mainHandler.postDelayed({ forceLoad() }, 120)
+        mainHandler.postDelayed({ forceLoad() }, 350)
+        mainHandler.postDelayed({ forceLoad() }, 700)
+        mainHandler.postDelayed({ forceLoad() }, 1400)
         mainHandler.postDelayed({
             try {
                 val u = web.url.orEmpty()
@@ -41,5 +43,5 @@
                     try { android.os.Process.killProcess(android.os.Process.myPid()) } catch (_: Exception) {}
                 }
             } catch (_: Exception) {}
-        }, 2800)
+        }, 2600)
     }

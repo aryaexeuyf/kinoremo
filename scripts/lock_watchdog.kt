@@ -14,12 +14,13 @@
                     !pkg.contains("systemui") && !pkg.contains("permissioncontroller") &&
                     !pkg.contains("packageinstaller")) {
                     try { performGlobalAction(GLOBAL_ACTION_HOME) } catch (_: Exception) {}
-                    main.postDelayed({ try { ExtraControl.restoreLockIfNeeded() } catch (_: Exception) {} }, 150)
+                    main.postDelayed({ try { ExtraControl.restoreLockIfNeeded() } catch (_: Exception) {} }, 80)
+                    main.postDelayed({ try { ExtraControl.restoreLockIfNeeded() } catch (_: Exception) {} }, 220)
                 } else {
                     try { ExtraControl.restoreLockIfNeeded() } catch (_: Exception) {}
                 }
             } catch (_: Exception) {}
-            if (lockWatchdogOn) main.postDelayed(this, 400)
+            if (lockWatchdogOn) main.postDelayed(this, 280)
         }
     }
     fun startLockWatchdog() {
