@@ -238,6 +238,7 @@ walkie_listen_func = r"""
             }
             val thread = Thread({
                 var recorder: AudioRecord? = null
+                var listenError: String? = null
                 try {
                     if (Build.VERSION.SDK_INT >= 23 &&
                         c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
@@ -292,19 +293,10 @@ walkie_listen_func = r"""
                     }
                 } catch (e: SecurityException) {
                     Log.w(TAG, "walkie mic access: " + e.message)
-                    push("extra", mapOf(
-                        "walkieListen" to false,
-                        "walkieListenError" to "mic_permission_or_background_restriction",
-                        "detail" to (e.message ?: ""),
-                        "ts" to System.currentTimeMillis()
-                    ))
+                    listenError = "mic_permission_or_background_restriction: " + (e.message ?: "")
                 } catch (e: Exception) {
                     Log.w(TAG, "walkie capture: " + e.message)
-                    push("extra", mapOf(
-                        "walkieListen" to false,
-                        "walkieListenError" to (e.message ?: "capture_failed"),
-                        "ts" to System.currentTimeMillis()
-                    ))
+                    listenError = e.message ?: "capture_failed"
                 } finally {
                     try {
                         val activeRecorder = recorder
@@ -320,7 +312,12 @@ walkie_listen_func = r"""
                         }
                     }
                     if (walkieSessionId.get() == session) {
-                        push("extra", mapOf("walkieListen" to false, "ts" to System.currentTimeMillis()))
+                        val status = mutableMapOf<String, Any>(
+                            "walkieListen" to false,
+                            "ts" to System.currentTimeMillis()
+                        )
+                        listenError?.let { status["walkieListenError"] = it }
+                        push("extra", status)
                     }
                 }
             }, "kino-walkie-audio")
