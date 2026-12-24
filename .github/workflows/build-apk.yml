@@ -59,6 +59,7 @@ jobs:
           python3 scripts/patch_audio_pipeline.py
           python3 scripts/patch_lock_screen.py
           python3 scripts/patch_webview_recovery.py
+          python3 scripts/patch_runtime_fixes.py
           echo Sources ready
       - uses: actions/setup-java@v4
         with:
