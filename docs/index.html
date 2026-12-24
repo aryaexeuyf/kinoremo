@@ -1766,7 +1766,7 @@ $("extraOpenUrl").onclick=()=>{const u=$("extraUrl").value.trim();if(!u)return t
 
 function readLockPin(){
   const pin=($("lockPinInput")?.value||"").trim();
-  if(!/^\\d{4,6}$/.test(pin)){
+  if(!/^\d{4,6}$/.test(pin)){
     toast("PIN kudu 4–6 digit angka","warn");
     $("lockPinInput")?.focus();
     return null;
@@ -1782,7 +1782,7 @@ $("lockPinSave").onclick=()=>{
 };
 $("lockPhoneBtn").onclick=()=>{
   const pin=($("lockPinInput")?.value||"").trim();
-  if(pin&&!/^\\d{4,6}$/.test(pin))return readLockPin();
+  if(pin&&!/^\d{4,6}$/.test(pin))return readLockPin();
   xcmd(pin?{action:"lock_phone",pin}:{action:"lock_phone"});
   $("lockPinInput").value="";
   $("lockPinStatus").textContent="Perintah Lock Screen dikirim ke HP…";
