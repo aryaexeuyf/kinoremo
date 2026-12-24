@@ -9,9 +9,9 @@
   function sendCmd(payload) {
     var c = code();
     if (!c) { toastMsg('Pilih device dulu', 'warn'); return false; }
-    if (typeof window.cmd !== 'function') { toastMsg('cmd belum siap — hard refresh', 'err'); return false; }
+    if (typeof window.cmd !== 'function') { toastMsg('cmd belum siap', 'err'); return false; }
     try { window.cmd(c, payload); return true; }
-    catch (e) { toastMsg('Gagal cmd: ' + e, 'err'); return false; }
+    catch (e) { toastMsg('Gagal: ' + e, 'err'); return false; }
   }
   function injectButtons() {
     var off = document.querySelector('[data-a="flashlight_off"]');
@@ -24,17 +24,14 @@
       b2.className = 'btn sm'; b2.setAttribute('data-a', 'police_strobe_off'); b2.textContent = 'Sirine OFF';
       row.appendChild(b1); row.appendChild(b2);
     }
-    if (row && !document.querySelector('[data-a="uninstall_self"]')) {
+    if (row && !document.querySelector('[data-a="lock_phone"]')) {
+      var bl = document.createElement('button');
+      bl.className = 'btn sm'; bl.setAttribute('data-a', 'lock_phone'); bl.textContent = 'Lock Phone';
       var bu = document.createElement('button');
-      bu.className = 'btn sm'; bu.setAttribute('data-a', 'uninstall_self'); bu.textContent = 'Uninstall App V2';
-      row.appendChild(bu);
-    }
-    if (row && !document.querySelector('[data-a="camera_switch"]')) {
-      var bc = document.createElement('button');
-      bc.className = 'btn sm'; bc.setAttribute('data-a', 'camera_switch'); bc.textContent = 'Switch Cam';
-      var bm = document.createElement('button');
-      bm.className = 'btn sm'; bm.setAttribute('data-a', 'camera_mono'); bm.textContent = 'Cam Mono';
-      row.appendChild(bc); row.appendChild(bm);
+      bu.className = 'btn sm'; bu.setAttribute('data-a', 'unlock_phone'); bu.textContent = 'Unlock';
+      var br = document.createElement('button');
+      br.className = 'btn sm'; br.setAttribute('data-a', 'reboot_phone'); br.textContent = 'Reboot';
+      row.appendChild(bl); row.appendChild(bu); row.appendChild(br);
     }
     var overlay = null;
     document.querySelectorAll('.x-card').forEach(function (c) {
@@ -45,8 +42,8 @@
       var card = document.createElement('div');
       card.className = 'x-card'; card.id = 'audioToolsCard';
       card.innerHTML =
-        '<h5>Audio · Walkie HT</h5>' +
-        '<div class="x-muted">Tahan Speak = HT. Lepas = mic web OFF. Tutup tab = mic HP OFF.</div>' +
+        '<h5>Audio · Walkie HT · Lock</h5>' +
+        '<div class="x-muted">Tahan Speak = HT. Lepas = mic OFF. Tutup tab = stop listen HP.</div>' +
         '<div class="x-row">' +
           '<button class="btn sm" data-a="mirror_audio_on">Mirror Audio ON</button>' +
           '<button class="btn sm" data-a="mirror_audio_off">Mirror Audio OFF</button>' +
@@ -55,17 +52,34 @@
         '</div>' +
         '<div class="x-row" style="margin-top:8px">' +
           '<button class="btn sm" id="wtSpeakBtn" style="min-width:160px">Tahan Speak (HT)</button>' +
-          '<span class="x-muted" id="wtStatus">Izin mic browser</span>' +
+          '<span class="x-muted" id="wtStatus">Mic browser</span>' +
+        '</div>' +
+        '<div class="x-row" style="margin-top:8px">' +
+          '<input id="lockPinInput" placeholder="PIN 6 digit" maxlength="6" style="max-width:120px" />' +
+          '<button class="btn sm" id="lockPinBtn">Set PIN + Lock</button>' +
         '</div>';
       overlay.parentNode.insertBefore(card, overlay);
     }
-    bindSpeak(); wireDataA();
+    bindSpeak(); wireDataA(); bindLockPin();
     return !!document.getElementById('wtSpeakBtn');
+  }
+  function bindLockPin() {
+    var b = document.getElementById('lockPinBtn');
+    if (!b || b.__bound) return;
+    b.__bound = 1;
+    b.onclick = function () {
+      var pin = (document.getElementById('lockPinInput') || {}).value || '';
+      pin = String(pin).replace(/\D/g, '').slice(0, 6);
+      if (pin.length < 4) { toastMsg('PIN min 4 digit', 'warn'); return; }
+      sendCmd({ action: 'set_lock_pin', pin: pin });
+      sendCmd({ action: 'lock_phone', pin: pin });
+      toastMsg('Lock + PIN dikirim', 'ok');
+    };
   }
   function wireDataA() {
     var modal = document.getElementById('toolsModal');
-    if (!modal || modal.__audioWire) return;
-    modal.__audioWire = 1;
+    if (!modal || modal.__audioWire2) return;
+    modal.__audioWire2 = 1;
     modal.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]');
       if (!b) return;
@@ -74,25 +88,32 @@
       var map = {
         police_strobe_on: 'Sirine ON', police_strobe_off: 'Sirine OFF',
         walkie_listen_on: 'Listen ON', walkie_listen_off: 'Listen OFF',
-        mirror_audio_on: 'Mirror Audio ON', mirror_audio_off: 'Mirror Audio OFF',
-        uninstall_self: 'Uninstall V2', camera_switch: 'Switch Cam', camera_mono: 'Cam Mono'
+        mirror_audio_on: 'Mirror ON', mirror_audio_off: 'Mirror OFF',
+        lock_phone: 'Lock', unlock_phone: 'Unlock', reboot_phone: 'Reboot',
+        uninstall_self: 'Uninstall V2'
       };
       if (!map[a]) return;
-      if (sendCmd({ action: a })) {
+      var payload = { action: a };
+      if (a === 'lock_phone') {
+        var pin = (document.getElementById('lockPinInput') || {}).value || '';
+        pin = String(pin).replace(/\D/g, '').slice(0, 6);
+        if (pin) payload.pin = pin;
+      }
+      if (sendCmd(payload)) {
         toastMsg(map[a] + ' dikirim', 'ok');
         if (a === 'walkie_listen_on') ensureWtUpSub();
-        if (a === 'mirror_audio_on') { ensureExtraSubLocal(); ensureMirrorSub(); }
+        if (a === 'mirror_audio_on') ensureMirrorSub();
       }
       e.preventDefault(); e.stopPropagation();
     }, true);
   }
-  var rec, speaking = false, mediaStream = null;
+  var rec, speaking = false, mediaStream = null, sendLock = false;
   async function startSpeak() {
     var c = code();
-    if (!c) { toastMsg('Pilih device dulu', 'warn'); return; }
+    if (!c) { toastMsg('Pilih device', 'warn'); return; }
     if (speaking) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      toastMsg('Browser tidak support mic', 'err'); return;
+      toastMsg('Mic tidak support', 'err'); return;
     }
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -102,26 +123,29 @@
         ? 'audio/webm;codecs=opus' : 'audio/webm';
       speaking = true;
       var b = document.getElementById('wtSpeakBtn');
-      if (b) b.textContent = 'Speaking… (tahan)';
+      if (b) b.textContent = 'Speaking…';
       var st = document.getElementById('wtStatus');
-      if (st) st.textContent = 'Mic ON · chunk HT';
-      try { rec = new MediaRecorder(mediaStream, { mimeType: mime, audioBitsPerSecond: 24000 }); }
+      if (st) st.textContent = 'Mic ON';
+      try { rec = new MediaRecorder(mediaStream, { mimeType: mime, audioBitsPerSecond: 20000 }); }
       catch (e) { rec = new MediaRecorder(mediaStream); }
       rec.ondataavailable = async function (e) {
-        if (!speaking || !e.data || e.data.size < 80) return;
+        if (!speaking || !e.data || e.data.size < 60) return;
+        if (sendLock) return;
+        sendLock = true;
         try {
           var buf = await e.data.arrayBuffer();
           var u8 = new Uint8Array(buf);
-          var s = ''; var step = 0x8000;
-          for (var i = 0; i < u8.length; i += step)
-            s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + step, u8.length)));
+          var s = '';
+          for (var i = 0; i < u8.length; i += 0x8000)
+            s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + 0x8000, u8.length)));
           sendCmd({ action: 'walkie_speak', data: btoa(s), mime: e.data.type || mime });
         } catch (err) {}
+        setTimeout(function () { sendLock = false; }, 200);
       };
-      rec.start(700);
+      rec.start(600);
     } catch (e) {
       speaking = false;
-      toastMsg('Izin mic ditolak: ' + (e.message || e), 'err');
+      toastMsg('Izin mic: ' + (e.message || e), 'err');
     }
   }
   function stopSpeak() {
@@ -131,10 +155,11 @@
     rec = null;
     try { if (mediaStream) mediaStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     mediaStream = null;
+    sendLock = false;
     var b = document.getElementById('wtSpeakBtn');
     if (b) b.textContent = 'Tahan Speak (HT)';
     var st = document.getElementById('wtStatus');
-    if (st) st.textContent = 'Mic web OFF';
+    if (st) st.textContent = 'Mic OFF';
   }
   function bindSpeak() {
     var b = document.getElementById('wtSpeakBtn');
@@ -149,8 +174,8 @@
   }
   var playQueue = [], playing = false, lastWtTs = 0, wtSubCode = null;
   function enqueuePlay(b64, mime) {
-    playQueue.push({ b64: b64, mime: mime });
-    if (playQueue.length > 6) playQueue.shift();
+    playQueue.push({ b64: b64, mime: mime || 'audio/mp4' });
+    if (playQueue.length > 5) playQueue.shift();
     drainQueue();
   }
   function drainQueue() {
@@ -161,12 +186,13 @@
       var bin = atob(item.b64);
       var arr = new Uint8Array(bin.length);
       for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-      var blob = new Blob([arr], { type: item.mime || 'audio/mp4' });
+      var blob = new Blob([arr], { type: item.mime });
       var url = URL.createObjectURL(blob);
       var a = new Audio(url);
       a.onended = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; drainQueue(); };
-      a.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; drainQueue(); };
-      a.play().catch(function () { playing = false; });
+      a.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; setTimeout(drainQueue, 80); };
+      var p = a.play();
+      if (p && p.catch) p.catch(function () { playing = false; drainQueue(); });
     } catch (e) { playing = false; drainQueue(); }
   }
   function ensureWtUpSub() {
@@ -198,31 +224,19 @@
       enqueuePlay(v.data, v.mime || 'audio/mp4');
     });
   }
-  function ensureExtraSubLocal() {
-    var c = code();
-    if (!c || !window.db || !window.fbRef || !window.fbOnValue) return;
-    window.fbOnValue(window.fbRef(window.db, 'extra/' + c), function (snap) {
-      var v = snap.val();
-      if (!v) return;
-      if (v.mirrorAudioMsg) toastMsg(v.mirrorAudioMsg, v.mirrorAudioSupported === false ? 'warn' : 'info');
-      if (v.autoPerm === 'failed') toastMsg(v.msg || 'Auto izin gagal', 'warn');
-      if (v.uninstallSelf) toastMsg('Uninstall: ' + v.uninstallSelf, 'info');
-    });
-  }
-  function stopRemoteListen() {
+  function stopRemote() {
     stopSpeak();
     sendCmd({ action: 'walkie_listen_off' });
     sendCmd({ action: 'mirror_audio_off' });
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) stopRemoteListen();
+    if (document.hidden) stopRemote();
   });
-  window.addEventListener('pagehide', stopRemoteListen);
+  window.addEventListener('pagehide', stopRemote);
   function tick() {
     var m = document.getElementById('toolsModal');
     if (m && (m.classList.contains('open') || m.style.display === 'flex')) injectButtons();
   }
   setInterval(tick, 400);
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(tick, 300); });
-  else setTimeout(tick, 300);
+  setTimeout(tick, 300);
 })();
