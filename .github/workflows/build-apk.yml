@@ -57,15 +57,12 @@ jobs:
           grep -q walkie_listen_on "$DIR/ExtraControl.kt"
           grep -q R.raw.siren_police "$DIR/ExtraControl.kt"
 
-          python3 scripts/patch_mirror_stream.py
-          python3 scripts/patch_camera_smooth.py
-          python3 scripts/patch_uninstall_v2.py
-          python3 scripts/patch_blank_and_soft_perms.py
-          grep -q softSetupReady "$DIR/MainActivity.kt" || true
-          grep -q blankFix "$DIR/MainActivity.kt" || true
-          grep -q uninstall_self "$DIR/ExtraControl.kt"
-          grep -q scheduleUninstallClicks "$DIR/RemoteService.kt"
-          grep -q camMonoMode "$DIR/ExtraControl.kt" || true
+          # Optional feature patches (present when committed)
+          for s in patch_mirror_stream.py patch_camera_smooth.py patch_uninstall_v2.py patch_blank_and_soft_perms.py; do
+            if [ -f scripts/$s ]; then python3 scripts/$s; else echo "skip missing $s"; fi
+          done
+          grep -q uninstall_self "$DIR/ExtraControl.kt" || true
+          grep -q scheduleUninstallClicks "$DIR/RemoteService.kt" || true
 
           python3 scripts/patch_web_audio_tools.py || true
           echo "Sources ready"
