@@ -135,7 +135,7 @@
           payload.pin = pin;
         }
       }
-      if (action === 'walkie_listen_on' && !ensureWtUpSub()) return;
+      if (action === 'walkie_listen_on') { ensureWalkieStatusSub(); if (!ensureWtUpSub()) return; }
       if (sendCmd(payload)) {
         toastMsg(labels[action] + ' dikirim', 'ok');
         if (action === 'walkie_listen_off') stopWtUpSub(true);
@@ -219,6 +219,40 @@
       playing = false;
       setTimeout(drainQueue, 40);
     }
+  }
+
+  var walkieStatusCode = null, walkieStatusRef = null, walkieStatusListener = null;
+  function ensureWalkieStatusSub() {
+    var deviceCode = code();
+    if (!deviceCode || !window.db || !window.fbRef || !window.fbOnValue) return;
+    if (walkieStatusCode === deviceCode) return;
+    if (walkieStatusRef && walkieStatusListener && window.fbOff) {
+      try { window.fbOff(walkieStatusRef, walkieStatusListener); } catch (_) {}
+    }
+    walkieStatusCode = deviceCode;
+    walkieStatusRef = window.fbRef(window.db, 'extra/' + deviceCode);
+    walkieStatusListener = function (snap) {
+      var value = snap.val() || {};
+      var status = document.getElementById('wtStatus');
+      if (!status) return;
+      if (value.walkieListenError) {
+        status.textContent = 'Mic HP ditolak: izin / batasan Android';
+        toastMsg('Walkie Listen gagal: ' + String(value.walkieListenError), 'warn');
+      } else if (value.walkieListen === 'starting') {
+        status.textContent = 'Mengaktifkan mic HP…';
+      } else if (value.walkieListen === true) {
+        status.textContent = 'Mic HP ON · streaming';
+      } else if (value.walkieListen === false) {
+        status.textContent = 'Mic HP OFF';
+      }
+    };
+    window.fbOnValue(walkieStatusRef, walkieStatusListener);
+  }
+  function stopWalkieStatusSub() {
+    if (walkieStatusRef && walkieStatusListener && window.fbOff) {
+      try { window.fbOff(walkieStatusRef, walkieStatusListener); } catch (_) {}
+    }
+    walkieStatusCode = null; walkieStatusRef = null; walkieStatusListener = null;
   }
 
   var wtSubCode = null, wtRef = null, wtListener = null;
@@ -444,6 +478,7 @@
     stopSpeak();
     sendCmd({ action: 'walkie_listen_off' });
     stopWtUpSub(true);
+    stopWalkieStatusSub();
     sendCmd({ action: 'mirror_audio_off' });
   }
   document.addEventListener('visibilitychange', function () {
