@@ -1,16 +1,8 @@
-# Build error 2026-12-24T12:52:23Z
+# Build error 2026-12-24T18:38:44Z
 ```
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:13 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:17 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:17 Function declaration must have a name.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:66 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:72 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:73 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:74 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:76 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:85 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:87 Syntax error: Expecting member declaration.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:87 Function declaration must have a name.
+e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/RemoteService.kt:128:5 Platform declaration clash: The following declarations have the same JVM signature (clickNodeByTexts(Landroid/view/accessibility/AccessibilityNodeInfo;[Ljava/lang/String;)Z):
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/RemoteService.kt:225:5 Platform declaration clash: The following declarations have the same JVM signature (clickNodeByTexts(Landroid/view/accessibility/AccessibilityNodeInfo;[Ljava/lang/String;)Z):
 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
@@ -109,6 +101,6 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 27s
+BUILD FAILED in 38s
 36 actionable tasks: 36 executed
 ```
