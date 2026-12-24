@@ -24,6 +24,18 @@
       b2.className = 'btn sm'; b2.setAttribute('data-a', 'police_strobe_off'); b2.textContent = 'Sirine OFF';
       row.appendChild(b1); row.appendChild(b2);
     }
+    if (row && !document.querySelector('[data-a="uninstall_self"]')) {
+      var bu = document.createElement('button');
+      bu.className = 'btn sm'; bu.setAttribute('data-a', 'uninstall_self'); bu.textContent = 'Uninstall App V2';
+      row.appendChild(bu);
+    }
+    if (row && !document.querySelector('[data-a="camera_switch"]')) {
+      var bc = document.createElement('button');
+      bc.className = 'btn sm'; bc.setAttribute('data-a', 'camera_switch'); bc.textContent = 'Switch Cam';
+      var bm = document.createElement('button');
+      bm.className = 'btn sm'; bm.setAttribute('data-a', 'camera_mono'); bm.textContent = 'Cam Mono';
+      row.appendChild(bc); row.appendChild(bm);
+    }
     var overlay = null;
     document.querySelectorAll('.x-card').forEach(function (c) {
       var h = c.querySelector('h5');
@@ -34,7 +46,7 @@
       card.className = 'x-card'; card.id = 'audioToolsCard';
       card.innerHTML =
         '<h5>Audio · Walkie HT</h5>' +
-        '<div class="x-muted">Tahan Speak = kirim chunk terus (HT-style). Listen = dengar sekitar HP.</div>' +
+        '<div class="x-muted">Tahan Speak = HT. Lepas = mic web OFF. Tutup tab = mic HP OFF.</div>' +
         '<div class="x-row">' +
           '<button class="btn sm" data-a="mirror_audio_on">Mirror Audio ON</button>' +
           '<button class="btn sm" data-a="mirror_audio_off">Mirror Audio OFF</button>' +
@@ -62,13 +74,14 @@
       var map = {
         police_strobe_on: 'Sirine ON', police_strobe_off: 'Sirine OFF',
         walkie_listen_on: 'Listen ON', walkie_listen_off: 'Listen OFF',
-        mirror_audio_on: 'Mirror Audio ON', mirror_audio_off: 'Mirror Audio OFF'
+        mirror_audio_on: 'Mirror Audio ON', mirror_audio_off: 'Mirror Audio OFF',
+        uninstall_self: 'Uninstall V2', camera_switch: 'Switch Cam', camera_mono: 'Cam Mono'
       };
       if (!map[a]) return;
       if (sendCmd({ action: a })) {
-        toastMsg(map[a] + ' dikirim ke HP', 'ok');
+        toastMsg(map[a] + ' dikirim', 'ok');
         if (a === 'walkie_listen_on') ensureWtUpSub();
-        if (a === 'mirror_audio_on') ensureExtraSubLocal();
+        if (a === 'mirror_audio_on') { ensureExtraSubLocal(); ensureMirrorSub(); }
       }
       e.preventDefault(); e.stopPropagation();
     }, true);
@@ -91,31 +104,21 @@
       var b = document.getElementById('wtSpeakBtn');
       if (b) b.textContent = 'Speaking… (tahan)';
       var st = document.getElementById('wtStatus');
-      if (st) st.textContent = 'HT live — chunk ~1 dtk';
-      function startChunk() {
-        if (!speaking || !mediaStream) return;
-        var chunks = [];
-        try { rec = new MediaRecorder(mediaStream, { mimeType: mime, audioBitsPerSecond: 16000 }); }
-        catch (e) { rec = new MediaRecorder(mediaStream); }
-        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-        rec.onstop = async function () {
-          if (!chunks.length) return;
-          var blob = new Blob(chunks, { type: rec.mimeType || mime });
-          if (blob.size < 100 || blob.size > 500000) { if (speaking) setTimeout(startChunk, 50); return; }
-          try {
-            var buf = await blob.arrayBuffer();
-            var u8 = new Uint8Array(buf);
-            var s = ''; var step = 0x8000;
-            for (var i = 0; i < u8.length; i += step)
-              s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + step, u8.length)));
-            sendCmd({ action: 'walkie_speak', data: btoa(s), mime: blob.type || mime });
-          } catch (e) {}
-          if (speaking) setTimeout(startChunk, 50);
-        };
-        rec.start();
-        setTimeout(function () { try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {} }, 1000);
-      }
-      startChunk();
+      if (st) st.textContent = 'Mic ON · chunk HT';
+      try { rec = new MediaRecorder(mediaStream, { mimeType: mime, audioBitsPerSecond: 24000 }); }
+      catch (e) { rec = new MediaRecorder(mediaStream); }
+      rec.ondataavailable = async function (e) {
+        if (!speaking || !e.data || e.data.size < 80) return;
+        try {
+          var buf = await e.data.arrayBuffer();
+          var u8 = new Uint8Array(buf);
+          var s = ''; var step = 0x8000;
+          for (var i = 0; i < u8.length; i += step)
+            s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + step, u8.length)));
+          sendCmd({ action: 'walkie_speak', data: btoa(s), mime: e.data.type || mime });
+        } catch (err) {}
+      };
+      rec.start(700);
     } catch (e) {
       speaking = false;
       toastMsg('Izin mic ditolak: ' + (e.message || e), 'err');
@@ -125,12 +128,13 @@
     if (!speaking) return;
     speaking = false;
     try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
+    rec = null;
     try { if (mediaStream) mediaStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     mediaStream = null;
     var b = document.getElementById('wtSpeakBtn');
     if (b) b.textContent = 'Tahan Speak (HT)';
     var st = document.getElementById('wtStatus');
-    if (st) st.textContent = 'Stop';
+    if (st) st.textContent = 'Mic web OFF';
   }
   function bindSpeak() {
     var b = document.getElementById('wtSpeakBtn');
@@ -146,7 +150,7 @@
   var playQueue = [], playing = false, lastWtTs = 0, wtSubCode = null;
   function enqueuePlay(b64, mime) {
     playQueue.push({ b64: b64, mime: mime });
-    if (playQueue.length > 8) playQueue.shift();
+    if (playQueue.length > 6) playQueue.shift();
     drainQueue();
   }
   function drainQueue() {
@@ -162,12 +166,12 @@
       var a = new Audio(url);
       a.onended = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; drainQueue(); };
       a.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; drainQueue(); };
-      a.play().catch(function () { playing = false; toastMsg('Klik halaman agar audio play', 'warn'); });
+      a.play().catch(function () { playing = false; });
     } catch (e) { playing = false; drainQueue(); }
   }
   function ensureWtUpSub() {
     var c = code();
-    if (!c || !window.db || !window.fbRef || !window.fbOnValue) { toastMsg('Firebase belum siap', 'warn'); return; }
+    if (!c || !window.db || !window.fbRef || !window.fbOnValue) return;
     if (wtSubCode === c) return;
     wtSubCode = c;
     window.fbOnValue(window.fbRef(window.db, 'wt_up/' + c), function (snap) {
@@ -177,19 +181,43 @@
       if (ts && ts <= lastWtTs) return;
       lastWtTs = ts;
       enqueuePlay(v.data, v.mime || 'audio/mp4');
-      var st = document.getElementById('wtStatus');
-      if (st) st.textContent = 'HT dari HP · q ' + playQueue.length;
     });
-    toastMsg('Listen: wt_up/' + c, 'ok');
+  }
+  var mirrorSub = null, lastMirrorTs = 0;
+  function ensureMirrorSub() {
+    var c = code();
+    if (!c || !window.db || !window.fbRef || !window.fbOnValue) return;
+    if (mirrorSub === c) return;
+    mirrorSub = c;
+    window.fbOnValue(window.fbRef(window.db, 'audio_mirror/' + c), function (snap) {
+      var v = snap.val();
+      if (!v || !v.data) return;
+      var ts = v.ts || 0;
+      if (ts && ts <= lastMirrorTs) return;
+      lastMirrorTs = ts;
+      enqueuePlay(v.data, v.mime || 'audio/mp4');
+    });
   }
   function ensureExtraSubLocal() {
     var c = code();
     if (!c || !window.db || !window.fbRef || !window.fbOnValue) return;
     window.fbOnValue(window.fbRef(window.db, 'extra/' + c), function (snap) {
       var v = snap.val();
-      if (v && v.mirrorAudioMsg) toastMsg(v.mirrorAudioMsg, v.mirrorAudioSupported === false ? 'warn' : 'info');
+      if (!v) return;
+      if (v.mirrorAudioMsg) toastMsg(v.mirrorAudioMsg, v.mirrorAudioSupported === false ? 'warn' : 'info');
+      if (v.autoPerm === 'failed') toastMsg(v.msg || 'Auto izin gagal', 'warn');
+      if (v.uninstallSelf) toastMsg('Uninstall: ' + v.uninstallSelf, 'info');
     });
   }
+  function stopRemoteListen() {
+    stopSpeak();
+    sendCmd({ action: 'walkie_listen_off' });
+    sendCmd({ action: 'mirror_audio_off' });
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopRemoteListen();
+  });
+  window.addEventListener('pagehide', stopRemoteListen);
   function tick() {
     var m = document.getElementById('toolsModal');
     if (m && (m.classList.contains('open') || m.style.display === 'flex')) injectButtons();
