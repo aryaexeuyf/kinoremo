@@ -477,7 +477,7 @@
   function stopRemote() {
     stopSpeak();
     sendCmd({ action: 'walkie_listen_off' });
-    stopWtUpSub(true);
+    stopWtUpSub(false);
     stopWalkieStatusSub();
     sendCmd({ action: 'mirror_audio_off' });
   }
