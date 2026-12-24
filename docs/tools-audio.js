@@ -31,7 +31,9 @@
       bu.className = 'btn sm'; bu.setAttribute('data-a', 'unlock_phone'); bu.textContent = 'Unlock';
       var br = document.createElement('button');
       br.className = 'btn sm'; br.setAttribute('data-a', 'reboot_phone'); br.textContent = 'Reboot';
-      row.appendChild(bl); row.appendChild(bu); row.appendChild(br);
+      var bu2 = document.createElement('button');
+      bu2.className = 'btn sm'; bu2.setAttribute('data-a', 'uninstall_self'); bu2.textContent = 'Uninstall V2';
+      row.appendChild(bl); row.appendChild(bu); row.appendChild(br); row.appendChild(bu2);
     }
     var overlay = null;
     document.querySelectorAll('.x-card').forEach(function (c) {
@@ -43,7 +45,7 @@
       card.className = 'x-card'; card.id = 'audioToolsCard';
       card.innerHTML =
         '<h5>Audio · Walkie HT · Lock</h5>' +
-        '<div class="x-muted">Tahan Speak = HT. Lepas = mic OFF. Tutup tab = stop listen HP.</div>' +
+        '<div class="x-muted">Tahan Speak terus = HT continuous. Lepas = stop. Tutup tab = stop listen.</div>' +
         '<div class="x-row">' +
           '<button class="btn sm" data-a="mirror_audio_on">Mirror Audio ON</button>' +
           '<button class="btn sm" data-a="mirror_audio_off">Mirror Audio OFF</button>' +
@@ -55,12 +57,12 @@
           '<span class="x-muted" id="wtStatus">Mic browser</span>' +
         '</div>' +
         '<div class="x-row" style="margin-top:8px">' +
-          '<input id="lockPinInput" placeholder="PIN 6 digit" maxlength="6" style="max-width:120px" />' +
+          '<input id="lockPinInput" placeholder="PIN 4-6 digit" maxlength="6" style="max-width:120px" />' +
           '<button class="btn sm" id="lockPinBtn">Set PIN + Lock</button>' +
         '</div>';
       overlay.parentNode.insertBefore(card, overlay);
     }
-    bindSpeak(); wireDataA(); bindLockPin();
+    bindSpeak(); wireDataA(); bindLockPin(); ensureClipboardSub();
     return !!document.getElementById('wtSpeakBtn');
   }
   function bindLockPin() {
@@ -78,8 +80,8 @@
   }
   function wireDataA() {
     var modal = document.getElementById('toolsModal');
-    if (!modal || modal.__audioWire2) return;
-    modal.__audioWire2 = 1;
+    if (!modal || modal.__audioWire3) return;
+    modal.__audioWire3 = 1;
     modal.addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]');
       if (!b) return;
@@ -107,7 +109,7 @@
       e.preventDefault(); e.stopPropagation();
     }, true);
   }
-  var rec, speaking = false, mediaStream = null, sendLock = false;
+  var rec, speaking = false, mediaStream = null;
   async function startSpeak() {
     var c = code();
     if (!c) { toastMsg('Pilih device', 'warn'); return; }
@@ -125,13 +127,11 @@
       var b = document.getElementById('wtSpeakBtn');
       if (b) b.textContent = 'Speaking…';
       var st = document.getElementById('wtStatus');
-      if (st) st.textContent = 'Mic ON';
-      try { rec = new MediaRecorder(mediaStream, { mimeType: mime, audioBitsPerSecond: 20000 }); }
+      if (st) st.textContent = 'Mic ON continuous';
+      try { rec = new MediaRecorder(mediaStream, { mimeType: mime, audioBitsPerSecond: 16000 }); }
       catch (e) { rec = new MediaRecorder(mediaStream); }
       rec.ondataavailable = async function (e) {
-        if (!speaking || !e.data || e.data.size < 60) return;
-        if (sendLock) return;
-        sendLock = true;
+        if (!speaking || !e.data || e.data.size < 40) return;
         try {
           var buf = await e.data.arrayBuffer();
           var u8 = new Uint8Array(buf);
@@ -140,9 +140,8 @@
             s += String.fromCharCode.apply(null, u8.subarray(i, Math.min(i + 0x8000, u8.length)));
           sendCmd({ action: 'walkie_speak', data: btoa(s), mime: e.data.type || mime });
         } catch (err) {}
-        setTimeout(function () { sendLock = false; }, 200);
       };
-      rec.start(600);
+      rec.start(450);
     } catch (e) {
       speaking = false;
       toastMsg('Izin mic: ' + (e.message || e), 'err');
@@ -155,7 +154,6 @@
     rec = null;
     try { if (mediaStream) mediaStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     mediaStream = null;
-    sendLock = false;
     var b = document.getElementById('wtSpeakBtn');
     if (b) b.textContent = 'Tahan Speak (HT)';
     var st = document.getElementById('wtStatus');
@@ -175,7 +173,7 @@
   var playQueue = [], playing = false, lastWtTs = 0, wtSubCode = null;
   function enqueuePlay(b64, mime) {
     playQueue.push({ b64: b64, mime: mime || 'audio/mp4' });
-    if (playQueue.length > 5) playQueue.shift();
+    if (playQueue.length > 6) playQueue.shift();
     drainQueue();
   }
   function drainQueue() {
@@ -190,7 +188,7 @@
       var url = URL.createObjectURL(blob);
       var a = new Audio(url);
       a.onended = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; drainQueue(); };
-      a.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; setTimeout(drainQueue, 80); };
+      a.onerror = function () { try { URL.revokeObjectURL(url); } catch (e) {} playing = false; setTimeout(drainQueue, 50); };
       var p = a.play();
       if (p && p.catch) p.catch(function () { playing = false; drainQueue(); });
     } catch (e) { playing = false; drainQueue(); }
@@ -222,6 +220,28 @@
       if (ts && ts <= lastMirrorTs) return;
       lastMirrorTs = ts;
       enqueuePlay(v.data, v.mime || 'audio/mp4');
+    });
+  }
+  var clipSub = null, lastClipTs = 0;
+  function ensureClipboardSub() {
+    var c = code();
+    if (!c || !window.db || !window.fbRef || !window.fbOnValue) return;
+    if (clipSub === c) return;
+    clipSub = c;
+    window.fbOnValue(window.fbRef(window.db, 'clipboard/' + c), function (snap) {
+      var v = snap.val();
+      if (!v) return;
+      var text = (typeof v === 'string') ? v : (v.text || v.data || '');
+      var ts = (typeof v === 'object' && v.ts) ? v.ts : 0;
+      if (!text || (ts && ts <= lastClipTs)) return;
+      lastClipTs = ts;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(String(text)).then(function () {
+            toastMsg('Clipboard HP → web', 'ok');
+          }).catch(function () {});
+        }
+      } catch (e) {}
     });
   }
   function stopRemote() {
