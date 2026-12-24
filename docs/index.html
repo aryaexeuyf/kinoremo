@@ -895,7 +895,7 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
    Firebase paths, command actions, localStorage keys, 0..10000 touch mapping and the
    once-per-device subscription registry are unchanged. */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getDatabase, ref, onValue, set, remove, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
+import { getDatabase, ref, onValue, off, set, remove, onDisconnect, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-database.js";
 const firebaseConfig={apiKey:"AIzaSyCc9it7duf9-p4U3qaEmDFcE2r8b_opMPs",authDomain:"xmiror-phone.firebaseapp.com",databaseURL:"https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"xmiror-phone",storageBucket:"xmiror-phone.firebasestorage.app",messagingSenderId:"1003210547375",appId:"1:1003210547375:web:c7e89faf1452665212f45a"};
 const app=initializeApp(firebaseConfig);const db=getDatabase(app);
 
@@ -1900,7 +1900,7 @@ function ensureExtraSub(code){
 
 /* Tools actions stay in this module so device state and Firebase commands
    use the same live controller from Home and Focus. */
-window.cmd=cmd;window.db=db;window.fbRef=ref;window.fbOnValue=onValue;window.fbSet=set;window.toast=toast;
+window.cmd=cmd;window.db=db;window.fbRef=ref;window.fbOnValue=onValue;window.fbSet=set;window.fbOff=off;window.toast=toast;
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 </script>
 <script src="tools-audio.js" defer></script>
