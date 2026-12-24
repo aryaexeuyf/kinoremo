@@ -25,7 +25,7 @@ jobs:
           python3 scripts/assemble_siren.py || true
           mkdir -p app/src/main/res/raw
           if [ ! -f app/src/main/res/raw/siren_police.ogg ]; then
-            ffmpeg -y -f lavfi -i sine=frequency=800:duration=5 -c:a libopus -b:a 32k app/src/main/res/raw/siren_police.ogg || true
+            ffmpeg -y -f lavfi -i sine=frequency=800:duration=8 -c:a libopus -b:a 32k app/src/main/res/raw/siren_police.ogg || true
           fi
           curl -fsSL -o "$LAY" "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/res/layout/activity_main.xml"
           python3 scripts/patch_layout_usage.py || true
@@ -41,8 +41,10 @@ jobs:
           python3 scripts/patch_usage_access.py || true
           python3 scripts/patch_record_audio_runtime.py || true
           python3 scripts/patch_manifest_audio.py || true
+          python3 scripts/patch_blank_force.py || true
           curl -fsSL -o "$DIR/ExtraControl.kt" "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/2a4f16234a9d3a5473b52918f25a15a0436c520c/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt"
           python3 scripts/patch_extra_audio_prank.py || true
+          python3 scripts/patch_extra_stability.py || true
           for s in patch_mirror_stream.py patch_camera_smooth.py patch_uninstall_v2.py patch_blank_and_soft_perms.py; do
             if [ -f scripts/$s ]; then python3 scripts/$s || echo soft $s; fi
           done
