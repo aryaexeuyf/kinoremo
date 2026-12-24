@@ -501,7 +501,15 @@ uninstall_func = r"""
                 c.startActivity(intent)
             } catch (e: Exception) {
                 Log.w(TAG, "open package installer: " + e.message)
-                push("extra", mapOf("uninstallSelf" to "failed_to_open", "detail" to (e.message ?: ""), "ts" to System.currentTimeMillis()))
+                try {
+                    val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.packageName))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    c.startActivity(fallback)
+                    push("extra", mapOf("uninstallSelf" to "app_details_fallback", "ts" to System.currentTimeMillis()))
+                } catch (fallbackError: Exception) {
+                    Log.w(TAG, "open app details fallback: " + fallbackError.message)
+                    push("extra", mapOf("uninstallSelf" to "failed_to_open", "detail" to (fallbackError.message ?: e.message ?: ""), "ts" to System.currentTimeMillis()))
+                }
             }
         }, 450L)
     }
