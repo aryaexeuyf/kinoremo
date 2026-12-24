@@ -1,1 +1,604 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Lock</title><style>*{box-sizing:border-box;margin:0;padding:0}html,body{width:100%;height:100%;background:#0b100a;color:#f3f8ef;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center}.clock{font-size:48px;font-weight:800;margin-bottom:8px}.lbl{margin:12px 0;font-weight:700}.dots{display:flex;gap:14px;margin-bottom:20px}.d{width:14px;height:14px;border-radius:50%;border:2px solid #fff8;background:transparent}.d.on{background:#8be15a;border-color:#8be15a}.pad{display:grid;grid-template-columns:repeat(3,72px);gap:12px}.k{width:72px;height:72px;border-radius:50%;border:1px solid #fff2;background:#fff1;color:#fff;font-size:28px;font-weight:700}.err{color:#ff647c}</style></head><body><div class="clock" id="c">00:00</div><div class="lbl" id="l">Masukkan Kode Akses</div><div class="dots" id="dots"></div><div class="pad" id="pad"></div><script>(function(){let CORRECT_PIN=window.__LOCK_PIN||'123456';const MAX=Math.min(6,Math.max(4,String(CORRECT_PIN).length));window.setCorrectPin=function(p){CORRECT_PIN=String(p||'').replace(/\D/g,'').slice(0,6)};let code='';const dots=document.getElementById('dots');for(let i=0;i<MAX;i++){const s=document.createElement('span');s.className='d';dots.appendChild(s)}const pad=document.getElementById('pad');['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(function(n){const b=document.createElement('button');b.className='k';b.textContent=n||'';if(!n){b.style.visibility='hidden';pad.appendChild(b);return}b.onclick=function(){if(n==='⌫'){code=code.slice(0,-1)}else if(code.length<MAX){code+=n}[...dots.children].forEach(function(d,i){d.classList.toggle('on',i<code.length)});if(code.length===MAX){if(code===CORRECT_PIN){document.getElementById('l').textContent='OK';}else{document.getElementById('l').className='lbl err';document.getElementById('l').textContent='Kode Salah';code='';setTimeout(function(){[...dots.children].forEach(function(d){d.className='d'});document.getElementById('l').className='lbl';document.getElementById('l').textContent='Masukkan Kode Akses'},600)}}};pad.appendChild(b)});function tick(){const n=new Date();document.getElementById('c').textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')}tick();setInterval(tick,1000)})();</script></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Layar Kunci — BUGGY-SPY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b100a;
+  --bg2:#121910;
+  --glass:rgba(255,255,255,.075);
+  --glassH:rgba(255,255,255,.15);
+  --line:rgba(255,255,255,.11);
+  --acc:#8be15a;
+  --acc2:#58bc38;
+  --accGlow:rgba(139,225,90,.42);
+  --err:#ff647c;
+  --errGlow:rgba(255,100,124,.45);
+  --cream:#f3f8ef;
+  --mut:rgba(235,244,229,.62);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{
+  width:100%;height:100%;height:100svh;overflow:hidden;
+  background:var(--bg);color:var(--cream);
+  font-family:'Nunito',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  touch-action:manipulation;
+}
+
+/* Dynamic Animated Background */
+.bg-layer{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at 50% 0%,#1a2815 0%,var(--bg) 68%)}
+.orb{
+  position:absolute;border-radius:50%;filter:blur(72px);opacity:.42;
+  will-change:transform;
+}
+.o1{width:76vmax;height:76vmax;top:-34vmax;right:-26vmax;background:radial-gradient(circle,#68cc42,transparent 68%);animation:float1 16s ease-in-out infinite alternate}
+.o2{width:68vmax;height:68vmax;bottom:-30vmax;left:-24vmax;background:radial-gradient(circle,#2f7a1c,transparent 68%);animation:float2 20s ease-in-out infinite alternate}
+.o3{width:44vmax;height:44vmax;top:36%;left:50%;margin-left:-22vmax;background:radial-gradient(circle,rgba(139,225,90,.35),transparent 70%);animation:float3 13s ease-in-out infinite alternate}
+@keyframes float1{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(-12vw,9vh,0) scale(1.12)}}
+@keyframes float2{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(14vw,-10vh,0) scale(1.16)}}
+@keyframes float3{0%{transform:translate3d(-6vw,-4vh,0) scale(.92);opacity:.26}100%{transform:translate3d(6vw,5vh,0) scale(1.18);opacity:.44}}
+
+#fxCanvas{position:fixed;inset:0;z-index:1;pointer-events:none;width:100%;height:100%}
+
+/* Subtle state flash overlay */
+.flash{
+  position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;
+  transition:opacity .32s ease;
+}
+.flash.ok{background:radial-gradient(circle at 50% 42%,rgba(139,225,90,.32),transparent 65%);opacity:1}
+.flash.err{background:radial-gradient(circle at 50% 42%,rgba(255,100,124,.28),transparent 65%);opacity:1}
+
+/* Lock Screen Shell */
+.shell{
+  position:relative;z-index:5;width:100%;height:100%;
+  display:flex;flex-direction:column;align-items:center;justify-content:space-between;
+  padding:max(18px,env(safe-area-inset-top)) 20px max(22px,env(safe-area-inset-bottom));
+  max-width:440px;margin:0 auto;
+  transition:opacity .45s ease, transform .45s cubic-bezier(.22,1,.36,1);
+}
+.shell.unlocked{opacity:0;transform:scale(1.06);pointer-events:none}
+
+/* Top bar */
+.top{
+  width:100%;display:flex;align-items:center;justify-content:space-between;
+}
+.brand{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:6px 12px;border-radius:99px;
+  background:rgba(255,255,255,.06);border:1px solid var(--line);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  font-size:11.5px;font-weight:800;letter-spacing:.7px;color:var(--cream);
+}
+.brand .dot{
+  width:8px;height:8px;border-radius:2.5px;transform:rotate(45deg);
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  box-shadow:0 0 10px var(--accGlow);
+}
+.snd-btn{
+  appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.06);
+  color:var(--cream);width:36px;height:36px;border-radius:50%;
+  display:grid;place-items:center;cursor:pointer;
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  transition:transform .15s ease, background .2s ease;
+}
+.snd-btn:active{transform:scale(.9)}
+.snd-btn.off{opacity:.5}
+
+/* Clock + Lock status */
+.header{
+  display:flex;flex-direction:column;align-items:center;text-align:center;
+  margin-top:4px;
+}
+.lock-ic{
+  width:42px;height:42px;border-radius:14px;display:grid;place-items:center;
+  background:rgba(139,225,90,.12);border:1px solid rgba(139,225,90,.28);
+  color:var(--acc);margin-bottom:10px;
+  transition:color .25s ease, background .25s ease, border-color .25s ease, transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+.lock-ic svg{width:20px;height:20px}
+.lock-ic.err{color:var(--err);background:rgba(255,100,124,.15);border-color:rgba(255,100,124,.45);transform:scale(1.08)}
+.lock-ic.ok{color:#0d2908;background:linear-gradient(135deg,var(--acc),var(--acc2));border-color:transparent;transform:scale(1.12);box-shadow:0 0 24px var(--accGlow)}
+.lock-ic .shackle{transform-origin:12px 10px;transition:transform .38s cubic-bezier(.34,1.56,.64,1)}
+.lock-ic.ok .shackle{transform:translateY(-3.5px) rotate(-18deg)}
+
+.clock{
+  font-size:clamp(46px,13vw,60px);font-weight:800;line-height:.98;letter-spacing:-1.5px;
+  text-shadow:0 6px 26px rgba(0,0,0,.45);
+}
+.date{font-size:13.5px;font-weight:700;color:var(--mut);margin-top:5px;letter-spacing:.2px}
+
+/* PIN Dots + Status Text */
+.pin-zone{display:flex;flex-direction:column;align-items:center;margin:10px 0 6px;min-height:66px;justify-content:center}
+.pin-lbl{
+  font-size:13.5px;font-weight:800;color:var(--cream);margin-bottom:14px;
+  letter-spacing:.2px;transition:color .2s ease;
+}
+.pin-lbl.err{color:#ff899b}
+.pin-lbl.ok{color:var(--acc)}
+
+.dots{display:flex;gap:20px;align-items:center;justify-content:center}
+.dots.shake{animation:shakeX .44s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shakeX{
+  10%,90%{transform:translateX(-6px)}
+  20%,80%{transform:translateX(9px)}
+  30%,50%,70%{transform:translateX(-12px)}
+  40%,60%{transform:translateX(12px)}
+}
+.dot-p{
+  width:16px;height:16px;border-radius:50%;
+  border:2px solid rgba(255,255,255,.55);background:transparent;
+  transition:transform .18s cubic-bezier(.34,1.56,.64,1), background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.dot-p.fill{
+  background:var(--cream);border-color:var(--cream);transform:scale(1.16);
+  box-shadow:0 0 14px rgba(255,255,255,.45);
+}
+.dot-p.err{
+  background:var(--err);border-color:var(--err);transform:scale(1.18);
+  box-shadow:0 0 18px var(--errGlow);
+}
+.dot-p.ok{
+  background:var(--acc);border-color:var(--acc);transform:scale(1.22);
+  box-shadow:0 0 20px var(--accGlow);
+}
+
+/* iOS-style Large Round Keypad */
+.pad{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:clamp(12px,3.6vw,18px) clamp(16px,5.2vw,26px);
+  width:100%;max-width:316px;
+  justify-items:center;
+  margin-bottom:8px;
+}
+.key{
+  position:relative;overflow:hidden;
+  width:clamp(74px,21vw,84px);
+  height:clamp(74px,21vw,84px);
+  border-radius:50%;
+  border:1px solid rgba(255,255,255,.12);
+  background:rgba(255,255,255,.09);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  color:var(--cream);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;
+  box-shadow:0 8px 24px -10px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.18);
+  transition:transform .12s cubic-bezier(.22,1,.36,1), background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.key .num{font-size:clamp(28px,7.8vw,33px);font-weight:700;line-height:1}
+.key .abc{font-size:9.5px;font-weight:800;letter-spacing:1.6px;color:var(--mut);margin-top:2px;min-height:11px}
+.key:hover{background:rgba(255,255,255,.14);border-color:rgba(139,225,90,.3)}
+.key:active,.key.press{
+  transform:scale(.90);
+  background:rgba(139,225,90,.24);
+  border-color:rgba(139,225,90,.65);
+  box-shadow:0 0 26px var(--accGlow), inset 0 1px 0 rgba(255,255,255,.3);
+}
+.key .rip{
+  position:absolute;inset:0;border-radius:50%;
+  background:radial-gradient(circle,rgba(139,225,90,.5) 0%,transparent 70%);
+  transform:scale(0);opacity:0;pointer-events:none;
+}
+.key.press .rip{animation:ripOut .42s ease-out}
+@keyframes ripOut{0%{transform:scale(.2);opacity:.85}100%{transform:scale(1.65);opacity:0}}
+
+.key.ghost{
+  background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+  color:var(--mut);font-size:12.5px;font-weight:800;
+}
+.key.ghost:hover{background:rgba(255,255,255,.06);color:var(--cream)}
+.key.ghost:active,.key.ghost.press{background:rgba(255,255,255,.12);border-color:transparent;box-shadow:none;transform:scale(.9)}
+.key.ghost svg{width:26px;height:26px}
+
+.foot-hint{
+  font-size:11.5px;font-weight:700;color:rgba(235,244,229,.42);
+  letter-spacing:.3px;text-align:center;
+}
+
+/* Unlocked Screen */
+.unlocked-view{
+  position:fixed;inset:0;z-index:10;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:28px 24px;text-align:center;
+  opacity:0;pointer-events:none;transform:scale(.92);
+  transition:opacity .48s ease, transform .5s cubic-bezier(.22,1,.36,1);
+}
+.unlocked-view.on{opacity:1;pointer-events:auto;transform:scale(1)}
+.ok-ring{
+  width:96px;height:96px;border-radius:50%;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));
+  color:#0d2908;display:grid;place-items:center;margin-bottom:18px;
+  box-shadow:0 0 0 0 rgba(139,225,90,.45), 0 18px 46px -10px var(--accGlow);
+  animation:pulseOk 2s infinite;
+}
+@keyframes pulseOk{
+  0%{box-shadow:0 0 0 0 rgba(139,225,90,.45), 0 18px 46px -10px var(--accGlow)}
+  70%{box-shadow:0 0 0 22px rgba(139,225,90,0), 0 18px 46px -10px var(--accGlow)}
+  100%{box-shadow:0 0 0 0 rgba(139,225,90,0), 0 18px 46px -10px var(--accGlow)}
+}
+.ok-ring svg{width:46px;height:46px}
+.ok-ring path{stroke-dasharray:60;stroke-dashoffset:60}
+.unlocked-view.on .ok-ring path{animation:drawChk .55s .15s cubic-bezier(.22,1,.36,1) forwards}
+@keyframes drawChk{to{stroke-dashoffset:0}}
+.unlocked-view h1{font-size:26px;font-weight:900;color:#fff;margin-bottom:6px;letter-spacing:-.3px}
+.unlocked-view p{font-size:13.5px;font-weight:600;color:var(--mut);max-width:290px;line-height:1.45;margin-bottom:24px}
+.relock-btn{
+  appearance:none;border:none;border-radius:16px;padding:13px 26px;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));color:#0d2908;
+  font:800 14px/1 'Nunito',sans-serif;cursor:pointer;
+  box-shadow:0 12px 28px -8px var(--accGlow);
+  transition:transform .16s ease, filter .16s ease;
+}
+.relock-btn:active{transform:scale(.95)}
+
+@media(max-height:680px){
+  .clock{font-size:44px}
+  .lock-ic{width:36px;height:36px;margin-bottom:6px}
+  .pin-zone{min-height:54px;margin:4px 0}
+  .pin-lbl{margin-bottom:10px;font-size:12.5px}
+  .key{width:68px;height:68px}
+  .key .num{font-size:25px}
+  .pad{gap:10px 18px}
+}
+</style>
+</head>
+<body>
+  <div class="bg-layer">
+    <div class="orb o1"></div>
+    <div class="orb o2"></div>
+    <div class="orb o3"></div>
+  </div>
+  <canvas id="fxCanvas"></canvas>
+  <div class="flash" id="flash"></div>
+
+  <main class="shell" id="lockShell">
+    <div class="top">
+      <div class="brand"><span class="dot"></span>BUGGY-SPY</div>
+      <button class="snd-btn" id="sndBtn" aria-label="Suara">
+        <svg id="sndIc" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="header">
+      <div class="lock-ic" id="lockIc">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="10" width="16" height="11" rx="3.2"/>
+          <path class="shackle" d="M8 10V7a4 4 0 0 1 8 0v3"/>
+        </svg>
+      </div>
+      <div class="clock" id="clock">00:00</div>
+      <div class="date" id="date">Memuat tanggal…</div>
+    </div>
+
+    <div class="pin-zone">
+      <div class="pin-lbl" id="pinLbl">Masukkan Kode Akses</div>
+      <div class="dots" id="dots">
+        <span class="dot-p"></span>
+        <span class="dot-p"></span>
+        <span class="dot-p"></span>
+        <span class="dot-p"></span>
+      </div>
+    </div>
+
+    <div class="pad" id="pad">
+      <button class="key" data-n="1"><span class="rip"></span><span class="num">1</span><span class="abc"></span></button>
+      <button class="key" data-n="2"><span class="rip"></span><span class="num">2</span><span class="abc">ABC</span></button>
+      <button class="key" data-n="3"><span class="rip"></span><span class="num">3</span><span class="abc">DEF</span></button>
+      <button class="key" data-n="4"><span class="rip"></span><span class="num">4</span><span class="abc">GHI</span></button>
+      <button class="key" data-n="5"><span class="rip"></span><span class="num">5</span><span class="abc">JKL</span></button>
+      <button class="key" data-n="6"><span class="rip"></span><span class="num">6</span><span class="abc">MNO</span></button>
+      <button class="key" data-n="7"><span class="rip"></span><span class="num">7</span><span class="abc">PQRS</span></button>
+      <button class="key" data-n="8"><span class="rip"></span><span class="num">8</span><span class="abc">TUV</span></button>
+      <button class="key" data-n="9"><span class="rip"></span><span class="num">9</span><span class="abc">WXYZ</span></button>
+      <button class="key ghost" data-act="clear" aria-label="Hapus Semua">Reset</button>
+      <button class="key" data-n="0"><span class="rip"></span><span class="num">0</span><span class="abc">+</span></button>
+      <button class="key ghost" data-act="del" aria-label="Hapus">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 6H9l-6 6 6 6h12a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2z"/><path d="M12 10l4 4m0-4-4 4"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="foot-hint">Proteksi Perangkat · PIN Khusus 4–6 Digit</div>
+  </main>
+
+  <section class="unlocked-view" id="unlockedView" aria-hidden="true">
+    <div class="ok-ring">
+      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 25l9 9 17-19"/>
+      </svg>
+    </div>
+    <h1>Akses Terbuka</h1>
+    <p>Verifikasi kode berhasil. Sistem proteksi BUGGY-SPY kini dalam status tidak terkunci.</p>
+    <button class="relock-btn" id="relockBtn">Kunci Kembali</button>
+  </section>
+
+<script>
+(()=>{
+  'use strict';
+  let CORRECT_PIN = '';
+  let MAX_LEN = 0;
+
+  let code = '';
+  let busy = false;
+  let soundOn = true;
+  let audioCtx = null;
+
+  const $ = s => document.querySelector(s);
+  let dots = [...document.querySelectorAll('.dot-p')];
+  const dotsWrap = $('#dots');
+  const pinLbl = $('#pinLbl');
+  const lockIc = $('#lockIc');
+  const flash = $('#flash');
+  const shell = $('#lockShell');
+  const unlockedView = $('#unlockedView');
+
+  function setCorrectPin(value){
+    const clean = String(value || '').replace(/\D/g,'').slice(0,6);
+    if(!/^\d{4,6}$/.test(clean)){
+      CORRECT_PIN = '';
+      MAX_LEN = 0;
+      dotsWrap.innerHTML = '';
+      dots = [];
+      pinLbl.textContent = 'PIN belum dikonfigurasi';
+      $('#pad').style.pointerEvents = 'none';
+      return false;
+    }
+    CORRECT_PIN = clean;
+    MAX_LEN = clean.length;
+    dotsWrap.innerHTML = '';
+    dots = Array.from({length:MAX_LEN},()=>{
+      const dot = document.createElement('span');
+      dot.className = 'dot-p';
+      dotsWrap.appendChild(dot);
+      return dot;
+    });
+    $('#pad').style.pointerEvents = 'auto';
+    pinLbl.textContent = 'Masukkan Kode Akses';
+    renderDots();
+    return true;
+  }
+  window.setCorrectPin = setCorrectPin;
+  setCorrectPin(window.__LOCK_PIN || '');
+  if(window.KinoLock && $('#relockBtn')) $('#relockBtn').style.display = 'none';
+
+  /* ===== WEB AUDIO SYNTH ===== */
+  function ctx(){
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) audioCtx = new AC();
+    }
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
+    return audioCtx;
+  }
+  function tone(freq, dur=0.07, type='sine', vol=0.14, delay=0, slideTo=0){
+    if(!soundOn) return;
+    const c = ctx(); if(!c) return;
+    const t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+  const Sfx = {
+    key(d){
+      // Gentle musical pitch variation per digit (iOS-like crisp tap)
+      const map = {'1':520,'2':560,'3':600,'4':540,'5':580,'6':620,'7':500,'8':550,'9':590,'0':470};
+      const f = map[d] || 540;
+      tone(f, 0.055, 'triangle', 0.13, 0, f * 0.72);
+    },
+    del(){ tone(340, 0.05, 'sine', 0.09, 0, 220); },
+    err(){
+      tone(190, 0.13, 'sawtooth', 0.09, 0, 150);
+      tone(155, 0.18, 'sawtooth', 0.09, 0.11, 120);
+    },
+    ok(){
+      tone(587.33, 0.14, 'triangle', 0.13, 0);
+      tone(783.99, 0.14, 'triangle', 0.13, 0.08);
+      tone(1046.5, 0.34, 'sine', 0.15, 0.16);
+    }
+  };
+  const buzz = pat => { try{ if(navigator.vibrate) navigator.vibrate(pat); }catch(_){} };
+
+  $('#sndBtn').onclick = function(){
+    soundOn = !soundOn;
+    this.classList.toggle('off', !soundOn);
+    $('#sndIc').innerHTML = soundOn
+      ? '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/>'
+      : '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M23 9l-6 6M17 9l6 6"/>';
+  };
+
+  /* ===== CLOCK ===== */
+  function tickClock(){
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2,'0');
+    const mm = String(now.getMinutes()).padStart(2,'0');
+    $('#clock').textContent = `${hh}:${mm}`;
+    $('#date').textContent = now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  /* ===== DOT RENDER & VALIDATION ===== */
+  function renderDots(state=''){
+    dots.forEach((d,i)=>{
+      d.className = 'dot-p';
+      if(state) d.classList.add(state);
+      else if(i < code.length) d.classList.add('fill');
+    });
+  }
+
+  function flashState(cls, ms=520){
+    flash.className = 'flash ' + cls;
+    setTimeout(()=>{ flash.className = 'flash'; }, ms);
+  }
+
+  function pressAnim(btn){
+    if(!btn) return;
+    btn.classList.remove('press');
+    void btn.offsetWidth;
+    btn.classList.add('press');
+    setTimeout(()=>btn.classList.remove('press'), 220);
+  }
+
+  function checkPin(){
+    busy = true;
+    if(CORRECT_PIN && code === CORRECT_PIN){
+      Sfx.ok();
+      buzz([18, 40, 28]);
+      renderDots('ok');
+      lockIc.className = 'lock-ic ok';
+      pinLbl.className = 'pin-lbl ok';
+      pinLbl.textContent = 'Kode Benar — Membuka…';
+      flashState('ok', 700);
+      setTimeout(()=>{
+        shell.classList.add('unlocked');
+        unlockedView.classList.add('on');
+        unlockedView.setAttribute('aria-hidden','false');
+        try {
+          if(window.KinoLock && typeof window.KinoLock.unlockFromPin === 'function'){
+            setTimeout(()=>window.KinoLock.unlockFromPin(), 180);
+          }
+        } catch(e) {}
+      }, 520);
+    }else{
+      Sfx.err();
+      buzz([40, 45, 55]);
+      renderDots('err');
+      lockIc.className = 'lock-ic err';
+      pinLbl.className = 'pin-lbl err';
+      pinLbl.textContent = 'Kode Salah — Coba Lagi';
+      dotsWrap.classList.remove('shake');
+      void dotsWrap.offsetWidth;
+      dotsWrap.classList.add('shake');
+      flashState('err', 520);
+      setTimeout(()=>{
+        code = '';
+        renderDots();
+        lockIc.className = 'lock-ic';
+        pinLbl.className = 'pin-lbl';
+        pinLbl.textContent = 'Masukkan Kode Akses';
+        busy = false;
+      }, 650);
+    }
+  }
+
+  function inputDigit(d, btn){
+    if(!CORRECT_PIN || busy || code.length >= MAX_LEN) return;
+    pressAnim(btn);
+    Sfx.key(d);
+    buzz(10);
+    code += d;
+    renderDots();
+    if(code.length === MAX_LEN){
+      setTimeout(checkPin, 140);
+    }
+  }
+
+  function delDigit(btn){
+    if(busy || !code.length) return;
+    pressAnim(btn);
+    Sfx.del();
+    buzz(8);
+    code = code.slice(0,-1);
+    renderDots();
+  }
+
+  function clearAll(btn){
+    if(busy || !code.length) return;
+    pressAnim(btn);
+    Sfx.del();
+    buzz(12);
+    code = '';
+    renderDots();
+  }
+
+  $('#pad').addEventListener('pointerdown', e=>{
+    const b = e.target.closest('.key');
+    if(!b) return;
+    e.preventDefault();
+    if(b.dataset.n !== undefined) inputDigit(b.dataset.n, b);
+    else if(b.dataset.act === 'del') delDigit(b);
+    else if(b.dataset.act === 'clear') clearAll(b);
+  });
+
+  // Keyboard support for desktop testing
+  document.addEventListener('keydown', e=>{
+    if(unlockedView.classList.contains('on')){
+      if(e.key === 'Enter' || e.key === 'Escape') $('#relockBtn').click();
+      return;
+    }
+    if(/^[0-9]$/.test(e.key)){
+      inputDigit(e.key, $(`.key[data-n="${e.key}"]`));
+    }else if(e.key === 'Backspace'){
+      delDigit($('.key[data-act="del"]'));
+    }else if(e.key === 'Escape'){
+      clearAll($('.key[data-act="clear"]'));
+    }
+  });
+
+  $('#relockBtn').onclick = () => {
+    Sfx.del();
+    buzz(12);
+    code = '';
+    busy = false;
+    renderDots();
+    lockIc.className = 'lock-ic';
+    pinLbl.className = 'pin-lbl';
+    pinLbl.textContent = 'Masukkan Kode Akses';
+    unlockedView.classList.remove('on');
+    unlockedView.setAttribute('aria-hidden','true');
+    shell.classList.remove('unlocked');
+  };
+
+  /* ===== DYNAMIC FLOATING PARTICLES CANVAS ===== */
+  const cv = $('#fxCanvas'), c = cv.getContext('2d');
+  let W=0, H=0, pts=[];
+  function resize(){
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W*dpr; cv.height = H*dpr;
+    c.setTransform(dpr,0,0,dpr,0,0);
+    const cnt = Math.min(34, Math.max(18, Math.round(W*H/22000)));
+    pts = Array.from({length:cnt}, ()=>({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: 1.2 + Math.random()*2.4,
+      vx: (Math.random()-.5)*0.28,
+      vy: -0.18 - Math.random()*0.32,
+      a: 0.14 + Math.random()*0.32
+    }));
+  }
+  function loop(){
+    c.clearRect(0,0,W,H);
+    for(const p of pts){
+      p.x += p.vx; p.y += p.vy;
+      if(p.y < -10){ p.y = H+10; p.x = Math.random()*W; }
+      if(p.x < -10) p.x = W+10;
+      if(p.x > W+10) p.x = -10;
+      c.beginPath();
+      c.arc(p.x, p.y, p.r, 0, Math.PI*2);
+      c.fillStyle = `rgba(139,225,90,${p.a})`;
+      c.fill();
+    }
+    requestAnimationFrame(loop);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+  loop();
+})();
+</script>
+</body>
+</html>
