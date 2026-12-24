@@ -629,7 +629,9 @@ if 'ExtraControl.handle("walkie_speak_off"' not in cloud:
     anchor = "        cmdListener = null; walkieDownListener = null; viewersListener = null; qualityListener = null\n"
     cloud = cloud.replace(
         anchor,
-        anchor + '        try { ExtraControl.handle("walkie_speak_off", emptyMap<String, Any>(), RemoteService.instance) } catch (_: Exception) {}\n',
+        anchor
+        + '        try { ExtraControl.handle("walkie_listen_off", emptyMap<String, Any>(), RemoteService.instance) } catch (_: Exception) {}\n'
+        + '        try { ExtraControl.handle("walkie_speak_off", emptyMap<String, Any>(), RemoteService.instance) } catch (_: Exception) {}\n',
         1,
     )
 
