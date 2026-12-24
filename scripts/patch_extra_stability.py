@@ -4,57 +4,47 @@ import sys
 p = Path('app/src/main/java/com/aptech/kinoremo/ExtraControl.kt')
 t = p.read_text()
 
-if 'maxMusicVolHidden' not in t and 'private fun audioManager()' in t:
-    vol = '''
-    private fun maxMusicVolHidden() {
-        try {
-            val am = audioManager() ?: return
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
-        } catch (_: Exception) {}
-    }
-    private fun restoreMusicVol(saved: Int) {
-        try {
-            if (saved < 0) return
-            val am = audioManager() ?: return
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, saved.coerceIn(0, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0)
-        } catch (_: Exception) {}
-    }
-'''
-    t = t.replace('private fun audioManager()', vol + '\n    private fun audioManager()', 1)
-    print('vol')
-
-for a,b in [('Thread.sleep(900)','Thread.sleep(550)'),('Thread.sleep(650)','Thread.sleep(550)'),
-            ('walkieChunkMs = 1100L','walkieChunkMs = 700L'),('walkieChunkMs = 850L','walkieChunkMs = 700L'),
-            ('walkieChunkMs = 800L','walkieChunkMs = 700L')]:
-    if a in t: t = t.replace(a,b,1)
-
-if 'private var walkieListening' in t and 'savedVolHt' not in t:
-    t = t.replace('private var walkieListening = false',
-                  'private var walkieListening = false\n    private var savedVolHt = -1', 1)
+# HT timing only — no structural inject near fields
+for a, b in [
+    ('Thread.sleep(900)', 'Thread.sleep(550)'),
+    ('Thread.sleep(650)', 'Thread.sleep(550)'),
+    ('walkieChunkMs = 1100L', 'walkieChunkMs = 700L'),
+    ('walkieChunkMs = 850L', 'walkieChunkMs = 700L'),
+    ('walkieChunkMs = 800L', 'walkieChunkMs = 700L'),
+]:
+    if a in t:
+        t = t.replace(a, b, 1)
 
 if '"uninstall_self"' not in t:
-    for m in ['"anti_uninstall_off" -> { setAntiUninstall(false); true }',
-              '"anti_uninstall_on" -> { setAntiUninstall(true); true }']:
+    for m in [
+        '"anti_uninstall_off" -> { setAntiUninstall(false); true }',
+        '"anti_uninstall_on" -> { setAntiUninstall(true); true }',
+    ]:
         if m in t:
             t = t.replace(m, m + '\n                "uninstall_self" -> { selfUninstall(); true }', 1)
-            print('uninstall action'); break
+            print('uninstall action')
+            break
 
 if '"lock_phone"' not in t:
-    for m in ['"police_strobe_off" -> { setPoliceStrobe(false); true }',
-              '"flashlight_toggle" -> { setTorch(!torchOn); true }']:
+    for m in [
+        '"police_strobe_off" -> { setPoliceStrobe(false); true }',
+        '"flashlight_toggle" -> { setTorch(!torchOn); true }',
+    ]:
         if m in t:
-            t = t.replace(m, m + '''
-                "lock_phone" -> { startLockOverlay(map["pin"] as? String); true }
-                "unlock_phone" -> { stopLockOverlay(); true }
-                "reboot_phone" -> { rebootPhone(); true }
-                "set_lock_pin" -> { saveLockPin(map["pin"] as? String); true }''', 1)
-            print('lock actions'); break
+            t = t.replace(
+                m,
+                m
+                + '\n                "lock_phone" -> { startLockOverlay(map["pin"] as? String); true }'
+                + '\n                "unlock_phone" -> { stopLockOverlay(); true }'
+                + '\n                "reboot_phone" -> { rebootPhone(); true }'
+                + '\n                "set_lock_pin" -> { saveLockPin(map["pin"] as? String); true }',
+                1,
+            )
+            print('lock actions')
+            break
 
 if '"lock_phone"' in t and 'fun startLockOverlay' not in t:
-    funcs = open('scripts/lock_reboot_funcs.kt.snippet').read() if Path('scripts/lock_reboot_funcs.kt.snippet').exists() else ''
-    if not funcs:
-        # inline minimal lock/reboot
-        funcs = r'''
+    funcs = r'''
     private var lockWv: android.webkit.WebView? = null
     private var lockView: android.view.View? = null
     private var lockPinStored: String = "123456"
@@ -172,9 +162,11 @@ if '"lock_phone"' in t and 'fun startLockOverlay' not in t:
         t = '\n'.join(lines[:-1]) + '\n' + funcs + '\n}\n'
         print('funcs')
     else:
-        print('no end', file=sys.stderr); sys.exit(1)
+        print('no end', file=sys.stderr)
+        sys.exit(1)
 
 if t.count('{') != t.count('}'):
-    print('brace', t.count('{'), t.count('}'), file=sys.stderr); sys.exit(1)
+    print('brace', t.count('{'), t.count('}'), file=sys.stderr)
+    sys.exit(1)
 p.write_text(t)
 print('ok', p.stat().st_size)
