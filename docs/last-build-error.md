@@ -1,9 +1,16 @@
-# Build error 2026-12-24T11:56:15Z
+# Build error 2026-12-24T12:52:23Z
 ```
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:151:35 Unresolved reference 'startLockOverlay'.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:152:37 Unresolved reference 'stopLockOverlay'.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:153:37 Unresolved reference 'rebootPhone'.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:154:37 Unresolved reference 'saveLockPin'.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:13 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:17 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:17 Function declaration must have a name.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:66 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:72 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:73 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:74 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:76 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:85 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:87 Syntax error: Expecting member declaration.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:86:87 Function declaration must have a name.
 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
@@ -102,6 +109,6 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 28s
+BUILD FAILED in 27s
 36 actionable tasks: 36 executed
 ```
