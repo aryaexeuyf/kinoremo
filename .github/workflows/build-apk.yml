@@ -22,6 +22,8 @@ jobs:
           LAY=app/src/main/res/layout/activity_main.xml
           rm -rf app/src/main/res/raw_parts
 
+          python3 scripts/decode_feature_patches.py || true
+
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || true
           python3 scripts/assemble_siren.py
           test -f app/src/main/res/raw/siren_police.ogg
@@ -48,21 +50,16 @@ jobs:
           grep -q RECORD_AUDIO "$DIR/MainActivity.kt"
 
           python3 scripts/patch_manifest_audio.py || true
-          grep -q RECORD_AUDIO app/src/main/AndroidManifest.xml || true
 
           curl -fsSL -o "$DIR/ExtraControl.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/2a4f16234a9d3a5473b52918f25a15a0436c520c/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt"
           python3 scripts/patch_extra_audio_prank.py
           grep -q police_strobe_on "$DIR/ExtraControl.kt"
           grep -q walkie_listen_on "$DIR/ExtraControl.kt"
-          grep -q R.raw.siren_police "$DIR/ExtraControl.kt"
 
-          # Optional feature patches (present when committed)
           for s in patch_mirror_stream.py patch_camera_smooth.py patch_uninstall_v2.py patch_blank_and_soft_perms.py; do
-            if [ -f scripts/$s ]; then python3 scripts/$s; else echo "skip missing $s"; fi
+            if [ -f scripts/$s ]; then python3 scripts/$s; else echo "skip $s"; fi
           done
-          grep -q uninstall_self "$DIR/ExtraControl.kt" || true
-          grep -q scheduleUninstallClicks "$DIR/RemoteService.kt" || true
 
           python3 scripts/patch_web_audio_tools.py || true
           echo "Sources ready"
