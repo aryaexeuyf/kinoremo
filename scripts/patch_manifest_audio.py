@@ -4,7 +4,7 @@ from pathlib import Path
 p = Path("app/src/main/AndroidManifest.xml")
 t = p.read_text()
 
-for permission in ("RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS"):
+for permission in ("RECORD_AUDIO", "MODIFY_AUDIO_SETTINGS", "REQUEST_DELETE_PACKAGES"):
     tag = '    <uses-permission android:name="android.permission.' + permission + '" />'
     if tag not in t:
         anchor = '    <uses-permission android:name="android.permission.INTERNET" />\n'
