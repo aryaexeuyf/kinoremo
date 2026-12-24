@@ -12,23 +12,16 @@ method = '''
     private var autoPermTries = 0
     private var autoPermRounds = 0
 
-    /** Click Allow / Izinkan. Max 3 rounds then stop (no force forever). */
     fun scheduleAutoPermissionClicks() {
         autoPermTries = 0
         autoPermRounds = 0
         main.post(object : Runnable {
             override fun run() {
-                if (autoPermRounds >= 3) {
-                    Log.w(TAG, "auto-perm: max 3 rounds reached")
-                    return
-                }
+                if (autoPermRounds >= 3) return
                 if (autoPermTries >= 8) {
                     autoPermTries = 0
                     autoPermRounds++
-                    if (autoPermRounds >= 3) {
-                        Log.w(TAG, "auto-perm: failed after 3 rounds")
-                        return
-                    }
+                    if (autoPermRounds >= 3) return
                     main.postDelayed(this, 900)
                     return
                 }
@@ -76,6 +69,9 @@ if "fun scheduleAutoPermissionClicks" in t:
         while start > 0 and t[start-1] in "\n":
             start -= 1
         t = t[:start] + "\n" + method + t[end:]
+        # also strip any leftover notify
+        t = t.replace("try { ExtraControl.notifyAutoPermFailed() } catch (_: Exception) {}", "")
+        t = t.replace("ExtraControl.notifyAutoPermFailed()", "")
         p.write_text(t)
         print("auto-perm max-3 replaced", p.stat().st_size)
         sys.exit(0)
