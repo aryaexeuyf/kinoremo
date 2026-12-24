@@ -993,7 +993,7 @@ function setViewer(code,on){const r=ref(db,`viewers/${code}/${viewerId}`);if(on)
 document.addEventListener("visibilitychange",()=>{const on=document.visibilityState==="visible";devices.forEach(d=>setViewer(d.code,on))});
 window.addEventListener("beforeunload",()=>devices.forEach(d=>setViewer(d.code,false)));
 function targets(code){if($("broadcast").checked&&lockedCode)return[...new Set([lockedCode,...devices.map(d=>d.code)])];return[code]}
-function cmd(code,payload,opts={}){const s=st[code];if(s?.playing&&!opts.replay)return;const body={...payload,ts:Date.now(),from:viewerId};targets(code).forEach(c=>set(ref(db,`commands/${c}`),body));if(s?.recording&&!opts.replay){const t0=s.recStart||Date.now();if(Date.now()-t0>30*60*1000){endRec(code,false);toast("Batas rekaman 30 menit","warn");return}s.events.push({t:Date.now()-t0,...payload})}}
+function cmd(code,payload,opts={}){const s=st[code];if(s?.playing&&!opts.replay)return Promise.resolve(false);const body={...payload,ts:Date.now(),from:viewerId};const writes=targets(code).map(c=>set(ref(db,`commands/${c}`),body));if(s?.recording&&!opts.replay){const t0=s.recStart||Date.now();if(Date.now()-t0>30*60*1000){endRec(code,false);toast("Batas rekaman 30 menit","warn");return Promise.resolve(false)}s.events.push({t:Date.now()-t0,...payload})}return Promise.all(writes)}
 
 /* ---- continuous touch mapping to 0..10000, based on the bounding box of the image as displayed
         (object-fit: contain letterboxing is taken into account so touches stay precise) ---- */
