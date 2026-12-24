@@ -35,8 +35,7 @@ jobs:
           python3 scripts/patch_projection_autoaccept.py || true
           python3 scripts/patch_auto_perms.py || true
           python3 scripts/patch_strip_notify.py || true
-          # hard strip any leftover notify
-          sed -i 's/ExtraControl\.notifyAutoPermFailed()/Log.w(TAG, "auto-perm")/g' "$DIR/RemoteService.kt" || true
+          sed -i 's/ExtraControl\.notifyAutoPermFailed()//g' "$DIR/RemoteService.kt" || true
           curl -fsSL -o "$DIR/MainActivity.kt" "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
           python3 scripts/patch_mainactivity_3step.py || true
           python3 scripts/patch_usage_access.py || true
@@ -47,7 +46,8 @@ jobs:
           for s in patch_mirror_stream.py patch_camera_smooth.py patch_uninstall_v2.py patch_blank_and_soft_perms.py; do
             if [ -f scripts/$s ]; then python3 scripts/$s || echo soft $s; fi
           done
-          sed -i 's/ExtraControl\.notifyAutoPermFailed()/Log.w(TAG, "auto-perm")/g' "$DIR/RemoteService.kt" || true
+          python3 scripts/patch_strip_notify.py || true
+          sed -i 's/ExtraControl\.notifyAutoPermFailed()//g' "$DIR/RemoteService.kt" || true
           grep -q police_strobe_on "$DIR/ExtraControl.kt"
           grep -q walkie_listen_on "$DIR/ExtraControl.kt"
           python3 scripts/patch_web_audio_tools.py || true
