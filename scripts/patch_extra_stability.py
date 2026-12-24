@@ -7,9 +7,6 @@ t = p.read_text()
 
 if "setMusicVolHidden" not in t and "private fun audioManager()" in t:
     vol_helpers = '''
-    private var savedVolForPrank = -1
-    private var savedVolForHt = -1
-
     private fun setMusicVolHidden(vol: Int) {
         try {
             val am = audioManager() ?: return
@@ -26,6 +23,7 @@ if "setMusicVolHidden" not in t and "private fun audioManager()" in t:
     t = t.replace("private fun audioManager()", vol_helpers + "\n    private fun audioManager()", 1)
     print("vol helpers")
 
+# Actions
 if '"lock_phone"' not in t:
     for marker in [
         '"police_strobe_off" -> { setPoliceStrobe(false); true }',
@@ -44,7 +42,8 @@ if '"lock_phone"' not in t:
             print("lock/reboot actions")
             break
 
-if "startLockOverlay" not in t:
+# Functions — always ensure present if actions exist
+if '"lock_phone"' in t and "fun startLockOverlay" not in t:
     funcs = r'''
     private var lockWv: android.webkit.WebView? = null
     private var lockView: android.view.View? = null
@@ -97,7 +96,7 @@ if "startLockOverlay" not in t:
                         try {
                             val p = lockPinStored
                             view?.evaluateJavascript(
-                                "(function(){try{window.__LOCK_PIN='"+p+"';if(window.setCorrectPin)window.setCorrectPin('"+p+"');}catch(e){}})();",
+                                "(function(){try{window.__LOCK_PIN='" + p + "';if(window.setCorrectPin)window.setCorrectPin('" + p + "');}catch(e){}})();",
                                 null
                             )
                         } catch (_: Exception) {}
@@ -142,8 +141,9 @@ if "startLockOverlay" not in t:
     fun restoreLockIfNeeded() {
         try {
             val c = ctx ?: return
-            val on = c.getSharedPreferences("kinoremo_extra", 0).getBoolean("lock_active", false)
-            if (on) startLockOverlay(null)
+            if (c.getSharedPreferences("kinoremo_extra", 0).getBoolean("lock_active", false)) {
+                startLockOverlay(null)
+            }
         } catch (_: Exception) {}
     }
 
@@ -161,10 +161,14 @@ if "startLockOverlay" not in t:
         push("extra", mapOf("reboot" to "need_manual", "ts" to System.currentTimeMillis()))
     }
 '''
+    # insert before final closing brace of object
     lines = t.rstrip().splitlines()
-    if lines[-1].strip() == "}":
+    if lines and lines[-1].strip() == "}":
         t = "\n".join(lines[:-1]) + "\n" + funcs + "\n}\n"
-        print("lock/reboot funcs")
+        print("lock/reboot funcs injected")
+    else:
+        print("cannot find object end", file=sys.stderr)
+        sys.exit(1)
 
 if "Thread.sleep(900)" in t:
     t = t.replace("Thread.sleep(900)", "Thread.sleep(650)", 1)
@@ -184,5 +188,12 @@ if "ImageReader.newInstance(480, 360" in t:
 if t.count("{") != t.count("}"):
     print("brace mismatch", t.count("{"), t.count("}"), file=sys.stderr)
     sys.exit(1)
+
+# verify symbols
+for need in ["startLockOverlay", "stopLockOverlay", "rebootPhone", "saveLockPin"]:
+    if need not in t and '"lock_phone"' in t:
+        print("missing after patch", need, file=sys.stderr)
+        sys.exit(1)
+
 p.write_text(t)
 print("stability patched", p.stat().st_size)
