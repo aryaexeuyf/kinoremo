@@ -63,7 +63,7 @@ if '"walkie_listen_ping"' not in extra:
         raise SystemExit("walkie_listen_off action anchor missing")
     extra = extra.replace(
         listenOffAction,
-        listenOffAction + '\\n                "walkie_listen_ping" -> { touchWalkieListen(); true }',
+        listenOffAction + '\n                "walkie_listen_ping" -> { touchWalkieListen(); true }',
         1,
     )
 for imp in (
