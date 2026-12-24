@@ -57,6 +57,15 @@ def add_before_object_end(text, block, marker):
 
 
 extra = EXTRA.read_text()
+listenOffAction = '"walkie_listen_off" -> { setWalkieListen(false); true }'
+if '"walkie_listen_ping"' not in extra:
+    if listenOffAction not in extra:
+        raise SystemExit("walkie_listen_off action anchor missing")
+    extra = extra.replace(
+        listenOffAction,
+        listenOffAction + '\\n                "walkie_listen_ping" -> { touchWalkieListen(); true }',
+        1,
+    )
 for imp in (
     "android.media.AudioRecord",
     "android.media.AudioFormat",
@@ -69,6 +78,7 @@ fields = """    private val walkieCaptureLock = Any()
     private val walkieSessionId = AtomicLong(0L)
     private val walkieSequence = AtomicLong(0L)
     @Volatile private var walkieCaptureRunning = false
+    @Volatile private var lastWalkieListenHeartbeatAt = 0L
     @Volatile private var walkieAudioRecord: AudioRecord? = null
     @Volatile private var walkieCaptureThread: Thread? = null
     private val audioVolumeLock = Any()
@@ -83,6 +93,17 @@ fields = """    private val walkieCaptureLock = Any()
                 stopWalkieSpeak()
             } else {
                 main.postDelayed(this, 350L)
+            }
+        }
+    }
+    private val walkieListenWatchdog = object : Runnable {
+        override fun run() {
+            if (!walkieCaptureRunning) return
+            if (System.currentTimeMillis() - lastWalkieListenHeartbeatAt > 15000L) {
+                Log.i(TAG, "walkie listen stopped: web heartbeat expired")
+                setWalkieListen(false)
+            } else {
+                main.postDelayed(this, 5000L)
             }
         }
     }
@@ -226,6 +247,10 @@ police_func = r"""
 extra = replace_function(extra, "    private fun setPoliceStrobe(", police_func)
 
 walkie_listen_func = r"""
+    private fun touchWalkieListen() {
+        if (walkieCaptureRunning) lastWalkieListenHeartbeatAt = System.currentTimeMillis()
+    }
+
     private fun setWalkieListen(on: Boolean) {
         if (on) {
             val c = ctx ?: return
@@ -234,8 +259,11 @@ walkie_listen_func = r"""
                 if (walkieCaptureRunning) return
                 walkieCaptureRunning = true
                 walkieListening = true
+                lastWalkieListenHeartbeatAt = System.currentTimeMillis()
                 session = walkieSessionId.incrementAndGet()
             }
+            main.removeCallbacks(walkieListenWatchdog)
+            main.postDelayed(walkieListenWatchdog, 5000L)
             val thread = Thread({
                 var recorder: AudioRecord? = null
                 var listenError: String? = null
@@ -308,6 +336,8 @@ walkie_listen_func = r"""
                         if (walkieSessionId.get() == session) {
                             walkieCaptureRunning = false
                             walkieListening = false
+                            lastWalkieListenHeartbeatAt = 0L
+                            main.removeCallbacks(walkieListenWatchdog)
                             if (walkieCaptureThread === Thread.currentThread()) walkieCaptureThread = null
                         }
                     }
@@ -331,6 +361,8 @@ walkie_listen_func = r"""
                 walkieSessionId.incrementAndGet()
                 walkieCaptureRunning = false
                 walkieListening = false
+                lastWalkieListenHeartbeatAt = 0L
+                main.removeCallbacks(walkieListenWatchdog)
                 recorder = walkieAudioRecord
                 thread = walkieCaptureThread
                 walkieAudioRecord = null
