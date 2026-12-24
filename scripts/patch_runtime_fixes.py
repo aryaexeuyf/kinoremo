@@ -485,10 +485,10 @@ uninstall_func = r"""
         } catch (e: Exception) {
             Log.w(TAG, "remove device admin: " + e.message)
         }
-        push("extra", mapOf("uninstallSelf" to "confirmation_required", "ts" to System.currentTimeMillis()))
+        push("extra", mapOf("uninstallSelf" to "system_confirmation_opening", "ts" to System.currentTimeMillis()))
         main.postDelayed({
             try {
-                val intent = Intent(Intent.ACTION_DELETE, Uri.parse("package:" + c.packageName))
+                val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + c.packageName))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 c.startActivity(intent)
             } catch (e: Exception) {
@@ -587,9 +587,9 @@ listener_method = r"""
                 }
                 val action = map["action"] as? String
                 val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                if ((action != "walkie_speak" && action != "walkie_speak_off") ||
-                    (ts > 0L && System.currentTimeMillis() - ts > 3000L)
-                ) {
+                // The web browser and Android phone may have slightly different system clocks.
+                // Queue entries are consumed and deleted, so do not discard valid live packets by comparing clocks.
+                if (action != "walkie_speak" && action != "walkie_speak_off") {
                     snapshot.ref.removeValue()
                     return
                 }
