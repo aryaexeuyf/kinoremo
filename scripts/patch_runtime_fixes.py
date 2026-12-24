@@ -96,7 +96,8 @@ volume_methods = r"""
     private fun acquireAudioVolume(mode: String) {
         val am = audioManager() ?: return
         synchronized(audioVolumeLock) {
-            if (activeAudioVolumeModes.add(mode) && activeAudioVolumeModes.size == 1) {
+            val firstForMode = activeAudioVolumeModes.add(mode)
+            if (firstForMode && activeAudioVolumeModes.size == 1) {
                 val stored = try { sp()?.getInt("audio_volume_saved", -1) ?: -1 } catch (_: Exception) { -1 }
                 savedAudioVolume = if (stored >= 0) stored else am.getStreamVolume(AudioManager.STREAM_MUSIC)
                 try {
@@ -107,11 +108,13 @@ volume_methods = r"""
                 } catch (_: Exception) {}
             }
             try {
-                am.setStreamVolume(
-                    AudioManager.STREAM_MUSIC,
-                    am.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
-                    0
-                )
+                if (firstForMode || am.getStreamVolume(AudioManager.STREAM_MUSIC) != am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)) {
+                    am.setStreamVolume(
+                        AudioManager.STREAM_MUSIC,
+                        am.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+                        0
+                    )
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "audio volume boost failed: " + e.message)
             }
@@ -259,7 +262,6 @@ walkie_listen_func = r"""
                     }
                     synchronized(walkieCaptureLock) {
                         if (!walkieCaptureRunning || walkieSessionId.get() != session) {
-                            try { audioRecord.release() } catch (_: Exception) {}
                             return@Thread
                         }
                         walkieAudioRecord = audioRecord
@@ -304,7 +306,10 @@ walkie_listen_func = r"""
                         "ts" to System.currentTimeMillis()
                     ))
                 } finally {
-                    try { if (recorder?.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop() } catch (_: Exception) {}
+                    try {
+                        val activeRecorder = recorder
+                        if (activeRecorder != null && activeRecorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) activeRecorder.stop()
+                    } catch (_: Exception) {}
                     try { recorder?.release() } catch (_: Exception) {}
                     synchronized(walkieCaptureLock) {
                         if (walkieAudioRecord === recorder) walkieAudioRecord = null
@@ -380,7 +385,7 @@ play_func = r"""
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                                 .build()
                         )
-                        .setBufferSizeInBytes(maxOf(minBytes * 2, 12800))
+                        .setBufferSizeInBytes(maxOf(minBytes * 2, 6400))
                         .setTransferMode(AudioTrack.MODE_STREAM)
                         .build()
                     if (track.state != AudioTrack.STATE_INITIALIZED) {
