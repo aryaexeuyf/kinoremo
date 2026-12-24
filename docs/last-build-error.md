@@ -1,9 +1,9 @@
-# Build error 2026-12-24T11:03:15Z
+# Build error 2026-12-24T11:56:15Z
 ```
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/RemoteService.kt:143:21 Unresolved reference 'Log'.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/RemoteService.kt:143:27 Unresolved reference 'TAG'.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/RemoteService.kt:150:25 Unresolved reference 'Log'.
-e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/RemoteService.kt:150:31 Unresolved reference 'TAG'.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:151:35 Unresolved reference 'startLockOverlay'.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:152:37 Unresolved reference 'stopLockOverlay'.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:153:37 Unresolved reference 'rebootPhone'.
+e: file:///home/runner/work/kinoremo/kinoremo/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt:154:37 Unresolved reference 'saveLockPin'.
 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:53)
 	at org.gradle.internal.execution.steps.SkipUpToDateStep.execute(SkipUpToDateStep.java:35)
 	at org.gradle.internal.execution.steps.legacy.MarkSnapshottingInputsFinishedStep.execute(MarkSnapshottingInputsFinishedStep.java:37)
@@ -102,6 +102,6 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 32s
+BUILD FAILED in 28s
 36 actionable tasks: 36 executed
 ```
