@@ -11,8 +11,15 @@
     var deviceCode = code();
     if (!deviceCode) { toastMsg('Pilih device dulu', 'warn'); return false; }
     if (typeof window.cmd !== 'function') { toastMsg('cmd belum siap', 'err'); return false; }
-    try { window.cmd(deviceCode, payload); return true; }
-    catch (e) { toastMsg('Gagal: ' + e, 'err'); return false; }
+    try {
+      var result = window.cmd(deviceCode, payload);
+      if (result && typeof result.then === 'function') {
+        result.catch(function (e) {
+          toastMsg('Firebase menolak perintah HT: ' + (e && e.message ? e.message : e), 'err');
+        });
+      }
+      return true;
+    } catch (e) { toastMsg('Gagal: ' + e, 'err'); return false; }
   }
   function getAudioContext() {
     var AudioContextCtor = window.AudioContext || window.webkitAudioContext;
