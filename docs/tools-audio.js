@@ -138,7 +138,7 @@
       if (action === 'walkie_listen_on') { ensureWalkieStatusSub(); if (!ensureWtUpSub()) return; }
       if (sendCmd(payload)) {
         toastMsg(labels[action] + ' dikirim', 'ok');
-        if (action === 'walkie_listen_off') stopWtUpSub(true);
+        if (action === 'walkie_listen_off') stopWtUpSub(false);
         if (action === 'mirror_audio_on') ensureMirrorSub();
         if (action === 'mirror_audio_off') {
           lastMirrorTs = 0;
