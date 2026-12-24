@@ -555,7 +555,7 @@ listener_method = r"""
                 }
                 val action = map["action"] as? String
                 val ts = (map["ts"] as? Number)?.toLong() ?: 0L
-                if (action !in setOf("walkie_speak", "walkie_speak_off") ||
+                if ((action != "walkie_speak" && action != "walkie_speak_off") ||
                     (ts > 0L && System.currentTimeMillis() - ts > 3000L)
                 ) {
                     snapshot.ref.removeValue()
