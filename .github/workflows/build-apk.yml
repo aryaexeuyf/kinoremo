@@ -61,6 +61,8 @@ jobs:
           python3 scripts/patch_webview_recovery.py || true
           python3 scripts/patch_runtime_fixes.py || true
           python3 scripts/patch_user_recovery.py || true
+          python3 scripts/patch_lock_blank_overlay.py || true
+          python3 scripts/patch_web_overlay_20mb.py || true
           echo Sources ready
       - uses: actions/setup-java@v4
         with:
