@@ -438,7 +438,9 @@ play_func = r"""
         }
         push("extra", mapOf("walkieSpeak" to true, "ts" to System.currentTimeMillis()))
     }
+"""
 
+stop_func = r"""
     private fun stopWalkieSpeak() {
         lastWalkieSpeakAt = 0L
         main.removeCallbacks(walkieHtWatchdog)
@@ -454,11 +456,12 @@ play_func = r"""
         }
     }
 """
+
 extra = replace_function(extra, "    private fun playWalkieSpeak(", play_func)
 if "private fun stopWalkieSpeak()" in extra:
-    extra = replace_function(extra, "    private fun stopWalkieSpeak()", play_func[play_func.index("    private fun stopWalkieSpeak()"):])
+    extra = replace_function(extra, "    private fun stopWalkieSpeak()", stop_func)
 else:
-    extra = add_before_object_end(extra, play_func[play_func.index("    private fun stopWalkieSpeak()"):], "private fun stopWalkieSpeak()")
+    extra = add_before_object_end(extra, stop_func, "private fun stopWalkieSpeak()")
 
 uninstall_func = r"""
     private fun selfUninstall() {
