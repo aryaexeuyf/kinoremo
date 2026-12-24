@@ -63,7 +63,7 @@ uninstallRoute = '"uninstall_self" -> { selfUninstall(); true }'
 if uninstallRoute not in extra:
     if uninstallAction not in extra:
         raise SystemExit("anti_uninstall_off action anchor missing for uninstall route")
-    extra = extra.replace(uninstallAction, uninstallAction + "\\n                " + uninstallRoute, 1)
+    extra = extra.replace(uninstallAction, uninstallAction + "\n                " + uninstallRoute, 1)
 
 listenOffAction = '"walkie_listen_off" -> { setWalkieListen(false); true }'
 if '"walkie_listen_ping"' not in extra:
