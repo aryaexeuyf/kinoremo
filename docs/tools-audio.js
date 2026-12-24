@@ -104,6 +104,18 @@
     };
   }
 
+  var walkieKeepaliveTimer = null;
+  function startWalkieKeepalive() {
+    if (walkieKeepaliveTimer) clearInterval(walkieKeepaliveTimer);
+    walkieKeepaliveTimer = setInterval(function () {
+      sendCmd({ action: 'walkie_listen_ping' });
+    }, 5000);
+  }
+  function stopWalkieKeepalive() {
+    if (walkieKeepaliveTimer) clearInterval(walkieKeepaliveTimer);
+    walkieKeepaliveTimer = null;
+  }
+
   function wireDataA() {
     var modal = document.getElementById('toolsModal');
     if (!modal || modal.__audioWire4) return;
@@ -135,9 +147,14 @@
           payload.pin = pin;
         }
       }
+      if (action === 'walkie_listen_on') { ensureWalkieStatusSub(); if (!ensureWtUpSub()) return; }
       if (sendCmd(payload)) {
         toastMsg(labels[action] + ' dikirim', 'ok');
-        if (action === 'walkie_listen_on') ensureWtUpSub();
+        if (action === 'walkie_listen_on') startWalkieKeepalive();
+        if (action === 'walkie_listen_off') {
+          stopWalkieKeepalive();
+          stopWtUpSub(false);
+        }
         if (action === 'mirror_audio_on') ensureMirrorSub();
         if (action === 'mirror_audio_off') {
           lastMirrorTs = 0;
@@ -171,9 +188,11 @@
       var source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
-      var startAt = Math.max(ctx.currentTime + 0.025, pcmNextStart);
-      // Drop excess latency rather than letting a delayed queue grow forever.
-      if (startAt > ctx.currentTime + 0.65) startAt = ctx.currentTime + 0.035;
+      // Small jitter buffer smooths Firebase delivery without allowing delay to grow.
+      if (pcmNextStart < ctx.currentTime + 0.015 || pcmNextStart > ctx.currentTime + 0.32) {
+        pcmNextStart = ctx.currentTime + 0.075;
+      }
+      var startAt = Math.max(ctx.currentTime + 0.018, pcmNextStart);
       source.start(startAt);
       pcmNextStart = startAt + buffer.duration;
     } catch (e) {
@@ -218,27 +237,90 @@
     }
   }
 
-  var wtSubCode = null, wtRef = null, wtListener = null, lastWtTs = 0;
-  function ensureWtUpSub() {
+  var walkieStatusCode = null, walkieStatusRef = null, walkieStatusListener = null;
+  function ensureWalkieStatusSub() {
     var deviceCode = code();
     if (!deviceCode || !window.db || !window.fbRef || !window.fbOnValue) return;
-    if (wtSubCode === deviceCode) return;
-    if (wtRef && wtListener && window.fbOff) {
-      try { window.fbOff(wtRef, wtListener); } catch (_) {}
+    if (walkieStatusCode === deviceCode) return;
+    if (walkieStatusRef && walkieStatusListener && window.fbOff) {
+      try { window.fbOff(walkieStatusRef, walkieStatusListener); } catch (_) {}
     }
+    walkieStatusCode = deviceCode;
+    walkieStatusRef = window.fbRef(window.db, 'extra/' + deviceCode);
+    walkieStatusListener = function (snap) {
+      var value = snap.val() || {};
+      var status = document.getElementById('wtStatus');
+      if (!status) return;
+      if (value.walkieListenError) {
+        status.textContent = 'Mic HP ditolak: izin / batasan Android';
+        toastMsg('Walkie Listen gagal: ' + String(value.walkieListenError), 'warn');
+      } else if (value.walkieListen === 'starting') {
+        status.textContent = 'Mengaktifkan mic HP…';
+      } else if (value.walkieListen === true) {
+        status.textContent = 'Mic HP ON · streaming';
+      } else if (value.walkieListen === false) {
+        status.textContent = 'Mic HP OFF';
+      }
+    };
+    window.fbOnValue(walkieStatusRef, walkieStatusListener);
+  }
+  function stopWalkieStatusSub() {
+    if (walkieStatusRef && walkieStatusListener && window.fbOff) {
+      try { window.fbOff(walkieStatusRef, walkieStatusListener); } catch (_) {}
+    }
+    walkieStatusCode = null; walkieStatusRef = null; walkieStatusListener = null;
+  }
+
+  var wtSubCode = null, wtRef = null, wtListener = null;
+  function stopWtUpSub(clearQueue) {
+    if (wtRef && wtListener && window.fbOff) {
+      try { window.fbOff(wtRef, 'child_added', wtListener); } catch (_) {}
+    }
+    if (clearQueue && wtRef && window.fbRemoveRef) {
+      try { window.fbRemoveRef(wtRef).catch(function () {}); } catch (_) {}
+    }
+    wtSubCode = null; wtRef = null; wtListener = null;
+  }
+  function ensureWtUpSub() {
+    var deviceCode = code();
+    if (!deviceCode || !window.db || !window.fbRef || !window.fbOnChildAdded) {
+      toastMsg('Audio listener Firebase belum siap', 'warn');
+      return false;
+    }
+    if (wtSubCode === deviceCode && wtListener) return true;
+    stopWtUpSub(false);
     wtSubCode = deviceCode;
-    lastWtTs = 0;
     wtRef = window.fbRef(window.db, 'wt_up/' + deviceCode);
     wtListener = function (snap) {
       var value = snap.val();
-      if (!value || !value.data) return;
-      var ts = Number(value.ts || 0);
-      if (ts && ts <= lastWtTs) return;
-      if (ts && Date.now() - ts > 2500) { lastWtTs = ts; return; }
-      lastWtTs = ts;
-      enqueuePlay(value.data, value.mime || 'audio/mp4');
+      var ts = Number(value && value.ts || 0);
+      if (!value || !value.data || (ts && Date.now() - ts > 2500)) {
+        if (window.fbRemoveRef) window.fbRemoveRef(snap.ref).catch(function () {});
+        return;
+      }
+      enqueuePcm(value.data, value.mime || 'audio/pcm;rate=16000');
+      if (window.fbRemoveRef) window.fbRemoveRef(snap.ref).catch(function () {});
     };
-    window.fbOnValue(wtRef, wtListener);
+    window.fbOnChildAdded(wtRef, wtListener);
+    return true;
+  }
+
+  var walkiePacketSeq = 0;
+  function sendWalkiePacket(payload) {
+    var deviceCode = code();
+    if (!deviceCode || !window.db || !window.fbRef || !window.fbPushRef || !window.fbSet) {
+      return sendCmd(payload);
+    }
+    try {
+      var packetRef = window.fbPushRef(window.fbRef(window.db, 'walkie_down/' + deviceCode));
+      window.fbSet(packetRef, Object.assign({}, payload, {
+        ts: Date.now(), seq: ++walkiePacketSeq, from: 'web'
+      })).catch(function (e) { console.warn('HT packet write', e); });
+      return true;
+    } catch (e) {
+      console.warn('HT packet queue', e);
+      return sendCmd(payload);
+    }
   }
 
   var mirrorSubCode = null, mirrorRef = null, mirrorListener = null, lastMirrorTs = 0;
@@ -323,7 +405,7 @@
       }
       mediaStream = stream;
       speakSource = ctx.createMediaStreamSource(stream);
-      speakProcessor = ctx.createScriptProcessor(4096, 1, 1);
+      speakProcessor = ctx.createScriptProcessor(2048, 1, 1);
       speakMute = ctx.createGain();
       speakMute.gain.value = 0;
       speaking = true;
@@ -351,7 +433,7 @@
             var sample = Math.max(-1, Math.min(1, a + (b - a) * fraction));
             pcm[i] = sample < 0 ? sample * 32768 : sample * 32767;
           }
-          sendCmd({
+          sendWalkiePacket({
             action: 'walkie_speak',
             data: bytesToBase64(new Uint8Array(pcm.buffer)),
             mime: 'audio/pcm;rate=16000;channels=1;format=s16le'
@@ -382,7 +464,7 @@
     try { if (speakMute) speakMute.disconnect(); } catch (_) {}
     try { if (mediaStream) mediaStream.getTracks().forEach(function (track) { track.stop(); }); } catch (_) {}
     speakProcessor = null; speakSource = null; speakMute = null; mediaStream = null;
-    if (wasActive) sendCmd({ action: 'walkie_speak_off' });
+    if (wasActive) sendWalkiePacket({ action: 'walkie_speak_off' });
     var button = document.getElementById('wtSpeakBtn');
     if (button) button.textContent = 'Tahan Speak (HT)';
     var status = document.getElementById('wtStatus');
@@ -411,6 +493,9 @@
   function stopRemote() {
     stopSpeak();
     sendCmd({ action: 'walkie_listen_off' });
+    stopWalkieKeepalive();
+    stopWtUpSub(false);
+    stopWalkieStatusSub();
     sendCmd({ action: 'mirror_audio_off' });
   }
   document.addEventListener('visibilitychange', function () {
