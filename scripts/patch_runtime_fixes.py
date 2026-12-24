@@ -269,7 +269,7 @@ walkie_listen_func = r"""
                     push("extra", mapOf("walkieListen" to true, "ts" to System.currentTimeMillis()))
                     val samples = ShortArray(640)
                     while (walkieCaptureRunning && walkieSessionId.get() == session) {
-                        val count = walkieAudioRecord?.read(samples, 0, samples.size) ?: -3
+                        val count = audioRecord.read(samples, 0, samples.size)
                         if (count > 0) {
                             val bytes = ByteArray(count * 2)
                             for (i in 0 until count) {
