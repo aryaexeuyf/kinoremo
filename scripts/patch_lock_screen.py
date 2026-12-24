@@ -105,7 +105,7 @@ start_func = r'''
                 val wv = android.webkit.WebView(c)
                 wv.settings.javaScriptEnabled = true
                 wv.settings.domStorageEnabled = true
-                wv.setBackgroundColor(android.graphics.Color.BLACK)
+                wv.setBackgroundColor(android.graphics.Color.rgb(11, 16, 10))
                 val immersiveFlags =
                     android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                     android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or

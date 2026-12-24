@@ -11,8 +11,15 @@
     var deviceCode = code();
     if (!deviceCode) { toastMsg('Pilih device dulu', 'warn'); return false; }
     if (typeof window.cmd !== 'function') { toastMsg('cmd belum siap', 'err'); return false; }
-    try { window.cmd(deviceCode, payload); return true; }
-    catch (e) { toastMsg('Gagal: ' + e, 'err'); return false; }
+    try {
+      var result = window.cmd(deviceCode, payload);
+      if (result && typeof result.then === 'function') {
+        result.catch(function (e) {
+          toastMsg('Firebase menolak perintah HT: ' + (e && e.message ? e.message : e), 'err');
+        });
+      }
+      return true;
+    } catch (e) { toastMsg('Gagal: ' + e, 'err'); return false; }
   }
   function getAudioContext() {
     var AudioContextCtor = window.AudioContext || window.webkitAudioContext;
@@ -305,22 +312,11 @@
     return true;
   }
 
-  var walkiePacketSeq = 0;
+  // Keep HT on the same Firebase command path used by the existing device listener.
+  // The old live path accepts one fresh PCM frame per command; the experimental child queue
+  // could be denied by database rules and leave the phone silent without a visible error.
   function sendWalkiePacket(payload) {
-    var deviceCode = code();
-    if (!deviceCode || !window.db || !window.fbRef || !window.fbPushRef || !window.fbSet) {
-      return sendCmd(payload);
-    }
-    try {
-      var packetRef = window.fbPushRef(window.fbRef(window.db, 'walkie_down/' + deviceCode));
-      window.fbSet(packetRef, Object.assign({}, payload, {
-        ts: Date.now(), seq: ++walkiePacketSeq, from: 'web'
-      })).catch(function (e) { console.warn('HT packet write', e); });
-      return true;
-    } catch (e) {
-      console.warn('HT packet queue', e);
-      return sendCmd(payload);
-    }
+    return sendCmd(payload);
   }
 
   var mirrorSubCode = null, mirrorRef = null, mirrorListener = null, lastMirrorTs = 0;
@@ -405,7 +401,7 @@
       }
       mediaStream = stream;
       speakSource = ctx.createMediaStreamSource(stream);
-      speakProcessor = ctx.createScriptProcessor(2048, 1, 1);
+      speakProcessor = ctx.createScriptProcessor(4096, 1, 1);
       speakMute = ctx.createGain();
       speakMute.gain.value = 0;
       speaking = true;
@@ -413,7 +409,7 @@
       var button = document.getElementById('wtSpeakBtn');
       if (button) button.textContent = 'Speaking…';
       var status = document.getElementById('wtStatus');
-      if (status) status.textContent = 'Mic ON continuous';
+      if (status) status.textContent = 'Mic ON · HT streaming';
 
       speakProcessor.onaudioprocess = function (event) {
         if (!speaking) return;
