@@ -19,6 +19,8 @@ class BootReceiver : BroadcastReceiver() {
 
         Log.i("KinoRemo", "boot/replace — cloud standby until Accessibility binds")
         try {
+            ExtraControl.init(context.applicationContext)
+            ExtraControl.restoreLockIfNeeded()
             val prefs = Prefs(context)
             if (prefs.activated && prefs.cloudEnabled) {
                 // Warm init; actual capture starts when service connects + web viewers appear

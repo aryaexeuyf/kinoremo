@@ -56,6 +56,9 @@ jobs:
           grep -q walkie_listen_on "$DIR/ExtraControl.kt"
           grep -q uninstall_self "$DIR/ExtraControl.kt" || echo "warn uninstall missing"
           python3 scripts/patch_web_audio_tools.py || true
+          python3 scripts/patch_audio_pipeline.py
+          python3 scripts/patch_lock_screen.py
+          python3 scripts/patch_webview_recovery.py
           echo Sources ready
       - uses: actions/setup-java@v4
         with:
@@ -98,7 +101,7 @@ jobs:
           git config user.email "github-actions@github.com"
           git add docs/last-build-error.md
           git commit -m "ci: capture last build error" || true
-          git push origin HEAD:main || true
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then git push origin HEAD:main || true; fi
       - uses: actions/upload-artifact@v4
         if: success()
         with:

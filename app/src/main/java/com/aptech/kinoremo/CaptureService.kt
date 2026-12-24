@@ -13,6 +13,18 @@ import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
+import com.google.firebase.database.FirebaseDatabase
+import android.util.Base64
+import android.media.AudioRecord
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioFormat
+import android.media.AudioAttributes
+
+
+
+
+
+
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -76,6 +88,12 @@ class CaptureService : Service() {
     private var codec: MediaCodec? = null
     private var surface: Surface? = null
     @Volatile private var jpegStreaming = false
+
+    // Playback audio is captured only after the user explicitly enables Mirror Audio.
+    // Android 10+ limits this API to apps whose playback capture policy permits capture.
+    @Volatile private var playbackAudioEnabled = false
+    @Volatile private var playbackAudioRecord: AudioRecord? = null
+    @Volatile private var playbackAudioThread: Thread? = null
 
     private var wantW = 0
     private var encoderW = 0
@@ -179,6 +197,133 @@ class CaptureService : Service() {
     }
 
     fun hasProjection(): Boolean = projection != null
+
+    /** Starts/stops opt-in playback capture. Requires an active MediaProjection consent session. */
+    fun setPlaybackAudioCapture(enabled: Boolean) = h.post {
+        if (enabled) startPlaybackAudioCaptureNow() else stopPlaybackAudioCaptureNow()
+    }
+
+    private fun startPlaybackAudioCaptureNow() {
+        if (Build.VERSION.SDK_INT < 29) {
+            pushPlaybackAudioStatus(false, "unsupported_android_version")
+            return
+        }
+        val activeProjection = projection ?: run {
+            pushPlaybackAudioStatus(false, "projection_required")
+            return
+        }
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pushPlaybackAudioStatus(false, "record_audio_permission_required")
+            return
+        }
+        if (playbackAudioEnabled && playbackAudioRecord?.state == AudioRecord.STATE_INITIALIZED) return
+
+        stopPlaybackAudioCaptureNow()
+        try {
+            val playbackConfig = AudioPlaybackCaptureConfiguration.Builder(activeProjection)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .build()
+            val sampleRate = 16000
+            val format = AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(sampleRate)
+                .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                .build()
+            val minBytes = AudioRecord.getMinBufferSize(
+                sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+            ).coerceAtLeast(3200)
+            val record = AudioRecord.Builder()
+                .setAudioFormat(format)
+                .setAudioPlaybackCaptureConfig(playbackConfig)
+                .setBufferSizeInBytes(maxOf(minBytes * 2, 6400))
+                .build()
+            if (record.state != AudioRecord.STATE_INITIALIZED) {
+                try { record.release() } catch (_: Exception) {}
+                pushPlaybackAudioStatus(false, "audio_capture_unavailable")
+                return
+            }
+            record.startRecording()
+            playbackAudioRecord = record
+            playbackAudioEnabled = true
+            pushPlaybackAudioStatus(true, "capturing")
+            val worker = Thread({
+                val buffer = ByteArray(3200) // 100 ms at 16 kHz, mono, PCM16
+                try {
+                    while (playbackAudioEnabled && playbackAudioRecord === record) {
+                        val count = try {
+                            record.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                        } catch (_: Exception) { AudioRecord.ERROR_INVALID_OPERATION }
+                        if (count > 0) {
+                            pushPlaybackAudioChunk(buffer.copyOf(count))
+                        } else if (count == AudioRecord.ERROR_DEAD_OBJECT) {
+                            break
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w("KinoRemoCapture", "Playback audio stopped: ${e.message}")
+                } finally {
+                    val wasActiveRecord = playbackAudioRecord === record
+                    if (wasActiveRecord) {
+                        playbackAudioRecord = null
+                        playbackAudioEnabled = false
+                    }
+                    if (playbackAudioThread === Thread.currentThread()) playbackAudioThread = null
+                    try { record.stop() } catch (_: Exception) {}
+                    try { record.release() } catch (_: Exception) {}
+                    if (wasActiveRecord) pushPlaybackAudioStatus(false, "stopped")
+                }
+            }, "kino-playback-audio").apply { isDaemon = true }
+            playbackAudioThread = worker
+            worker.start()
+        } catch (e: Exception) {
+            playbackAudioEnabled = false
+            stopPlaybackAudioCaptureNow()
+            Log.w("KinoRemoCapture", "Playback audio init failed: ${e.message}")
+            pushPlaybackAudioStatus(false, "capture_failed")
+        }
+    }
+
+    private fun stopPlaybackAudioCaptureNow() {
+        playbackAudioEnabled = false
+        val record = playbackAudioRecord
+        playbackAudioRecord = null
+        try { record?.stop() } catch (_: Exception) {}
+        // The worker owns final release after read() returns.
+        if (record == null) {
+            try { playbackAudioThread?.interrupt() } catch (_: Exception) {}
+            playbackAudioThread = null
+        }
+        pushPlaybackAudioStatus(false, "stopped")
+    }
+
+    private fun pushPlaybackAudioChunk(bytes: ByteArray) {
+        try {
+            val key = Prefs(applicationContext).pin
+            val payload = mapOf(
+                "data" to Base64.encodeToString(bytes, Base64.NO_WRAP),
+                "mime" to "audio/pcm;rate=16000;channels=1;format=s16le",
+                "ts" to System.currentTimeMillis()
+            )
+            FirebaseDatabase.getInstance(
+                "https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app"
+            ).reference.child("audio_mirror").child(key).setValue(payload)
+        } catch (e: Exception) {
+            Log.w("KinoRemoCapture", "Playback audio push failed: ${e.message}")
+        }
+    }
+
+    private fun pushPlaybackAudioStatus(on: Boolean, state: String) {
+        try {
+            val key = Prefs(applicationContext).pin
+            FirebaseDatabase.getInstance(
+                "https://xmiror-phone-default-rtdb.asia-southeast1.firebasedatabase.app"
+            ).reference.child("extra").child(key).updateChildren(
+                mapOf("mirrorAudio" to on, "mirrorAudioState" to state, "ts" to System.currentTimeMillis())
+            )
+        } catch (_: Exception) {}
+    }
+
 
     /** Enable Firebase JPEG output. It shares the single projection display with H.264. */
     fun setJpegStreaming(enabled: Boolean, maxW: Int = 480, quality: Int = 42) {
@@ -319,6 +464,7 @@ class CaptureService : Service() {
     }
 
     private fun release() {
+        stopPlaybackAudioCaptureNow()
         jpegStreaming = false
         releaseEncoder()
         releaseJpeg(keepVirtualDisplay = true)

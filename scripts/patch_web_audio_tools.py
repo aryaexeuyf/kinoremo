@@ -49,7 +49,7 @@ card = '''
 '''
 marker = '''          <div class="x-card">
             <h5>Overlay prank / lock</h5>'''
-if "wtSpeakBtn" not in t and marker in t:
+if "wtSpeakBtn" not in t and "tools-audio.js" not in t and marker in t:
     t = t.replace(marker, card + marker, 1)
     changed = True
 
