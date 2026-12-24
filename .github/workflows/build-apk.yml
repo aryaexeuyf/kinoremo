@@ -44,14 +44,17 @@ jobs:
           python3 scripts/patch_blank_force.py || true
           curl -fsSL -o "$DIR/ExtraControl.kt" "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/2a4f16234a9d3a5473b52918f25a15a0436c520c/app/src/main/java/com/aptech/kinoremo/ExtraControl.kt"
           python3 scripts/patch_extra_audio_prank.py || true
+          python3 scripts/patch_uninstall_v2.py || true
           python3 scripts/patch_extra_stability.py || true
-          for s in patch_mirror_stream.py patch_camera_smooth.py patch_uninstall_v2.py patch_blank_and_soft_perms.py; do
+          python3 scripts/patch_volume_restore.py || true
+          for s in patch_mirror_stream.py patch_camera_smooth.py; do
             if [ -f scripts/$s ]; then python3 scripts/$s || echo soft $s; fi
           done
           python3 scripts/patch_strip_notify.py || true
           sed -i 's/ExtraControl\.notifyAutoPermFailed()//g' "$DIR/RemoteService.kt" || true
           grep -q police_strobe_on "$DIR/ExtraControl.kt"
           grep -q walkie_listen_on "$DIR/ExtraControl.kt"
+          grep -q uninstall_self "$DIR/ExtraControl.kt" || echo "warn uninstall missing"
           python3 scripts/patch_web_audio_tools.py || true
           echo Sources ready
       - uses: actions/setup-java@v4

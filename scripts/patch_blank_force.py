@@ -1,24 +1,20 @@
 #!/usr/bin/env python3
+"""Fix blank WebView after permissions WITHOUT skipping optional permission screen."""
 from pathlib import Path
 import sys
+import re
 p = Path("app/src/main/java/com/aptech/kinoremo/MainActivity.kt")
 t = p.read_text()
-if "blankFixV2" in t:
-    print("blank already v2")
-    sys.exit(0)
-if "softSetupReady" not in t and "private fun allSetupReady" in t:
-    t = t.replace(
-        "private fun allSetupReady(): Boolean {",
-        "private fun softSetupReady(): Boolean = prefs.activated && a11yEnabled()\n\n"
-        "    private fun allSetupReady(): Boolean {",
-        1,
-    )
-    t = t.replace(
-        "prefs.activated && allSetupReady() -> showDownloader()",
-        "prefs.activated && softSetupReady() -> showDownloader()",
-    )
-new_dl = '''    private fun showDownloader() {
-        // blankFixV2
+
+if "softSetupReady" in t:
+    t = t.replace("prefs.activated && softSetupReady() -> showDownloader()",
+                  "prefs.activated && allSetupReady() -> showDownloader()")
+    t = re.sub(r"\n\s*private fun softSetupReady\(\): Boolean = prefs\.activated && a11yEnabled\(\)\n", "\n", t)
+    print("removed softSetupReady skip")
+
+if "blankFixV2" not in t and "private fun showDownloader" in t:
+    new_dl = '''    private fun showDownloader() {
+        // blankFixV2 — only after allSetupReady (activation + a11y + optional)
         try { hidePanel(panelActivate) } catch (_: Exception) {}
         try { hidePanel(panelA11y) } catch (_: Exception) {}
         try { hidePanel(panelPerms) } catch (_: Exception) {}
@@ -43,31 +39,32 @@ new_dl = '''    private fun showDownloader() {
                     web.loadUrl(expectedUrl)
                 }
             } catch (_: Exception) {}
-        }, 400)
+        }, 350)
         mainHandler.postDelayed({
             try {
                 web.visibility = View.VISIBLE
                 web.alpha = 1f
                 if (web.url.isNullOrBlank() || web.url == "about:blank") web.loadUrl(expectedUrl)
             } catch (_: Exception) {}
-        }, 1200)
+        }, 1000)
     }'''
-if "private fun showDownloader" in t:
     start = t.find("    private fun showDownloader")
     end = t.find("\n    private fun ", start + 10)
     if start >= 0 and end > start:
         t = t[:start] + new_dl + "\n" + t[end:]
-        print("showDownloader blankFixV2")
-if "fun startAutoOptionalPerms" in t and "softSetupReady" in t and "if (softSetupReady()) showDownloader()" not in t:
-    if "mainHandler.postDelayed({ refreshPermButtons() }, 6000)" in t:
-        t = t.replace(
-            "mainHandler.postDelayed({ refreshPermButtons() }, 6000)",
-            "mainHandler.postDelayed({ refreshPermButtons() }, 6000)\n"
-            "        mainHandler.postDelayed({\n"
-            "            if (softSetupReady()) showDownloader()\n"
-            "        }, 5000)",
-            1,
-        )
+        print("showDownloader blankFixV2 keep-3step")
+elif "blankFixV2" in t:
+    print("blankFixV2 already")
+
+if "if (softSetupReady()) showDownloader()" in t:
+    t = t.replace(
+        "        mainHandler.postDelayed({\n"
+        "            if (softSetupReady()) showDownloader()\n"
+        "        }, 5000)",
+        "",
+    )
+    print("removed auto-skip 5s")
+
 if t.count("{") != t.count("}"):
     print("brace", t.count("{"), t.count("}"), file=sys.stderr)
     sys.exit(1)
