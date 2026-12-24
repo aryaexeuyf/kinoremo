@@ -37,7 +37,7 @@ if '"lock_phone"' not in t:
                 + '\n                "lock_phone" -> { startLockOverlay(map["pin"] as? String); true }'
                 + '\n                "unlock_phone" -> { stopLockOverlay(); true }'
                 + '\n                "reboot_phone" -> { rebootPhone(); true }'
-                + '\n                "set_lock_pin" -> { saveLockPin(map["pin"] as? String); true }',
+                + '\n                "set_lock_pin" -> { saveLockPin(map["pin"] as? String) }',
                 1,
             )
             print('lock actions')

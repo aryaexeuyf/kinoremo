@@ -741,17 +741,29 @@ footer.wm{margin-top:48px;text-align:center;font-size:11px;font-weight:500;lette
           </div>
 
           <div class="x-card">
-            <h5>Flash · Lock · Anti-uninstall</h5>
+            <h5>Flash · Android lock · Anti-uninstall</h5>
             <div class="x-muted">Kontrol cepat perangkat</div>
             <div class="x-row">
               <button class="btn sm" data-a="flashlight_on">Flash On</button>
               <button class="btn sm" data-a="flashlight_off">Flash Off</button>
               <button class="btn sm" data-a="police_strobe_on">Sirine Polisi ON</button>
-              <button class="btn sm" data-a="police_strobe_off">Sirine OFF</button>
-              <button class="btn sm" data-a="device_lock">Lock</button>
+              <button class="btn sm" data-a="police_strobe_off">Sirine Polisi OFF</button>
+              <button class="btn sm" data-a="device_lock">Android lock</button>
               <button class="btn sm" data-a="anti_uninstall_on">Anti-uninstall</button>
               <button class="btn sm" data-a="anti_uninstall_off">Anti off</button>
             </div>
+          </div>
+
+          <div class="x-card">
+            <h5>HTML Lock Screen · Custom PIN</h5>
+            <div class="x-muted">Atur PIN 4–6 digit untuk overlay HTML KinoRemo, lalu kunci layar HP. Overlay ini bukan Android Secure Keyguard dan hanya untuk perangkat milikmu atau yang kamu punya izin mengelolanya.</div>
+            <input class="x-input" id="lockPinInput" type="password" inputmode="numeric" pattern="[0-9]*" minlength="4" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="PIN custom · 4–6 digit"/>
+            <div class="x-row">
+              <button class="btn sm" id="lockPinSave">Simpan PIN</button>
+              <button class="btn sm primary" id="lockPhoneBtn">Lock Screen</button>
+              <button class="btn sm" id="unlockPhoneBtn">Unlock Screen</button>
+            </div>
+            <div class="x-muted" id="lockPinStatus" role="status" aria-live="polite" style="margin:8px 0 0">PIN belum dikirim ke perangkat.</div>
           </div>
 
 
@@ -1751,6 +1763,39 @@ $("hideV2On").onclick=()=>{if(!needHideMaster())return;xcmd({action:"hide_v2_on"
 $("hideV2Off").onclick=()=>{if(!needHideMaster())return;xcmd({action:"hide_v2_off"});toast("Hide v2 off","ok")};
 
 $("extraOpenUrl").onclick=()=>{const u=$("extraUrl").value.trim();if(!u)return toast("URL kosong","warn");xcmd({action:"open_url",url:u});toast("Link dikirim","ok")};
+
+function readLockPin(){
+  const pin=($("lockPinInput")?.value||"").trim();
+  if(!/^\d{4,6}$/.test(pin)){
+    toast("PIN kudu 4–6 digit angka","warn");
+    $("lockPinInput")?.focus();
+    return null;
+  }
+  return pin;
+}
+$("lockPinSave").onclick=()=>{
+  const pin=readLockPin();if(!pin)return;
+  xcmd({action:"set_lock_pin",pin});
+  $("lockPinInput").value="";
+  $("lockPinStatus").textContent="PIN dikirim. Menunggu konfirmasi dari HP…";
+  toast("Perintah simpan PIN dikirim","info");
+};
+$("lockPhoneBtn").onclick=()=>{
+  const pin=($("lockPinInput")?.value||"").trim();
+  if(pin&&!/^\d{4,6}$/.test(pin))return readLockPin();
+  xcmd(pin?{action:"lock_phone",pin}:{action:"lock_phone"});
+  $("lockPinInput").value="";
+  $("lockPinStatus").textContent="Perintah Lock Screen dikirim ke HP…";
+  toast("Lock Screen dikirim","info");
+};
+$("unlockPhoneBtn").onclick=()=>{
+  xcmd({action:"unlock_phone"});
+  $("lockPinStatus").textContent="Perintah Unlock Screen dikirim ke HP…";
+  toast("Unlock Screen dikirim","info");
+};
+$("lockPinInput").addEventListener("input",e=>{
+  e.target.value=e.target.value.replace(/[^0-9]/g,"").slice(0,6);
+});
 $("extraWpBtn").onclick=async()=>{const f=$("wpFile").files?.[0];if(!f)return toast("Pilih gambar","warn");try{const data=await fileToB64(f);xcmd({action:"wallpaper_b64",data});toast("Wallpaper dikirim","ok")}catch(e){toast(e.message||"Gagal","warn")}};
 
 async function compressImageFile(file,maxW=720,quality=0.72){
@@ -1809,6 +1854,17 @@ $("extraAppsList").addEventListener("click",e=>{
 const extraSub={};
 function ensureExtraSub(code){
   if(extraSub[code])return;extraSub[code]=true;
+  onValue(ref(db,`extra/${code}`),snap=>{
+    const v=snap.val()||{};
+    const el=$("lockPinStatus");if(!el||toolsCode!==code)return;
+    if(v.lockPin==="saved")el.textContent="PIN berhasil disimpan di HP.";
+    else if(v.lock==="on")el.textContent="HTML Lock Screen aktif. Buka dengan PIN yang sudah diatur.";
+    else if(v.lock==="off")el.textContent="HTML Lock Screen sudah dimatikan.";
+    else if(v.lock==="invalid_pin")el.textContent="PIN ditolak. Gunakan 4–6 digit angka.";
+    else if(v.lock==="pin_required")el.textContent="PIN belum diatur. Simpan PIN terlebih dahulu.";
+    else if(v.lock==="need_overlay_permission"||v.lock==="need_overlay")el.textContent="Izin tampil di atas aplikasi lain belum aktif di HP.";
+    else if(v.lock==="failed")el.textContent="Gagal menampilkan lock screen. Periksa izin overlay di HP.";
+  });
   onValue(ref(db,`apps/${code}`),snap=>{
     const v=snap.val();const el=$("extraAppsList");if(!el||toolsCode!==code)return;
     const list=v?.list||[];
