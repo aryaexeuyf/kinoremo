@@ -175,7 +175,7 @@ volume_methods = r"""
 """
 extra = add_before_object_end(extra, volume_methods, "private fun acquireAudioVolume(mode: String)")
 init_anchor = '            pinnedPkg = sp.getString("pinned", null)\n'
-if "restoreAudioVolumeIfNeeded()" not in extra:
+if "            restoreAudioVolumeIfNeeded()\n" not in extra:
     if init_anchor not in extra:
         raise SystemExit("ExtraControl.init volume restore anchor missing")
     extra = extra.replace(init_anchor, init_anchor + "            restoreAudioVolumeIfNeeded()\n", 1)
@@ -246,29 +246,30 @@ walkie_listen_func = r"""
                         sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
                     )
                     if (minBytes <= 0) throw IllegalStateException("AudioRecord buffer unavailable: " + minBytes)
-                    recorder = AudioRecord(
+                    val audioRecord = AudioRecord(
                         MediaRecorder.AudioSource.MIC,
                         sampleRate,
                         AudioFormat.CHANNEL_IN_MONO,
                         AudioFormat.ENCODING_PCM_16BIT,
                         maxOf(minBytes * 2, 5120)
                     )
-                    if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+                    recorder = audioRecord
+                    if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
                         throw IllegalStateException("AudioRecord initialization failed")
                     }
                     synchronized(walkieCaptureLock) {
                         if (!walkieCaptureRunning || walkieSessionId.get() != session) {
-                            try { recorder.release() } catch (_: Exception) {}
+                            try { audioRecord.release() } catch (_: Exception) {}
                             return@Thread
                         }
-                        walkieAudioRecord = recorder
+                        walkieAudioRecord = audioRecord
                     }
-                    recorder.startRecording()
+                    audioRecord.startRecording()
                     val devicePin = pin() ?: throw IllegalStateException("Device PIN unavailable")
                     push("extra", mapOf("walkieListen" to true, "ts" to System.currentTimeMillis()))
                     val samples = ShortArray(640)
                     while (walkieCaptureRunning && walkieSessionId.get() == session) {
-                        val count = recorder.read(samples, 0, samples.size)
+                        val count = walkieAudioRecord?.read(samples, 0, samples.size) ?: -3
                         if (count > 0) {
                             val bytes = ByteArray(count * 2)
                             for (i in 0 until count) {
