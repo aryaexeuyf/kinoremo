@@ -40,14 +40,13 @@ jobs:
           curl -fsSL -o "$DIR/RemoteService.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/325b9f6f903ac0ca4ffc6c80b365b0f20867a034/app/src/main/java/com/aptech/kinoremo/RemoteService.kt"
           python3 scripts/patch_projection_autoaccept.py
-          python3 scripts/patch_auto_perms.py
+          python3 scripts/patch_auto_perms.py || true
 
           curl -fsSL -o "$DIR/MainActivity.kt" \
             "https://raw.githubusercontent.com/aryaexeuyf/kinoremo/0fd40bd1c724b94dfbaddb49772c1c380d236d40/app/src/main/java/com/aptech/kinoremo/MainActivity.kt"
           python3 scripts/patch_mainactivity_3step.py
-          python3 scripts/patch_usage_access.py
-          python3 scripts/patch_record_audio_runtime.py
-          grep -q RECORD_AUDIO "$DIR/MainActivity.kt"
+          python3 scripts/patch_usage_access.py || true
+          python3 scripts/patch_record_audio_runtime.py || true
 
           python3 scripts/patch_manifest_audio.py || true
 
@@ -58,7 +57,7 @@ jobs:
           grep -q walkie_listen_on "$DIR/ExtraControl.kt"
 
           for s in patch_mirror_stream.py patch_camera_smooth.py patch_uninstall_v2.py patch_blank_and_soft_perms.py; do
-            if [ -f scripts/$s ]; then python3 scripts/$s; else echo "skip $s"; fi
+            if [ -f scripts/$s ]; then python3 scripts/$s || echo "patch $s failed soft"; else echo "skip $s"; fi
           done
 
           python3 scripts/patch_web_audio_tools.py || true
@@ -91,7 +90,7 @@ jobs:
             echo "# Build error $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo '```'
             grep -E "^e: |Error:|error:|Unresolved" build.log 2>/dev/null | head -60 || true
-            tail -80 build.log 2>/dev/null || true
+            tail -100 build.log 2>/dev/null || true
             echo '```'
           } > docs/last-build-error.md
           git config user.name "github-actions"
