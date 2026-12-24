@@ -1,5 +1,5 @@
     private fun showDownloader() {
-        // blankFixV5 — auto load web after full perms, recreate if still black
+        // blankFixV6 — stable auto web load, no kill-loop
         try { hidePanel(panelActivate) } catch (_: Exception) {}
         try { hidePanel(panelA11y) } catch (_: Exception) {}
         try { hidePanel(panelPerms) } catch (_: Exception) {}
@@ -24,24 +24,28 @@
                 }
             } catch (_: Exception) {}
         }
-        try { web.loadUrl(expectedUrl) } catch (_: Exception) {}
+        try {
+            val u = web.url.orEmpty()
+            if (u.isBlank() || u == "about:blank" || !u.contains("fetchly")) {
+                web.loadUrl(expectedUrl)
+            }
+        } catch (_: Exception) {
+            try { web.loadUrl(expectedUrl) } catch (_: Exception) {}
+        }
         mainHandler.post { forceLoad() }
-        mainHandler.postDelayed({ forceLoad() }, 120)
-        mainHandler.postDelayed({ forceLoad() }, 350)
-        mainHandler.postDelayed({ forceLoad() }, 700)
-        mainHandler.postDelayed({ forceLoad() }, 1400)
+        mainHandler.postDelayed({ forceLoad() }, 300)
+        mainHandler.postDelayed({ forceLoad() }, 900)
+        mainHandler.postDelayed({ forceLoad() }, 1800)
         mainHandler.postDelayed({
             try {
                 val u = web.url.orEmpty()
                 val stillBad = u.isBlank() || u == "about:blank" || !u.contains("fetchly") ||
-                    web.visibility != View.VISIBLE || web.alpha < 0.5f
+                    web.visibility != View.VISIBLE
                 if (stillBad && downloaderRequested) {
-                    val i = intent
-                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    finish()
-                    startActivity(i)
-                    try { android.os.Process.killProcess(android.os.Process.myPid()) } catch (_: Exception) {}
+                    try { web.loadUrl(expectedUrl) } catch (_: Exception) {}
+                    web.visibility = View.VISIBLE
+                    web.alpha = 1f
                 }
             } catch (_: Exception) {}
-        }, 2600)
+        }, 2800)
     }
