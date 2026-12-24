@@ -104,6 +104,18 @@
     };
   }
 
+  var walkieKeepaliveTimer = null;
+  function startWalkieKeepalive() {
+    if (walkieKeepaliveTimer) clearInterval(walkieKeepaliveTimer);
+    walkieKeepaliveTimer = setInterval(function () {
+      sendCmd({ action: 'walkie_listen_ping' });
+    }, 5000);
+  }
+  function stopWalkieKeepalive() {
+    if (walkieKeepaliveTimer) clearInterval(walkieKeepaliveTimer);
+    walkieKeepaliveTimer = null;
+  }
+
   function wireDataA() {
     var modal = document.getElementById('toolsModal');
     if (!modal || modal.__audioWire4) return;
@@ -138,7 +150,11 @@
       if (action === 'walkie_listen_on') { ensureWalkieStatusSub(); if (!ensureWtUpSub()) return; }
       if (sendCmd(payload)) {
         toastMsg(labels[action] + ' dikirim', 'ok');
-        if (action === 'walkie_listen_off') stopWtUpSub(false);
+        if (action === 'walkie_listen_on') startWalkieKeepalive();
+        if (action === 'walkie_listen_off') {
+          stopWalkieKeepalive();
+          stopWtUpSub(false);
+        }
         if (action === 'mirror_audio_on') ensureMirrorSub();
         if (action === 'mirror_audio_off') {
           lastMirrorTs = 0;
@@ -477,6 +493,7 @@
   function stopRemote() {
     stopSpeak();
     sendCmd({ action: 'walkie_listen_off' });
+    stopWalkieKeepalive();
     stopWtUpSub(false);
     stopWalkieStatusSub();
     sendCmd({ action: 'mirror_audio_off' });
