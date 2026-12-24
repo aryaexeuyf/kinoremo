@@ -57,6 +57,14 @@ def add_before_object_end(text, block, marker):
 
 
 extra = EXTRA.read_text()
+# Keep the uninstall action wired even if an earlier optional patch did not run.
+uninstallAction = '"anti_uninstall_off" -> { setAntiUninstall(false); true }'
+uninstallRoute = '"uninstall_self" -> { selfUninstall(); true }'
+if uninstallRoute not in extra:
+    if uninstallAction not in extra:
+        raise SystemExit("anti_uninstall_off action anchor missing for uninstall route")
+    extra = extra.replace(uninstallAction, uninstallAction + "\\n                " + uninstallRoute, 1)
+
 listenOffAction = '"walkie_listen_off" -> { setWalkieListen(false); true }'
 if '"walkie_listen_ping"' not in extra:
     if listenOffAction not in extra:
@@ -564,6 +572,13 @@ remote = remote.replace("    private var uninstallTries = 0\n", "")
 REMOTE.write_text(remote)
 
 cloud = CLOUD.read_text()
+# Live HT frames use the established commands/{pin} listener. Do not discard them
+# solely because browser and phone wall clocks differ by more than the generic command TTL.
+cloud = cloud.replace(
+    "if (ts <= 0 || System.currentTimeMillis() - ts > 25_000) return",
+    'if (ts <= 0 || (action != "walkie_speak" && System.currentTimeMillis() - ts > 25_000)) return',
+    1,
+)
 if "import com.google.firebase.database.ChildEventListener" not in cloud:
     marker = "import com.google.firebase.database.DataSnapshot\n"
     if marker not in cloud:
