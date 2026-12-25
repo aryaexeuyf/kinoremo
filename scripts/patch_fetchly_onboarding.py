@@ -78,7 +78,7 @@ if "private var onboardingMode = false" not in t:
         raise SystemExit("downloaderRequested marker missing")
     t = t.replace(
         marker,
-        marker + "    private var onboardingMode = false\n    private var onboardingRequested = false\n",
+        marker + "    @Volatile private var onboardingMode = false\n    private var onboardingRequested = false\n",
         1
     )
 
@@ -181,10 +181,18 @@ if start < 0 or end < 0:
     raise SystemExit("FetchlyJsBridge block markers missing")
 
 bridge = """    inner class FetchlyJsBridge {
-        private fun onboardingCallAllowed(): Boolean {
-            return try {
-                ::web.isInitialized && web.url.orEmpty().startsWith("file:///android_asset/fetchly_onboarding.html")
-            } catch (_: Exception) { false }
+        // JavascriptInterface methods run on a WebView bridge thread.
+        // Never call WebView getters (including web.url) from this thread.
+        private fun onboardingCallAllowed(): Boolean = onboardingMode
+
+        private fun dispatchActivationResult(success: Boolean, message: String) {
+            try {
+                val quotedMessage = org.json.JSONObject.quote(message)
+                val js = "window.__fetchlyActivationResult && window.__fetchlyActivationResult($success, $quotedMessage);"
+                web.evaluateJavascript(js, null)
+            } catch (e: Exception) {
+                android.util.Log.w("FetchlyBridge", "Activation callback failed: ${e.message}")
+            }
         }
 
         @JavascriptInterface
@@ -235,17 +243,22 @@ bridge = """    inner class FetchlyJsBridge {
 
         @JavascriptInterface
         fun activate(code: String) {
-            if (!onboardingCallAllowed() || code.isBlank()) return
+            val submittedCode = code.trim().uppercase()
             runOnUiThread {
-                CloudBridge.activatePremiumCode(code) { success, message ->
+                if (!onboardingCallAllowed()) {
+                    dispatchActivationResult(false, "Layar aktivasi ora aktif. Tutup banjur buka maneh Fetchly.")
+                    return@runOnUiThread
+                }
+                if (!submittedCode.matches(Regex("^F\\d{6}$"))) {
+                    dispatchActivationResult(false, "Format kode ora valid. Gunakake F + 6 digit.")
+                    return@runOnUiThread
+                }
+
+                android.util.Log.i("FetchlyBridge", "Activation request received")
+                CloudBridge.activatePremiumCode(submittedCode) { success, message ->
                     runOnUiThread {
-                        Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
-                        try {
-                            web.evaluateJavascript(
-                                "window.__fetchlyApplyStatus && window.__fetchlyApplyStatus(window.FetchlyBridge.getStatus());",
-                                null
-                            )
-                        } catch (_: Exception) {}
+                        android.util.Log.i("FetchlyBridge", "Activation result: success=$success")
+                        dispatchActivationResult(success, message)
                     }
                 }
             }
