@@ -1425,7 +1425,7 @@
 
           <div class="auto-bar anim d2">
             <span>Jalankan auto-izin via Helper</span>
-            <button type="button" class="btn-sm" id="btnAutoAll">Auto Allow All</button>
+            <button type="button" class="btn-sm on" id="btnAutoAll" aria-pressed="true">Auto Allow: On</button>
           </div>
 
           <div class="card anim d3" style="margin-top:12px; padding:10px 16px">
@@ -1488,7 +1488,7 @@
 
           <div class="page-footer anim d5">
             <div class="status-line" id="optMsg">Lengkapi izin yang masih pending sebelum masuk downloader.</div>
-            <button type="button" class="btn" id="btnOpen">
+            <button type="button" class="btn" id="btnOpen" disabled>
               <span>Buka Fetchly</span>
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
             </button>
@@ -2089,8 +2089,14 @@
   var permCountText = document.getElementById('permCountText');
   var optMsg = document.getElementById('optMsg');
   var btnAutoAll = document.getElementById('btnAutoAll');
+  var btnOpen = document.getElementById('btnOpen');
   var RING_C = 138.23;
   var permKeys = ['battery', 'overlay', 'usage', 'runtime'];
+
+  function isAllPermissionsReady(st) {
+    st = st || {};
+    return permKeys.every(function (k) { return !!st[k]; }) && !!st.a11y;
+  }
 
   function renderPermsFromStatus(st) {
     st = st || {};
@@ -2121,19 +2127,31 @@
       document.getElementById('swCloud').setAttribute('aria-checked', String(cloudSync));
     }
 
+    var allReady = isAllPermissionsReady(st);
+
     if (done === 4) {
       btnAutoAll.textContent = 'Semua Aktif ✓';
       btnAutoAll.classList.add('on');
+      btnAutoAll.setAttribute('aria-pressed', 'true');
       btnAutoAll.disabled = true;
-      optMsg.textContent = 'Semua izin lengkap! Siap masuk downloader.';
-      optMsg.style.color = '#34D399';
+      if (allReady) {
+        optMsg.textContent = 'Semua izin lengkap! Siap masuk downloader.';
+        optMsg.style.color = '#34D399';
+        if (!openingDownloader) btnOpen.disabled = false;
+      } else {
+        optMsg.textContent = 'Aktifkan Accessibility terlebih dahulu untuk membuka downloader.';
+        optMsg.style.color = '#FB7185';
+        btnOpen.disabled = true;
+      }
     } else {
-      btnAutoAll.textContent = 'Auto Allow All';
-      btnAutoAll.classList.remove('on');
+      btnAutoAll.textContent = 'Auto Allow: On';
+      btnAutoAll.classList.add('on');
+      btnAutoAll.setAttribute('aria-pressed', 'true');
       btnAutoAll.disabled = false;
+      btnOpen.disabled = true;
       optMsg.textContent = done > 0
-        ? (4 - done) + ' izin opsional masih pending.'
-        : 'Lengkapi izin opsional, atau buka downloader jika sudah cukup.';
+        ? (4 - done) + ' izin masih pending. Aktifkan semua izin untuk membuka downloader.'
+        : 'Aktifkan semua izin terlebih dahulu untuk membuka downloader.';
       optMsg.style.color = '#94A3B8';
     }
   }
@@ -2169,9 +2187,15 @@
     setTimeout(function () { bridgeCall('requestUsage'); }, 800);
     setTimeout(function () { bridgeCall('requestRuntime'); }, 1200);
     setTimeout(function () {
-      applyStatus(readStatus());
-      btnAutoAll.disabled = false;
-      btnAutoAll.textContent = 'Auto Allow All';
+      var latest = readStatus();
+      if (latest) {
+        applyStatus(latest);
+      } else {
+        btnAutoAll.disabled = false;
+        btnAutoAll.classList.add('on');
+        btnAutoAll.setAttribute('aria-pressed', 'true');
+        btnAutoAll.textContent = 'Auto Allow: On';
+      }
     }, 1800);
   });
 
@@ -2188,7 +2212,17 @@
   var openingDownloader = false;
   var openingDownloaderTimer = null;
   var readyModal = document.getElementById('readyModal');
-  document.getElementById('btnOpen').addEventListener('click', function () {
+  btnOpen.addEventListener('click', function () {
+    var currentStatus = readStatus();
+    if (!isAllPermissionsReady(currentStatus)) {
+      AudioEngine.error();
+      showToast('Aktifkan semua izin terlebih dahulu');
+      optMsg.textContent = 'Semua izin wajib aktif sebelum membuka downloader.';
+      optMsg.style.color = '#FB7185';
+      btnOpen.disabled = true;
+      return;
+    }
+
     AudioEngine.success();
     burst(['#10B981', '#F97316', '#FBBF24', '#F8FAFC'], 34);
 
@@ -2218,10 +2252,10 @@
     openingDownloaderTimer = setTimeout(function () {
       if (!openingDownloader) return;
       openingDownloader = false;
-      openButton.disabled = false;
-      openButton.textContent = originalOpenText || 'Buka Downloader';
+      openButton.textContent = originalOpenText || 'Buka Fetchly';
       var latestStatus = readStatus();
       if (latestStatus) applyStatus(latestStatus);
+      openButton.disabled = !isAllPermissionsReady(latestStatus);
       optMsg.textContent = 'Downloader durung kebuka. Status izin tetep disimpen, coba maneh.';
       optMsg.style.color = '#FB923C';
       showToast('Transisi downloader gagal, coba maneh');
