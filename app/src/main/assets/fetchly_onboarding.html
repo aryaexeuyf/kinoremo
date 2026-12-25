@@ -2160,6 +2160,7 @@
   });
 
   /* Buka downloader — REAL, anti blank */
+  var openingDownloader = false;
   var readyModal = document.getElementById('readyModal');
   document.getElementById('btnOpen').addEventListener('click', function () {
     AudioEngine.success();
@@ -2177,11 +2178,14 @@
       return;
     }
 
-    // APK: langsung buka downloader (MainActivity.showDownloader)
-    // Panggil berulang kecil untuk hindari blank hitam race
+    // APK: satu transisi saja. Retry bertumpuk sebelumnya dapat reload WebView
+    // ketika navigasi pertama belum commit dan memunculkan layar hitam.
+    if (openingDownloader) return;
+    openingDownloader = true;
+    var openButton = document.getElementById('btnOpen');
+    openButton.disabled = true;
+    openButton.textContent = 'Membuka downloader…';
     bridgeCall('openDownloader');
-    setTimeout(function () { bridgeCall('openDownloader'); }, 350);
-    setTimeout(function () { bridgeCall('openDownloader'); }, 900);
     showToast('Membuka downloader…');
   });
 
