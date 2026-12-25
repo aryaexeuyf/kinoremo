@@ -1893,6 +1893,37 @@
   var actMsg = document.getElementById('actMsg');
   var btnAct = document.getElementById('btnAct');
   var activating = false;
+  var activationTimer = null;
+
+  window.__fetchlyActivationResult = function (success, message) {
+    if (!activating) return;
+    if (activationTimer) {
+      clearTimeout(activationTimer);
+      activationTimer = null;
+    }
+    activating = false;
+    btnAct.disabled = false;
+    btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
+
+    if (!success) {
+      actMsg.textContent = message || 'Aktivasi gagal. Periksa kode dan koneksi internet.';
+      actMsg.style.color = '#FB7185';
+      AudioEngine.error();
+      return;
+    }
+
+    var st = readStatus();
+    if (st) applyStatus(st);
+    AudioEngine.success();
+    burst(['#10B981', '#F97316', '#FBBF24'], 28);
+    actMsg.textContent = message || 'Aktivasi sukses';
+    actMsg.style.color = '#34D399';
+    btnAct.innerHTML = '<span>Berhasil Diaktifkan ✓</span>';
+    setTimeout(function () {
+      btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
+      go('2');
+    }, 450);
+  };
 
   function syncCodeUI() {
     var val = (codeInput.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7);
@@ -1946,43 +1977,26 @@
     actMsg.textContent = 'Menghubungkan perangkat…';
     actMsg.style.color = '#94A3B8';
 
-    // Panggil aktivasi asli di MainActivity
-    bridgeCall('activate', code);
+    // Native bridge mengembalikan hasil Firebase melalui callback eksplisit.
+    if (typeof window.FetchlyBridge.activate !== 'function') {
+      activating = false;
+      btnAct.disabled = false;
+      btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
+      actMsg.textContent = 'Bridge aktivasi Android tidak tersedia. Perbarui aplikasi.';
+      actMsg.style.color = '#FB7185';
+      return;
+    }
 
-    // Poll status sampai activated / timeout
-    var tries = 0;
-    var timer = setInterval(function () {
-      tries++;
-      var st = readStatus();
-      if (st && st.activated) {
-        clearInterval(timer);
-        activating = false;
-        AudioEngine.success();
-        burst(['#10B981', '#F97316', '#FBBF24'], 28);
-        actMsg.textContent = 'Aktivasi sukses';
-        actMsg.style.color = '#34D399';
-        btnAct.innerHTML = '<span>Berhasil Diaktifkan ✓</span>';
-        setTimeout(function () {
-          btnAct.disabled = false;
-          btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
-          go('2');
-        }, 400);
-      } else if (tries >= 20) {
-        clearInterval(timer);
-        activating = false;
-        btnAct.disabled = false;
-        btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
-        // Jika APK tidak expose getStatus, tetap lanjut setelah panggil activate
-        // (MainActivity handle callback sendiri)
-        actMsg.textContent = 'Kode dikirim ke sistem…';
-        actMsg.style.color = '#FB923C';
-        // fallback: move to a11y after short delay if still activated unknown
-        setTimeout(function () {
-          var st2 = readStatus();
-          if (!st2 || st2.activated) go('2');
-        }, 600);
-      }
-    }, 350);
+    activationTimer = setTimeout(function () {
+      if (!activating) return;
+      activating = false;
+      btnAct.disabled = false;
+      btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
+      actMsg.textContent = 'Sistem durung menehi respon. Priksa koneksi banjur coba maneh.';
+      actMsg.style.color = '#FB7185';
+    }, 60000);
+
+    bridgeCall('activate', code);
   });
 
   /* Step 2: Accessibility — REAL */
