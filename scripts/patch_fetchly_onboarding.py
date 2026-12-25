@@ -249,7 +249,7 @@ bridge = """    inner class FetchlyJsBridge {
                     dispatchActivationResult(false, "Layar aktivasi ora aktif. Tutup banjur buka maneh Fetchly.")
                     return@runOnUiThread
                 }
-                if (!submittedCode.matches(Regex("^F\\d{6}$"))) {
+                if (submittedCode.length != 7 || submittedCode.firstOrNull() != 'F' || !submittedCode.drop(1).all { it in '0'..'9' }) {
                     dispatchActivationResult(false, "Format kode ora valid. Gunakake F + 6 digit.")
                     return@runOnUiThread
                 }
