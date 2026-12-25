@@ -1996,7 +1996,18 @@
       actMsg.style.color = '#FB7185';
     }, 60000);
 
-    bridgeCall('activate', code);
+    try {
+      window.FetchlyBridge.activate(code);
+    } catch (err) {
+      if (activationTimer) clearTimeout(activationTimer);
+      activationTimer = null;
+      activating = false;
+      btnAct.disabled = false;
+      btnAct.innerHTML = '<span>Aktivasi Sekarang</span>';
+      actMsg.textContent = 'Gagal menghubungi sistem aktivasi Android.';
+      actMsg.style.color = '#FB7185';
+      showToast('Bridge aktivasi gagal dipanggil');
+    }
   });
 
   /* Step 2: Accessibility — REAL */
