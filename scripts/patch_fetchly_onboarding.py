@@ -303,7 +303,10 @@ bridge = """    inner class FetchlyJsBridge {
             if (!onboardingCallAllowed()) return
             runOnUiThread {
                 prefs.cloudEnabled = enabled
-                try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}
+                try { CloudBridge.setEnabled(enabled) } catch (_: Exception) {}
+                if (enabled) {
+                    try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}
+                }
             }
         }
 
