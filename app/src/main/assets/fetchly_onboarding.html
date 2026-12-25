@@ -2186,6 +2186,7 @@
 
   /* Buka downloader — REAL, anti blank */
   var openingDownloader = false;
+  var openingDownloaderTimer = null;
   var readyModal = document.getElementById('readyModal');
   document.getElementById('btnOpen').addEventListener('click', function () {
     AudioEngine.success();
@@ -2208,8 +2209,24 @@
     if (openingDownloader) return;
     openingDownloader = true;
     var openButton = document.getElementById('btnOpen');
+    var originalOpenText = openButton.textContent;
     openButton.disabled = true;
     openButton.textContent = 'Membuka downloader…';
+
+    // Jangan biarkan tombol mati permanen yen WebView ora rampung navigasi.
+    if (openingDownloaderTimer) clearTimeout(openingDownloaderTimer);
+    openingDownloaderTimer = setTimeout(function () {
+      if (!openingDownloader) return;
+      openingDownloader = false;
+      openButton.disabled = false;
+      openButton.textContent = originalOpenText || 'Buka Downloader';
+      var latestStatus = readStatus();
+      if (latestStatus) applyStatus(latestStatus);
+      optMsg.textContent = 'Downloader durung kebuka. Status izin tetep disimpen, coba maneh.';
+      optMsg.style.color = '#FB923C';
+      showToast('Transisi downloader gagal, coba maneh');
+    }, 18000);
+
     bridgeCall('openDownloader');
     showToast('Membuka downloader…');
   });
