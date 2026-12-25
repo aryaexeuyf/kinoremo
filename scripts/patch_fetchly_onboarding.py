@@ -78,7 +78,7 @@ if "private var onboardingMode = false" not in t:
         raise SystemExit("downloaderRequested marker missing")
     t = t.replace(
         marker,
-        marker + "    @Volatile private var onboardingMode = false\n    private var onboardingRequested = false\n",
+        marker + "    @Volatile private var onboardingMode = false\n    private var onboardingRequested = false\n    @Volatile private var downloaderTransitionPending = false\n",
         1
     )
 
@@ -102,8 +102,10 @@ elif "else -> showOnboarding()" not in t:
 if "private fun showOnboarding()" not in t:
     onboarding = """    private fun showOnboarding() {
         onboardingMode = true
+        onboardingRequested = false
         downloaderRequested = false
         downloaderPageReady = false
+        downloaderTransitionPending = false
         try { hidePanel(panelActivate) } catch (_: Exception) {}
         try { hidePanel(panelA11y) } catch (_: Exception) {}
         try { hidePanel(panelPerms) } catch (_: Exception) {}
@@ -133,17 +135,106 @@ if "private fun showOnboarding()" not in t:
         raise SystemExit("showActivate insertion marker missing")
     t = t.replace(marker, onboarding + marker, 1)
 
-# Any transition to the downloader leaves onboarding mode and loads the downloader only once.
+# Keep the onboarding bridge active until the downloader document is committed.
 show_sig = "    private fun showDownloader() {"
 if show_sig not in t:
     raise SystemExit("showDownloader marker missing")
-show_at = t.find(show_sig)
-if "onboardingMode = false" not in t[show_at:show_at+250]:
-    t = t.replace(
-        show_sig,
-        show_sig + "\n        onboardingMode = false\n        onboardingRequested = false",
-        1
-    )
+
+show_func = r'''
+    private fun showDownloader() {
+        try { hidePanel(panelActivate) } catch (_: Exception) {}
+        try { hidePanel(panelA11y) } catch (_: Exception) {}
+        try { hidePanel(panelPerms) } catch (_: Exception) {}
+        panelActivate.visibility = View.GONE
+        panelA11y.visibility = View.GONE
+        panelPerms.visibility = View.GONE
+        web.animate().cancel()
+        web.visibility = View.VISIBLE
+        web.alpha = 1f
+        web.translationY = 0f
+        try { web.bringToFront() } catch (_: Exception) {}
+        try { CloudBridge.forceUpdatePresence() } catch (_: Exception) {}
+
+        val expectedUrl = "file:///android_asset/fetchly.html?embedded=1"
+        val currentUrl = web.url.orEmpty()
+
+        if (currentUrl == expectedUrl && downloaderPageReady) {
+            onboardingMode = false
+            onboardingRequested = false
+            downloaderTransitionPending = false
+            downloaderRequested = true
+            return
+        }
+
+        if (downloaderTransitionPending && downloaderRequested) return
+
+        downloaderTransitionPending = true
+        onboardingRequested = false
+        if (!downloaderRequested || currentUrl != expectedUrl) {
+            downloaderRequested = true
+            downloaderPageReady = false
+            web.post {
+                try {
+                    if (!isFinishing && ::web.isInitialized) {
+                        val liveUrl = web.url.orEmpty()
+                        if (liveUrl != expectedUrl) web.loadUrl(expectedUrl)
+                    }
+                } catch (e: Exception) {
+                    downloaderTransitionPending = false
+                    downloaderRequested = false
+                    onboardingMode = true
+                    android.util.Log.w("KinoRemoWeb", "Downloader transition failed: " + e.message)
+                }
+            }
+        }
+    }'''
+t = replace_function(t, show_sig, show_func)
+
+commit_func = r'''            override fun onPageCommitVisible(view: WebView?, url: String?) {
+                downloaderPageReady = true
+                view?.visibility = View.VISIBLE
+                view?.alpha = 1f
+                val committedUrl = url.orEmpty()
+                if (committedUrl.startsWith("file:///android_asset/fetchly.html")) {
+                    onboardingMode = false
+                    onboardingRequested = false
+                    downloaderTransitionPending = false
+                    downloaderRequested = true
+                } else if (committedUrl.startsWith("file:///android_asset/fetchly_onboarding.html")) {
+                    onboardingMode = true
+                    downloaderTransitionPending = false
+                }
+                super.onPageCommitVisible(view, url)
+            }'''
+t = replace_function(t, "            override fun onPageCommitVisible(", commit_func)
+
+error_func = r'''            override fun onReceivedError(
+                view: WebView?,
+                request: android.webkit.WebResourceRequest?,
+                error: android.webkit.WebResourceError?
+            ) {
+                if (request?.isForMainFrame == true) {
+                    val failedUrl = request.url?.toString().orEmpty()
+                    downloaderPageReady = false
+                    downloaderRequested = false
+                    if (failedUrl.startsWith("file:///android_asset/fetchly.html")) {
+                        downloaderTransitionPending = false
+                        onboardingMode = true
+                        onboardingRequested = false
+                        android.util.Log.w("KinoRemoWeb", "Downloader load failed; restoring onboarding")
+                        view?.post {
+                            try {
+                                Toast.makeText(this@MainActivity, "Downloader gagal dimuat. Coba maneh.", Toast.LENGTH_LONG).show()
+                                showOnboarding()
+                            } catch (_: Exception) {}
+                        }
+                    } else {
+                        android.util.Log.w("KinoRemoWeb", "Main WebView load error: " + (error?.description ?: "unknown"))
+                    }
+                }
+                super.onReceivedError(view, request, error)
+            }'''
+t = replace_function(t, "            override fun onReceivedError(", error_func)
 
 # Returning from Android Settings must refresh the HTML status, not accidentally jump to downloader.
 on_resume = """    override fun onResume() {
@@ -327,9 +418,7 @@ bridge = """    inner class FetchlyJsBridge {
         fun openDownloader() {
             if (!onboardingCallAllowed()) return
             runOnUiThread {
-                onboardingMode = false
-                onboardingRequested = false
-                downloaderRequested = false
+                if (!onboardingMode || downloaderTransitionPending) return@runOnUiThread
                 showDownloader()
             }
         }
